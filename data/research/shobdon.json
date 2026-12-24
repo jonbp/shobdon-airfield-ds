@@ -1,0 +1,4436 @@
+{
+ "meta": {
+  "generated": "2026-12-24",
+  "crs": "WGS84, [lat, lon]",
+  "footprint_winding": "counter-clockwise seen from above, not closed (first point is not repeated)",
+  "units": "metres unless the key says otherwise; bearings are degrees true",
+  "attribution": [
+   "Contains data (c) OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright",
+   "Runway data: UK AIP, NATS (Crown copyright); facts only",
+   "Landmark ground elevations not in OSM: EU-DEM via Open Topo Data"
+  ],
+  "confidence_note": "'confidence' covers an item's existence, position and identity. 'estimated_fields' lists values that are estimates even when the item is sourced. No source gives building heights: all are estimated from photos or building type. Colours were sampled from photos (2007-2020) and 2023 imagery.",
+  "landmark_height_note": "height_m is an estimate for every landmark; no source found gives heights. Hills, hillforts and lakes are 0 because their height is in elevation_m. Short visual descriptions with no link of their own are general knowledge, not checked against a source.",
+  "imagery_note": "Positions traced from imagery agree with the AIP thresholds to about 1.5 m; hand tracing adds a few metres."
+ },
+ "airfield": {
+  "icao": "EGBS",
+  "name": "Shobdon Airfield (Shobdon Aerodrome)",
+  "arp": [
+   52.241667,
+   -2.881111
+  ],
+  "elevation_ft": 317,
+  "frequency": "118.155",
+  "callsign": "Shobdon Information (AFIS) / Shobdon Radio (air-ground)",
+  "magnetic_variation_deg_e": 0.35,
+  "operator": "Herefordshire Aero Club Ltd",
+  "source": "https://www.aurora.nats.co.uk/htmlAIP/Publications/2026-12-24-AIRAC/html/eAIP/EG-AD-2.EGBS-en-GB.html",
+  "runways": [
+   {
+    "id": "08/26",
+    "surface": "asphalt",
+    "length_m": 836,
+    "width_m": 18,
+    "licensed": true,
+    "ends": [
+     {
+      "ident": "08",
+      "threshold": [
+       52.241186,
+       -2.887308
+      ],
+      "elevation_ft": 317.0,
+      "displaced_m": 0,
+      "heading_true": 82.71,
+      "tora_m": 799,
+      "lda_m": 836
+     },
+     {
+      "ident": "26",
+      "threshold": [
+       52.242139,
+       -2.875164
+      ],
+      "elevation_ft": 301.3,
+      "displaced_m": 0,
+      "heading_true": 262.72,
+      "tora_m": 799,
+      "lda_m": 836
+     }
+    ],
+    "markings": [
+     "white numerals 08 and 26, about 9 m tall, centred about 11 m in from each end",
+     "white line across the runway at each end",
+     "continuous white edge lines",
+     "white centreline dashes about 30 m long with 30 m gaps",
+     "no threshold bars (piano keys), aiming points or touchdown-zone marks visible"
+    ],
+    "lighting": "Low-intensity edge lights, set outside the 18 m declared width; green threshold lights both ends; red end lights both ends; no approach lights. APAPI on runway 26 only: left side, 3.5 deg, MEHT 27 ft.",
+    "confidence": "sourced",
+    "source": "https://www.aurora.nats.co.uk/htmlAIP/Publications/2026-12-24-AIRAC/html/eAIP/EG-AD-2.EGBS-en-GB.html",
+    "notes": "Coordinates, bearing, size, elevations and lighting are from the UK AIP (24 Dec 2026). Markings are measured from 2023 aerial imagery. AIP calls the surface macadam. The eastern part has newer, darker asphalt than the western part. The runway falls about 4.8 m from west to east. AIP lists TORA 799 m and LDA 836 m and no displaced threshold. Runway 08 is not licensed at night. Older sources and a 2016 photo show it numbered 09/27."
+   },
+   {
+    "id": "08/26 North (grass)",
+    "surface": "grass",
+    "length_m": 810,
+    "width_m": 30,
+    "licensed": false,
+    "ends": [
+     {
+      "ident": "08",
+      "threshold": [
+       52.241706,
+       -2.887714
+      ],
+      "elevation_ft": 317.4,
+      "displaced_m": 0,
+      "heading_true": 82.7
+     },
+     {
+      "ident": "26",
+      "threshold": [
+       52.24263,
+       -2.875937
+      ],
+      "elevation_ft": 302.2,
+      "displaced_m": 0,
+      "heading_true": 262.7
+     }
+    ],
+    "markings": [
+     "white numerals 08 and 26 laid in the grass",
+     "white L-shaped corner marks at all four corners",
+     "white side marker boards about every 90 m",
+     "white arrow about 30-60 m west of the 08 end, pointing east"
+    ],
+    "lighting": "none",
+    "confidence": "sourced",
+    "source": "https://www.aurora.nats.co.uk/htmlAIP/Publications/2026-12-24-AIRAC/graphics/449695.pdf",
+    "notes": "Size from the AIP chart, Pooleys (2025) and AFE (Nov 2025). Threshold positions were measured from the corner marks in 2023 imagery: 811 m apart, which supports 810 m and not Wikipedia's 940 m. The marks are about 25 m apart across the strip against a published width of 30 m. Threshold elevations are estimated from the asphalt runway's slope. Main glider strip; powered aircraft and helicopters also use it."
+   },
+   {
+    "id": "08/26 South (microlight)",
+    "surface": "grass",
+    "length_m": 308,
+    "width_m": 21,
+    "licensed": false,
+    "ends": [
+     {
+      "ident": "08",
+      "threshold": [
+       52.240969,
+       -2.883517
+      ],
+      "elevation_ft": 312.2,
+      "displaced_m": 0,
+      "heading_true": 82.7
+     },
+     {
+      "ident": "26",
+      "threshold": [
+       52.241321,
+       -2.879043
+      ],
+      "elevation_ft": 306.5,
+      "displaced_m": 0,
+      "heading_true": 262.7
+     }
+    ],
+    "markings": [
+     "none visible in 2023 imagery"
+    ],
+    "lighting": "none",
+    "confidence": "estimated",
+    "source": "https://www.aurora.nats.co.uk/htmlAIP/Publications/2026-12-24-AIRAC/graphics/449695.pdf",
+    "notes": "Size is sourced (AIP chart, Pooleys, AFE). Threshold positions are estimated: the 308 m strip is centred on a mown grass block that measures about 337 x 19 m in 2023 imagery, so allow +/-15 m along the runway. Centreline is 57 m south of the asphalt centreline here; AFE says 41 m."
+   }
+  ],
+  "taxiways": [
+   {
+    "name": "North perimeter track (WW2)",
+    "surface": "asphalt/concrete",
+    "width_m": 12,
+    "path": [
+     [
+      52.24242,
+      -2.889029
+     ],
+     [
+      52.242714,
+      -2.885521
+     ],
+     [
+      52.242889,
+      -2.883443
+     ],
+     [
+      52.243049,
+      -2.8812
+     ],
+     [
+      52.243188,
+      -2.879129
+     ],
+     [
+      52.243354,
+      -2.876648
+     ],
+     [
+      52.243361,
+      -2.876219
+     ],
+     [
+      52.243318,
+      -2.875849
+     ],
+     [
+      52.24318,
+      -2.875506
+     ],
+     [
+      52.243055,
+      -2.875238
+     ],
+     [
+      52.242881,
+      -2.875089
+     ],
+     [
+      52.2425,
+      -2.87475
+     ],
+     [
+      52.242194,
+      -2.87451
+     ]
+    ],
+    "confidence": "sourced",
+    "source": "https://www.openstreetmap.org/way/357374781",
+    "notes": "Built for the WW2 airfield. Yellow crosses close it to aircraft either side of the main apron, and it carries cars and a public bridleway (SO17). Width measured from imagery, +/-3 m."
+   },
+   {
+    "name": "Western link to runway 08 (holding point B1)",
+    "surface": "asphalt",
+    "width_m": 10,
+    "path": [
+     [
+      52.24242,
+      -2.889029
+     ],
+     [
+      52.242321,
+      -2.889
+     ],
+     [
+      52.241074,
+      -2.888628
+     ],
+     [
+      52.241189,
+      -2.887303
+     ]
+    ],
+    "confidence": "sourced",
+    "source": "https://www.openstreetmap.org/way/357374779",
+    "notes": "Runs beside the 4 ft 6 in dayglo-marked fence, then turns east on to the paved area before the 08 threshold. AFE says it suits wingspans under 8 m only."
+   },
+   {
+    "name": "Charlie (C) link, apron to mid-runway",
+    "surface": "grass path, then asphalt stub",
+    "width_m": 14,
+    "path": [
+     [
+      52.242994,
+      -2.881122
+     ],
+     [
+      52.242649,
+      -2.88088
+     ],
+     [
+      52.24214,
+      -2.880553
+     ],
+     [
+      52.241805,
+      -2.880494
+     ]
+    ],
+    "confidence": "estimated",
+    "source": "https://www.aurora.nats.co.uk/htmlAIP/Publications/2026-12-24-AIRAC/graphics/449695.pdf",
+    "notes": "Traced from 2023 imagery. A narrow worn path (about 4 m) crosses the grass from the apron, then a paved stub about 14 m wide and 37 m long joins the runway. OSM draws this link as one straight line further east."
+   },
+   {
+    "name": "Alpha (A) link, holding point A1 to runway 26",
+    "surface": "asphalt",
+    "width_m": 20,
+    "path": [
+     [
+      52.242521,
+      -2.875596
+     ],
+     [
+      52.242202,
+      -2.87551
+     ]
+    ],
+    "confidence": "estimated",
+    "source": "https://www.aurora.nats.co.uk/htmlAIP/Publications/2026-12-24-AIRAC/graphics/449695.pdf",
+    "notes": "Paved stub traced from 2023 imagery."
+   },
+   {
+    "name": "Grass Taxiway B (west)",
+    "surface": "grass",
+    "width_m": 15,
+    "path": [
+     [
+      52.241919,
+      -2.888349
+     ],
+     [
+      52.242513,
+      -2.880795
+     ]
+    ],
+    "confidence": "estimated",
+    "source": "https://www.aurora.nats.co.uk/htmlAIP/Publications/2026-12-24-AIRAC/graphics/449695.pdf",
+    "notes": "Shown on the AIP chart directly north of the grass runway. Offset and width are read from the chart, +/-10 m."
+   },
+   {
+    "name": "Grass Taxiway A (east)",
+    "surface": "grass",
+    "width_m": 15,
+    "path": [
+     [
+      52.242513,
+      -2.880795
+     ],
+     [
+      52.242917,
+      -2.875628
+     ]
+    ],
+    "confidence": "estimated",
+    "source": "https://www.aurora.nats.co.uk/htmlAIP/Publications/2026-12-24-AIRAC/graphics/449695.pdf",
+    "notes": "As Taxiway B."
+   },
+   {
+    "name": "East link track past runway 26 (disused)",
+    "surface": "asphalt",
+    "width_m": 6,
+    "path": [
+     [
+      52.242194,
+      -2.87451
+     ],
+     [
+      52.242157,
+      -2.875191
+     ]
+    ],
+    "confidence": "sourced",
+    "source": "https://www.openstreetmap.org/way/871631151"
+   },
+   {
+    "name": "Western perimeter loop (disused WW2)",
+    "surface": "broken concrete",
+    "width_m": 12,
+    "path": [
+     [
+      52.24242,
+      -2.889029
+     ],
+     [
+      52.242404,
+      -2.889223
+     ],
+     [
+      52.242074,
+      -2.893143
+     ],
+     [
+      52.241962,
+      -2.893696
+     ],
+     [
+      52.24119,
+      -2.895762
+     ],
+     [
+      52.241034,
+      -2.895961
+     ],
+     [
+      52.240525,
+      -2.895869
+     ],
+     [
+      52.239916,
+      -2.895706
+     ],
+     [
+      52.238503,
+      -2.892379
+     ]
+    ],
+    "confidence": "sourced",
+    "source": "https://www.openstreetmap.org/way/357374782",
+    "notes": "West of the airfield fence, not usable by aircraft."
+   },
+   {
+    "name": "South-eastern perimeter track (disused WW2, now farm access and bridleway)",
+    "surface": "asphalt",
+    "width_m": 6,
+    "path": [
+     [
+      52.242194,
+      -2.87451
+     ],
+     [
+      52.241247,
+      -2.873634
+     ],
+     [
+      52.241142,
+      -2.873537
+     ],
+     [
+      52.240892,
+      -2.873386
+     ],
+     [
+      52.240721,
+      -2.873344
+     ],
+     [
+      52.240616,
+      -2.873547
+     ],
+     [
+      52.240147,
+      -2.874858
+     ],
+     [
+      52.239742,
+      -2.876001
+     ],
+     [
+      52.239247,
+      -2.877388
+     ],
+     [
+      52.239223,
+      -2.877452
+     ],
+     [
+      52.238813,
+      -2.878217
+     ]
+    ],
+    "confidence": "sourced",
+    "source": "https://www.openstreetmap.org/way/357377983"
+   }
+  ],
+  "aprons": [
+   {
+    "name": "Main (Western) Apron",
+    "surface": "asphalt",
+    "polygon": [
+     [
+      52.243684,
+      -2.881304
+     ],
+     [
+      52.243657,
+      -2.881073
+     ],
+     [
+      52.24347,
+      -2.880993
+     ],
+     [
+      52.243398,
+      -2.880961
+     ],
+     [
+      52.243355,
+      -2.881127
+     ],
+     [
+      52.243224,
+      -2.881047
+     ],
+     [
+      52.243174,
+      -2.880805
+     ],
+     [
+      52.243082,
+      -2.880778
+     ],
+     [
+      52.243063,
+      -2.881465
+     ],
+     [
+      52.243125,
+      -2.881529
+     ],
+     [
+      52.24324,
+      -2.881411
+     ],
+     [
+      52.243355,
+      -2.881411
+     ],
+     [
+      52.243486,
+      -2.881486
+     ],
+     [
+      52.243618,
+      -2.881433
+     ]
+    ],
+    "confidence": "estimated",
+    "source": "Esri World Imagery (Vantor WV02, 2023-05-24), viewed for measurement",
+    "notes": "Between the caravan field and the main hangar's west doors, with the fuel bay at its south-east corner. Slopes slightly down towards the runway (airfield website). Outline traced by eye, +/-5 m."
+   },
+   {
+    "name": "East hardstanding",
+    "surface": "concrete",
+    "polygon": [
+     [
+      52.243881,
+      -2.879995
+     ],
+     [
+      52.244028,
+      -2.879781
+     ],
+     [
+      52.244012,
+      -2.879485
+     ],
+     [
+      52.243946,
+      -2.879432
+     ],
+     [
+      52.243339,
+      -2.879003
+     ],
+     [
+      52.243216,
+      -2.879137
+     ],
+     [
+      52.243224,
+      -2.879485
+     ],
+     [
+      52.243404,
+      -2.879351
+     ],
+     [
+      52.243684,
+      -2.879646
+     ],
+     [
+      52.243757,
+      -2.879928
+     ]
+    ],
+    "confidence": "estimated",
+    "source": "Esri World Imagery (Vantor WV02, 2023-05-24), viewed for measurement",
+    "notes": "Old WW2 concrete east of the main hangar."
+   },
+   {
+    "name": "Tiger Helicopters apron",
+    "surface": "concrete and asphalt",
+    "polygon": [
+     [
+      52.243905,
+      -2.878297
+     ],
+     [
+      52.243996,
+      -2.878064
+     ],
+     [
+      52.243506,
+      -2.877613
+     ],
+     [
+      52.243424,
+      -2.877541
+     ],
+     [
+      52.243404,
+      -2.877863
+     ],
+     [
+      52.243585,
+      -2.878005
+     ]
+    ],
+    "confidence": "estimated",
+    "source": "Esri World Imagery (Vantor WV02, 2023-05-24), viewed for measurement"
+   },
+   {
+    "name": "Eastern (glider) apron",
+    "surface": "asphalt and concrete",
+    "polygon": [
+     [
+      52.243486,
+      -2.876911
+     ],
+     [
+      52.243601,
+      -2.876589
+     ],
+     [
+      52.243445,
+      -2.876133
+     ],
+     [
+      52.243322,
+      -2.875865
+     ],
+     [
+      52.243363,
+      -2.876642
+     ]
+    ],
+    "confidence": "estimated",
+    "source": "Esri World Imagery (Vantor WV02, 2023-05-24), viewed for measurement"
+   },
+   {
+    "name": "Aircraft parking (grass, with round concrete hardstands)",
+    "surface": "grass",
+    "polygon": [
+     [
+      52.242652,
+      -2.880529
+     ],
+     [
+      52.242982,
+      -2.876306
+     ],
+     [
+      52.24332,
+      -2.876376
+     ],
+     [
+      52.24299,
+      -2.8806
+     ]
+    ],
+    "hardstand_centres": [
+     [
+      52.243002,
+      -2.87992
+     ],
+     [
+      52.242876,
+      -2.879885
+     ],
+     [
+      52.242838,
+      -2.880237
+     ],
+     [
+      52.24272,
+      -2.88021
+     ],
+     [
+      52.242756,
+      -2.879853
+     ],
+     [
+      52.243023,
+      -2.879582
+     ],
+     [
+      52.242908,
+      -2.879555
+     ],
+     [
+      52.24278,
+      -2.879523
+     ],
+     [
+      52.242941,
+      -2.879225
+     ]
+    ],
+    "hardstand_diameter_m": 7,
+    "confidence": "estimated",
+    "source": "https://www.aurora.nats.co.uk/htmlAIP/Publications/2026-12-24-AIRAC/graphics/449695.pdf",
+    "notes": "South of the tower and clubhouse. Home aircraft are picketed here."
+   },
+   {
+    "name": "Visiting aircraft parking (grass)",
+    "surface": "grass",
+    "polygon": [
+     [
+      52.242103,
+      -2.887502
+     ],
+     [
+      52.242583,
+      -2.8814
+     ],
+     [
+      52.242922,
+      -2.881471
+     ],
+     [
+      52.242442,
+      -2.887572
+     ]
+    ],
+    "confidence": "estimated",
+    "source": "https://www.aurora.nats.co.uk/htmlAIP/Publications/2026-12-24-AIRAC/graphics/449695.pdf"
+   }
+  ],
+  "ww2_runway_slab": {
+   "description": "Original wartime runway surface: broken, stained concrete and tarmac with weeds, light grey to brown. The modern 18 m runway runs along the middle of its eastern part.",
+   "polygon": [
+    [
+     52.240944,
+     -2.895851
+    ],
+    [
+     52.242567,
+     -2.874875
+    ],
+    [
+     52.241787,
+     -2.874325
+    ],
+    [
+     52.240105,
+     -2.895643
+    ]
+   ],
+   "length_m": 1470,
+   "width_m": 94,
+   "colour": "#6e695d",
+   "confidence": "estimated",
+   "source": "Esri World Imagery (Vantor WV02, 2023-05-24), viewed for measurement",
+   "notes": "Measured from 2023 imagery, +/-10 m. The airfield's history page calls it a 'triple width' runway. UK Airfield Guide gives 1463 x 46 m, which matches this length but not this width. The part west of the 08-end fence is disused."
+  },
+  "west_boundary_fence": {
+   "path": [
+    [
+     52.240678,
+     -2.888643
+    ],
+    [
+     52.242419,
+     -2.889029
+    ]
+   ],
+   "height_m": 1.4,
+   "confidence": "estimated",
+   "source": "https://www.aurora.nats.co.uk/htmlAIP/Publications/2026-12-24-AIRAC/graphics/449695.pdf",
+   "notes": "Wire fence with red/dayglo markers. Height sourced (4 ft 6 in); line traced from imagery."
+  }
+ },
+ "structures": [
+  {
+   "id": "main_hangar",
+   "name": "Main hangar (the 'Western Hangar'), T2 type",
+   "kind": "hangar",
+   "centre": [
+    52.243656,
+    -2.880514
+   ],
+   "footprint": [
+    [
+     52.243417,
+     -2.880962
+    ],
+    [
+     52.243594,
+     -2.879929
+    ],
+    [
+     52.243895,
+     -2.880066
+    ],
+    [
+     52.243718,
+     -2.881099
+    ]
+   ],
+   "length_m": 73.2,
+   "width_m": 34.8,
+   "heading_deg": 74,
+   "height_m": 12.0,
+   "roof": "gable",
+   "wall_colour": "#c8cacb",
+   "roof_colour": "#6f716b",
+   "use": "Aircraft storage for the aero club and private owners",
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/way/357374762",
+   "notes": "Large WW2-pattern shed with full-height sliding doors on the west gable and door rails sticking out past both sides. Clad light grey, blue-green on the lower walls; repainted off-white on the south side by 2020. OSM draws it 77.9 m long, but 2023 imagery shows about 73 m, so the footprint is trimmed. 73 x 34.7 m matches the standard RAF T2 (239 ft 7 in clear length, 113 ft 6 in span, 25 ft clear height: https://www.challoner.com/aviation/hangars/type-t2.html). No source found names it as a T2, so the type is inferred. Photos: https://airport-data.com/airport/photo/041017.html, https://airport-data.com/airport/photo/028363.html, https://www.geograph.org.uk/photo/6707287.",
+   "eaves_m": 8.8,
+   "lower_wall_colour": "#5e8488",
+   "door_colour": "#6a7b87",
+   "ridge_heading_deg": 74,
+   "roof_sections": [
+    {
+     "part": "west third",
+     "colour": "#ad8e78",
+     "note": "rust brown"
+    },
+    {
+     "part": "middle quarter",
+     "colour": "#6f716b",
+     "note": "dark grey"
+    },
+    {
+     "part": "east 42 percent",
+     "colour": "#ececea",
+     "note": "new white sheeting"
+    }
+   ],
+   "door_face": "west (main) and east",
+   "estimated_fields": [
+    "height_m",
+    "eaves_m",
+    "colours after 2023"
+   ]
+  },
+  {
+   "id": "clubhouse_nissen",
+   "name": "Aero Club clubhouse and Hotspur Cafe (Nissen-type hut)",
+   "kind": "nissen",
+   "centre": [
+    52.243383,
+    -2.880478
+   ],
+   "footprint": [
+    [
+     52.243389,
+     -2.880742
+    ],
+    [
+     52.24335,
+     -2.880725
+    ],
+    [
+     52.243321,
+     -2.880712
+    ],
+    [
+     52.243347,
+     -2.880484
+    ],
+    [
+     52.243368,
+     -2.880298
+    ],
+    [
+     52.243377,
+     -2.880213
+    ],
+    [
+     52.243446,
+     -2.880237
+    ],
+    [
+     52.243442,
+     -2.880269
+    ],
+    [
+     52.243431,
+     -2.880374
+    ]
+   ],
+   "length_m": 35.3,
+   "width_m": 7.9,
+   "heading_deg": 80,
+   "height_m": 3.9,
+   "roof": "barrel",
+   "wall_colour": "#e8eaec",
+   "roof_colour": "#2e3033",
+   "use": "Aero club reception and office (west end), cafe, bar and toilets",
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/way/357374763",
+   "notes": "WW2 curved corrugated hut, painted black, with white end walls and white-framed dormer windows and doors along the south side. Yellow and black 'C' board on the west end. Picnic lawn between it and the perimeter track. Named as a Nissen hut by ABCT and Geograph. Photos: https://www.geograph.org.uk/photo/6707578, https://www.geograph.org.uk/photo/958430, https://airport-data.com/airport/photo/023825.html.",
+   "ridge_heading_deg": 79,
+   "estimated_fields": [
+    "height_m"
+   ]
+  },
+  {
+   "id": "clubhouse_washroom",
+   "name": "Washroom block behind the clubhouse",
+   "kind": "shed",
+   "centre": [
+    52.243427,
+    -2.880663
+   ],
+   "footprint": [
+    [
+     52.243434,
+     -2.880758
+    ],
+    [
+     52.243398,
+     -2.880747
+    ],
+    [
+     52.243421,
+     -2.880567
+    ],
+    [
+     52.243456,
+     -2.880581
+    ]
+   ],
+   "length_m": 12.6,
+   "width_m": 4.1,
+   "heading_deg": 78,
+   "height_m": 2.8,
+   "roof": "mono",
+   "wall_colour": "#8a7f6c",
+   "roof_colour": "#77756c",
+   "use": "Toilets and washroom",
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/way/357374764",
+   "notes": "Low weathered-timber lean-to between the hut and the hangar. Marked W on the gliding club's 2018 plan. Photo: https://www.geograph.org.uk/photo/6707578.",
+   "estimated_fields": [
+    "height_m",
+    "roof"
+   ]
+  },
+  {
+   "id": "clubhouse_annex",
+   "name": "Annex at the clubhouse's east end",
+   "kind": "shed",
+   "centre": [
+    52.243467,
+    -2.880304
+   ],
+   "footprint": [
+    [
+     52.243485,
+     -2.880393
+    ],
+    [
+     52.243431,
+     -2.880374
+    ],
+    [
+     52.243442,
+     -2.880269
+    ],
+    [
+     52.243461,
+     -2.88027
+    ],
+    [
+     52.243469,
+     -2.880221
+    ],
+    [
+     52.243504,
+     -2.880232
+    ]
+   ],
+   "length_m": 11.2,
+   "width_m": 6.3,
+   "heading_deg": 79,
+   "height_m": 2.8,
+   "roof": "flat",
+   "wall_colour": "#d9dad6",
+   "roof_colour": "#dcdcd4",
+   "use": "Not known; probably kitchen or stores",
+   "confidence": "estimated",
+   "source": "https://www.openstreetmap.org/way/357374765",
+   "notes": "Position is from OSM. Use and height are guesses.",
+   "estimated_fields": [
+    "height_m",
+    "use",
+    "roof",
+    "wall_colour"
+   ]
+  },
+  {
+   "id": "control_tower",
+   "name": "Control tower (Shobdon Information)",
+   "kind": "tower",
+   "centre": [
+    52.243301,
+    -2.880191
+   ],
+   "footprint": [
+    [
+     52.243315,
+     -2.880232
+    ],
+    [
+     52.243279,
+     -2.880221
+    ],
+    [
+     52.243287,
+     -2.88015
+    ],
+    [
+     52.243323,
+     -2.880161
+    ]
+   ],
+   "length_m": 4.9,
+   "width_m": 4.1,
+   "heading_deg": 80,
+   "height_m": 7.0,
+   "roof": "mono",
+   "wall_colour": "#2f5f70",
+   "roof_colour": "#cfd2cc",
+   "use": "AFIS / air-ground radio on 118.155",
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/way/357374766",
+   "notes": "Small two-storey tower, not a WW2 watch office. Narrow corrugated base, a wider outward-leaning glazed cab above with a sloping roof, a railed balcony all round and outside steps on the west side. In 2011 it was a black base with brown timber cab; by 2016 and 2019 photos the cab was teal-blue. Yellow boards with black figures show the runway in use. The history page says the wartime control tower was the club's temporary clubhouse in 1961; what became of it was not found. Photos: https://airport-data.com/airport/photo/023826.html, https://airport-data.com/airport/photo/041017.html, https://www.geograph.org.uk/photo/6199512.",
+   "base_height_m": 3.3,
+   "cab_size_m": [
+    6.0,
+    5.3
+   ],
+   "base_colour": "#25282a",
+   "estimated_fields": [
+    "height_m",
+    "base_height_m",
+    "cab_size_m"
+   ]
+  },
+  {
+   "id": "tower_annex",
+   "name": "Low building against the tower's east side",
+   "kind": "shed",
+   "centre": [
+    52.243274,
+    -2.880081
+   ],
+   "footprint": [
+    [
+     52.243336,
+     -2.880147
+    ],
+    [
+     52.243201,
+     -2.880107
+    ],
+    [
+     52.243211,
+     -2.880014
+    ],
+    [
+     52.243346,
+     -2.880054
+    ]
+   ],
+   "length_m": 15.3,
+   "width_m": 6.4,
+   "heading_deg": 170,
+   "height_m": 3.2,
+   "roof": "gable",
+   "wall_colour": "#3a3029",
+   "roof_colour": "#95a297",
+   "use": "Not known; probably operations, briefing or offices",
+   "confidence": "estimated",
+   "source": "https://www.openstreetmap.org/way/357374767",
+   "notes": "Dark timber walls with a pale grey corrugated roof (2011 photo and 2023 imagery). Drawn but not labelled on the gliding club's 2018 plan.",
+   "ridge_heading_deg": 170,
+   "estimated_fields": [
+    "height_m",
+    "use"
+   ]
+  },
+  {
+   "id": "gliding_club_cabin",
+   "name": "Herefordshire Gliding Club cabin",
+   "kind": "shed",
+   "centre": [
+    52.24326,
+    -2.879909
+   ],
+   "footprint": [
+    [
+     52.243292,
+     -2.879954
+    ],
+    [
+     52.243219,
+     -2.879928
+    ],
+    [
+     52.243228,
+     -2.879865
+    ],
+    [
+     52.2433,
+     -2.879891
+    ]
+   ],
+   "length_m": 8.3,
+   "width_m": 4.4,
+   "heading_deg": 168,
+   "height_m": 2.7,
+   "roof": "flat",
+   "wall_colour": "#c9c2a8",
+   "roof_colour": "#adafa0",
+   "use": "Gliding club office (portable cabin)",
+   "confidence": "sourced",
+   "source": "https://shobdongliding.co.uk/pdf/hgcbriefing.pdf",
+   "notes": "Marked G on the club's 2018 plan, which also calls it a portacabin. Footprint from OSM.",
+   "estimated_fields": [
+    "height_m"
+   ]
+  },
+  {
+   "id": "microlight_office",
+   "name": "Microlight office",
+   "kind": "shed",
+   "centre": [
+    52.243176,
+    -2.881653
+   ],
+   "footprint": [
+    [
+     52.243161,
+     -2.881712
+    ],
+    [
+     52.24316,
+     -2.881656
+    ],
+    [
+     52.243119,
+     -2.881647
+    ],
+    [
+     52.243119,
+     -2.881581
+    ],
+    [
+     52.24324,
+     -2.881604
+    ],
+    [
+     52.243234,
+     -2.881717
+    ]
+   ],
+   "length_m": 13.8,
+   "width_m": 8.3,
+   "heading_deg": 173,
+   "height_m": 2.8,
+   "roof": "flat",
+   "wall_colour": "#b59f78",
+   "roof_colour": "#535d53",
+   "use": "Microlight school office (Swift Light Flight is the school on the airfield)",
+   "confidence": "sourced",
+   "source": "https://shobdongliding.co.uk/pdf/hgcbriefing.pdf",
+   "notes": "Two joined flat-roofed cabins by the gate on the west side of the main apron. Marked M on the gliding club's 2018 plan. Tan or brown walls in 2007 and 2020 photos (https://www.geograph.org.uk/photo/436661, https://www.geograph.org.uk/photo/6707287). OSM way 357374761 covers the same spot; the shape here is retraced from 2023 imagery.",
+   "estimated_fields": [
+    "height_m"
+   ]
+  },
+  {
+   "id": "fuel_bay",
+   "name": "Fuel bay and self-service pumps",
+   "kind": "fuel",
+   "centre": [
+    52.243365,
+    -2.880902
+   ],
+   "footprint": [
+    [
+     52.243352,
+     -2.880935
+    ],
+    [
+     52.24336,
+     -2.880863
+    ],
+    [
+     52.243378,
+     -2.880869
+    ],
+    [
+     52.24337,
+     -2.880941
+    ]
+   ],
+   "length_m": 5.0,
+   "width_m": 2.0,
+   "heading_deg": 80,
+   "height_m": 2.0,
+   "roof": "flat",
+   "wall_colour": "#c8ccd2",
+   "roof_colour": "#c8ccd2",
+   "use": "AVGAS 100LL and UL91 self-service pumps",
+   "confidence": "sourced",
+   "source": "https://www.shobdonairfield.co.uk/airfield-information",
+   "notes": "Grey pump cabinets on a low plinth at the clubhouse's west end, inside a curved bay edged with double yellow lines at the apron's south-east corner. Jet A-1 comes from a bowser. Position from photo https://www.geograph.org.uk/photo/958430 and 2023 imagery, +/-4 m.",
+   "bay_centre": [
+    52.243263,
+    -2.880988
+   ],
+   "estimated_fields": [
+    "footprint",
+    "height_m"
+   ]
+  },
+  {
+   "id": "fire_and_bowser_compound",
+   "name": "Fire tender and fuel bowser compound",
+   "kind": "fuel",
+   "centre": [
+    52.243384,
+    -2.87947
+   ],
+   "footprint": [
+    [
+     52.243312,
+     -2.879577
+    ],
+    [
+     52.243339,
+     -2.879362
+    ],
+    [
+     52.243414,
+     -2.879351
+    ],
+    [
+     52.243431,
+     -2.879609
+    ]
+   ],
+   "length_m": 17.1,
+   "width_m": 13.4,
+   "heading_deg": 81,
+   "height_m": 3.2,
+   "roof": "flat",
+   "wall_colour": "#b0402e",
+   "roof_colour": "#e6e6e0",
+   "use": "Parking for the red airfield fire tender and the white-tank Air Total fuel bowser",
+   "confidence": "estimated",
+   "source": "Esri World Imagery (Vantor WV02, 2023-05-24), viewed for measurement",
+   "notes": "Vehicles in a fenced area, not a building. Red and white vehicles show in 2009 and 2023 imagery and in photo https://www.geograph.org.uk/photo/958418 (2008). The 2025 AIP chart draws a small block here.",
+   "estimated_fields": [
+    "height_m",
+    "use today"
+   ]
+  },
+  {
+   "id": "east_hangar_small",
+   "name": "Hangar east of the main hangar",
+   "kind": "hangar",
+   "centre": [
+    52.24367,
+    -2.879064
+   ],
+   "footprint": [
+    [
+     52.243732,
+     -2.879253
+    ],
+    [
+     52.243563,
+     -2.879186
+    ],
+    [
+     52.243609,
+     -2.87888
+    ],
+    [
+     52.243778,
+     -2.878942
+    ]
+   ],
+   "length_m": 21.8,
+   "width_m": 19.3,
+   "heading_deg": 76,
+   "height_m": 6.5,
+   "roof": "gable",
+   "wall_colour": "#d5d8d6",
+   "roof_colour": "#eaebe1",
+   "use": "Aircraft storage; operator not found",
+   "confidence": "estimated",
+   "source": "https://www.openstreetmap.org/way/357374769",
+   "notes": "Pale modern steel shed, built after 2009 (the plot is grass in the 2009 aerial view at https://www.ukairfieldguide.net/airfields/Shobdon). Opens south on to the apron. May be the 'New Hangar' named in planning application P223718/F.",
+   "ridge_heading_deg": 166,
+   "estimated_fields": [
+    "height_m",
+    "use",
+    "wall_colour",
+    "ridge_heading_deg"
+   ]
+  },
+  {
+   "id": "tiger_offices",
+   "name": "Tiger Helicopters offices",
+   "kind": "other",
+   "centre": [
+    52.243764,
+    -2.878506
+   ],
+   "footprint": [
+    [
+     52.24387,
+     -2.87851
+    ],
+    [
+     52.243786,
+     -2.878682
+    ],
+    [
+     52.243733,
+     -2.878614
+    ],
+    [
+     52.243656,
+     -2.878515
+    ],
+    [
+     52.243742,
+     -2.87833
+    ]
+   ],
+   "length_m": 18.8,
+   "width_m": 15.8,
+   "heading_deg": 142,
+   "height_m": 6.5,
+   "roof": "gable",
+   "wall_colour": "#0f4458",
+   "roof_colour": "#4f86a0",
+   "use": "Helicopter school reception, classrooms and offices",
+   "confidence": "estimated",
+   "source": "https://www.openstreetmap.org/way/357374771",
+   "notes": "The blue-roofed building just west of the helicopter hangar. Blue walls show behind the clubhouse in photos https://www.geograph.org.uk/photo/6707287 and https://www.geograph.org.uk/photo/6199512. That this is Tiger's office block is inferred from its place beside their hangar and OSM's Tiger Helicopters point.",
+   "estimated_fields": [
+    "height_m",
+    "use"
+   ]
+  },
+  {
+   "id": "tiger_annex",
+   "name": "Tiger Helicopters annex",
+   "kind": "shed",
+   "centre": [
+    52.243723,
+    -2.878729
+   ],
+   "footprint": [
+    [
+     52.243786,
+     -2.878682
+    ],
+    [
+     52.243714,
+     -2.87884
+    ],
+    [
+     52.243658,
+     -2.878776
+    ],
+    [
+     52.243733,
+     -2.878614
+    ]
+   ],
+   "length_m": 13.9,
+   "width_m": 7.6,
+   "heading_deg": 53,
+   "height_m": 4.0,
+   "roof": "gable",
+   "wall_colour": "#4a4d4d",
+   "roof_colour": "#595858",
+   "use": "Stores or workshop",
+   "confidence": "estimated",
+   "source": "https://www.openstreetmap.org/way/357374772",
+   "notes": "Dark-roofed wing on the blue building's south-west side.",
+   "estimated_fields": [
+    "height_m",
+    "use",
+    "wall_colour"
+   ]
+  },
+  {
+   "id": "tiger_cabins",
+   "name": "Cabins behind Tiger Helicopters",
+   "kind": "shed",
+   "centre": [
+    52.243874,
+    -2.878714
+   ],
+   "footprint": [
+    [
+     52.243944,
+     -2.878625
+    ],
+    [
+     52.243835,
+     -2.878848
+    ],
+    [
+     52.243809,
+     -2.878802
+    ],
+    [
+     52.243914,
+     -2.87858
+    ]
+   ],
+   "length_m": 19.8,
+   "width_m": 4.5,
+   "heading_deg": 51,
+   "height_m": 2.7,
+   "roof": "flat",
+   "wall_colour": "#9a9a90",
+   "roof_colour": "#8f8f86",
+   "use": "Portable cabins",
+   "confidence": "estimated",
+   "source": "https://www.openstreetmap.org/way/357374770",
+   "notes": "Use not known.",
+   "estimated_fields": [
+    "height_m",
+    "use",
+    "wall_colour"
+   ]
+  },
+  {
+   "id": "tiger_hangar",
+   "name": "Tiger Helicopters hangar",
+   "kind": "hangar",
+   "centre": [
+    52.243838,
+    -2.877725
+   ],
+   "footprint": [
+    [
+     52.244082,
+     -2.878124
+    ],
+    [
+     52.243502,
+     -2.877593
+    ],
+    [
+     52.243592,
+     -2.877319
+    ],
+    [
+     52.244178,
+     -2.877861
+    ]
+   ],
+   "length_m": 75.0,
+   "width_m": 21.2,
+   "heading_deg": 150,
+   "height_m": 7.5,
+   "roof": "gable",
+   "wall_colour": "#d3d6d2",
+   "roof_colour": "#d8d9cb",
+   "use": "Helicopter hangar and maintenance",
+   "confidence": "sourced",
+   "source": "https://airport-data.com/airport/photo/028360.html",
+   "notes": "Modern steel portal-frame building, permitted in 2001 (Herefordshire planning record 010706). Pale roof with rows of rooflights; folding doors along the west side open on to a concrete apron. Footprint from OSM way 357374773.",
+   "ridge_heading_deg": 150,
+   "estimated_fields": [
+    "height_m",
+    "wall_colour"
+   ]
+  },
+  {
+   "id": "old_workshop_east",
+   "name": "Older shed by the glider hangar",
+   "kind": "shed",
+   "centre": [
+    52.24358,
+    -2.876737
+   ],
+   "footprint": [
+    [
+     52.24351,
+     -2.876904
+    ],
+    [
+     52.243484,
+     -2.876731
+    ],
+    [
+     52.243648,
+     -2.876589
+    ],
+    [
+     52.243703,
+     -2.876715
+    ]
+   ],
+   "length_m": 25.1,
+   "width_m": 11.6,
+   "heading_deg": 31,
+   "height_m": 4.5,
+   "roof": "gable",
+   "wall_colour": "#77766a",
+   "roof_colour": "#888873",
+   "use": "Not known; possibly the gliding club's old 'MT' workshop",
+   "confidence": "estimated",
+   "source": "Esri World Imagery (Vantor WV02, 2023-05-24), viewed for measurement",
+   "notes": "The 2021 club newsletter mentions an 'MT' workshop next to a hangar, which could be this shed. OSM way 357374777 covers the same spot.",
+   "estimated_fields": [
+    "height_m",
+    "use",
+    "colours"
+   ]
+  },
+  {
+   "id": "glider_hangar",
+   "name": "Glider hangar (probable)",
+   "kind": "hangar",
+   "centre": [
+    52.243639,
+    -2.876254
+   ],
+   "footprint": [
+    [
+     52.243633,
+     -2.876578
+    ],
+    [
+     52.243442,
+     -2.87612
+    ],
+    [
+     52.243635,
+     -2.875931
+    ],
+    [
+     52.243836,
+     -2.876388
+    ]
+   ],
+   "length_m": 39.8,
+   "width_m": 26.0,
+   "heading_deg": 124,
+   "height_m": 7.0,
+   "roof": "gable",
+   "wall_colour": "#c9cbc2",
+   "roof_colour": "#e6e5d8",
+   "use": "Probably Herefordshire Gliding Club's hangar",
+   "confidence": "estimated",
+   "source": "Esri World Imagery (Vantor WV02, 2023-05-24), viewed for measurement",
+   "notes": "About 38 x 26 m. South roof slope pale, north slope grey (#95978a), with rooflights. The older, narrower building here (OSM way 357374778, 41.6 x 12.8 m) was replaced or enlarged after 2009. The club's use is inferred: the trailer park, runway 26 launch point and parked gliders are all beside it, and the club's 2021 newsletter mentions 'our hangar'. No source states the location outright.",
+   "ridge_heading_deg": 121,
+   "estimated_fields": [
+    "height_m",
+    "use",
+    "wall_colour"
+   ]
+  },
+  {
+   "id": "farm_shed_ne_1",
+   "name": "Long farm shed 1 north-east of Tiger Helicopters",
+   "kind": "shed",
+   "centre": [
+    52.244397,
+    -2.876958
+   ],
+   "footprint": [
+    [
+     52.244319,
+     -2.877539
+    ],
+    [
+     52.244148,
+     -2.877394
+    ],
+    [
+     52.244471,
+     -2.876374
+    ],
+    [
+     52.244642,
+     -2.876541
+    ]
+   ],
+   "length_m": 78.4,
+   "width_m": 22.1,
+   "heading_deg": 63,
+   "height_m": 5.5,
+   "roof": "gable",
+   "wall_colour": "#7d8784",
+   "roof_colour": "#707c7b",
+   "use": "Livestock or poultry housing (not airfield)",
+   "confidence": "estimated",
+   "source": "https://www.openstreetmap.org/way/357374774",
+   "notes": "Grey-roofed shed with ridge vents. Pooleys tints these as non-airfield buildings.",
+   "estimated_fields": [
+    "height_m",
+    "use",
+    "wall_colour"
+   ]
+  },
+  {
+   "id": "farm_shed_ne_2",
+   "name": "Long farm shed 2 north-east of Tiger Helicopters",
+   "kind": "shed",
+   "centre": [
+    52.244167,
+    -2.876787
+   ],
+   "footprint": [
+    [
+     52.244072,
+     -2.877379
+    ],
+    [
+     52.243907,
+     -2.877231
+    ],
+    [
+     52.244256,
+     -2.876201
+    ],
+    [
+     52.244427,
+     -2.876342
+    ]
+   ],
+   "length_m": 81.1,
+   "width_m": 21.3,
+   "heading_deg": 61,
+   "height_m": 5.5,
+   "roof": "gable",
+   "wall_colour": "#7d8784",
+   "roof_colour": "#707c7b",
+   "use": "Livestock or poultry housing (not airfield)",
+   "confidence": "estimated",
+   "source": "https://www.openstreetmap.org/way/357374775",
+   "notes": "Grey-roofed shed with ridge vents. Pooleys tints these as non-airfield buildings.",
+   "estimated_fields": [
+    "height_m",
+    "use",
+    "wall_colour"
+   ]
+  },
+  {
+   "id": "farm_shed_ne_3",
+   "name": "Long farm shed 3 north-east of Tiger Helicopters",
+   "kind": "shed",
+   "centre": [
+    52.243943,
+    -2.876607
+   ],
+   "footprint": [
+    [
+     52.243855,
+     -2.877217
+    ],
+    [
+     52.24368,
+     -2.877043
+    ],
+    [
+     52.244031,
+     -2.875996
+    ],
+    [
+     52.244209,
+     -2.876158
+    ]
+   ],
+   "length_m": 82.6,
+   "width_m": 22.8,
+   "heading_deg": 61,
+   "height_m": 5.5,
+   "roof": "gable",
+   "wall_colour": "#7d8784",
+   "roof_colour": "#707c7b",
+   "use": "Livestock or poultry housing (not airfield)",
+   "confidence": "estimated",
+   "source": "https://www.openstreetmap.org/way/357374776",
+   "notes": "Grey-roofed shed with ridge vents. Pooleys tints these as non-airfield buildings.",
+   "estimated_fields": [
+    "height_m",
+    "use",
+    "wall_colour"
+   ]
+  },
+  {
+   "id": "windsock",
+   "name": "Illuminated windsleeve",
+   "kind": "windsock",
+   "centre": [
+    52.243064,
+    -2.882158
+   ],
+   "footprint": [
+    [
+     52.24306,
+     -2.882151
+    ],
+    [
+     52.243068,
+     -2.882151
+    ],
+    [
+     52.243068,
+     -2.882165
+    ],
+    [
+     52.24306,
+     -2.882165
+    ]
+   ],
+   "length_m": 1.0,
+   "width_m": 0.9,
+   "heading_deg": 90,
+   "height_m": 7.0,
+   "roof": "flat",
+   "wall_colour": "#e8602c",
+   "roof_colour": "#e8602c",
+   "use": "Wind indicator",
+   "confidence": "sourced",
+   "source": "https://www.aurora.nats.co.uk/htmlAIP/Publications/2026-12-24-AIRAC/html/eAIP/EG-AD-2.EGBS-en-GB.html",
+   "notes": "Orange sleeve on a pole with a wide crossbar on top, on the green mesh fence beside the perimeter track, west of the apron. Photo: https://www.geograph.org.uk/photo/6707287.",
+   "estimated_fields": [
+    "height_m"
+   ]
+  },
+  {
+   "id": "signals_square",
+   "name": "Signals square",
+   "kind": "signals",
+   "centre": [
+    52.242959,
+    -2.880232
+   ],
+   "footprint": [
+    [
+     52.2429,
+     -2.880304
+    ],
+    [
+     52.242908,
+     -2.88014
+    ],
+    [
+     52.243017,
+     -2.880161
+    ],
+    [
+     52.24301,
+     -2.880325
+    ]
+   ],
+   "length_m": 12.7,
+   "width_m": 11.2,
+   "heading_deg": 173,
+   "height_m": 0.1,
+   "roof": "flat",
+   "wall_colour": "#e8e8e0",
+   "roof_colour": "#5c5f58",
+   "use": "Ground signals",
+   "confidence": "sourced",
+   "source": "https://www.aurora.nats.co.uk/htmlAIP/Publications/2026-12-24-AIRAC/graphics/449695.pdf",
+   "notes": "White-bordered square, about 12 m a side, on the grass south of the tower. 2023 imagery shows a white dumbbell with bars, a landing T and another symbol inside.",
+   "estimated_fields": [
+    "height_m"
+   ]
+  },
+  {
+   "id": "aerodrome_beacon",
+   "name": "Aerodrome beacon (flashing white)",
+   "kind": "other",
+   "centre": [
+    52.243603,
+    -2.881028
+   ],
+   "footprint": [
+    [
+     52.243599,
+     -2.881021
+    ],
+    [
+     52.243607,
+     -2.881021
+    ],
+    [
+     52.243607,
+     -2.881035
+    ],
+    [
+     52.243599,
+     -2.881035
+    ]
+   ],
+   "length_m": 1.0,
+   "width_m": 0.9,
+   "heading_deg": 90,
+   "height_m": 13.0,
+   "roof": "flat",
+   "wall_colour": "#e8e0c8",
+   "roof_colour": "#e8e0c8",
+   "use": "Flashing white aerodrome beacon",
+   "confidence": "sourced",
+   "source": "https://www.aurora.nats.co.uk/htmlAIP/Publications/2026-12-24-AIRAC/html/eAIP/EG-AD-2.EGBS-en-GB.html",
+   "notes": "On the ridge at the main hangar's west gable. The height shown is the top of the beacon above ground.",
+   "estimated_fields": [
+    "height_m"
+   ]
+  },
+  {
+   "id": "anemometer_north",
+   "name": "North anemometer",
+   "kind": "mast",
+   "centre": [
+    52.242961,
+    -2.885778
+   ],
+   "footprint": [
+    [
+     52.242957,
+     -2.885771
+    ],
+    [
+     52.242965,
+     -2.885771
+    ],
+    [
+     52.242965,
+     -2.885785
+    ],
+    [
+     52.242957,
+     -2.885785
+    ]
+   ],
+   "length_m": 1.0,
+   "width_m": 0.9,
+   "heading_deg": 90,
+   "height_m": 8.0,
+   "roof": "flat",
+   "wall_colour": "#c0c4c4",
+   "roof_colour": "#c0c4c4",
+   "use": "Wind measurement",
+   "confidence": "sourced",
+   "source": "https://www.aurora.nats.co.uk/htmlAIP/Publications/2026-12-24-AIRAC/html/eAIP/EG-AD-2.EGBS-en-GB.html",
+   "notes": "By the perimeter track, west end.",
+   "estimated_fields": [
+    "height_m"
+   ]
+  },
+  {
+   "id": "anemometer_south",
+   "name": "South anemometer",
+   "kind": "mast",
+   "centre": [
+    52.241567,
+    -2.876997
+   ],
+   "footprint": [
+    [
+     52.241563,
+     -2.87699
+    ],
+    [
+     52.241571,
+     -2.87699
+    ],
+    [
+     52.241571,
+     -2.877004
+    ],
+    [
+     52.241563,
+     -2.877004
+    ]
+   ],
+   "length_m": 1.0,
+   "width_m": 0.9,
+   "heading_deg": 90,
+   "height_m": 8.0,
+   "roof": "flat",
+   "wall_colour": "#c0c4c4",
+   "roof_colour": "#c0c4c4",
+   "use": "Wind measurement",
+   "confidence": "sourced",
+   "source": "https://www.aurora.nats.co.uk/htmlAIP/Publications/2026-12-24-AIRAC/html/eAIP/EG-AD-2.EGBS-en-GB.html",
+   "notes": "South of the runway, near the APAPI.",
+   "estimated_fields": [
+    "height_m"
+   ]
+  },
+  {
+   "id": "apapi_26",
+   "name": "APAPI for runway 26 (two units)",
+   "kind": "other",
+   "centre": [
+    52.241788,
+    -2.876981
+   ],
+   "footprint": [
+    [
+     52.241823,
+     -2.876996
+    ],
+    [
+     52.241752,
+     -2.876981
+    ],
+    [
+     52.241753,
+     -2.876966
+    ],
+    [
+     52.241824,
+     -2.876981
+    ]
+   ],
+   "length_m": 8.0,
+   "width_m": 1.0,
+   "heading_deg": 173,
+   "height_m": 0.6,
+   "roof": "flat",
+   "wall_colour": "#d84a1b",
+   "roof_colour": "#d84a1b",
+   "use": "Approach slope lights, 3.5 deg",
+   "confidence": "estimated",
+   "source": "https://www.aurora.nats.co.uk/htmlAIP/Publications/2026-12-24-AIRAC/graphics/449695.pdf",
+   "notes": "The AIP text gives left side, 3.5 deg and MEHT 27 ft but no position. Read off the AIP chart: about 128 m in from the 26 threshold and 23 m south of the centreline, +/-10 m.",
+   "estimated_fields": [
+    "position",
+    "height_m",
+    "wall_colour"
+   ]
+  },
+  {
+   "id": "glider_pilot_memorial",
+   "name": "WW2 glider and tug pilot memorial",
+   "kind": "other",
+   "centre": [
+    52.243707,
+    -2.881502
+   ],
+   "footprint": [
+    [
+     52.243702,
+     -2.881511
+    ],
+    [
+     52.243705,
+     -2.88149
+    ],
+    [
+     52.243712,
+     -2.881493
+    ],
+    [
+     52.243709,
+     -2.881514
+    ]
+   ],
+   "length_m": 1.5,
+   "width_m": 0.8,
+   "heading_deg": 77,
+   "height_m": 1.5,
+   "roof": "flat",
+   "wall_colour": "#a89f8e",
+   "roof_colour": "#a89f8e",
+   "use": "Stone memorial, unveiled 11 September 2016, naming 19 people",
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/node/10064597420",
+   "notes": "Beside the main hangar's west end. Date and names count from the caption at https://airport-data.com/airport/photo/042807.html.",
+   "estimated_fields": [
+    "height_m",
+    "size"
+   ]
+  },
+  {
+   "id": "caravan_site",
+   "name": "Caravan and camping site",
+   "kind": "caravan_site",
+   "centre": [
+    52.244199,
+    -2.880377
+   ],
+   "footprint": [
+    [
+     52.243986,
+     -2.881917
+    ],
+    [
+     52.243716,
+     -2.881672
+    ],
+    [
+     52.243868,
+     -2.88113
+    ],
+    [
+     52.243828,
+     -2.881071
+    ],
+    [
+     52.243946,
+     -2.880588
+    ],
+    [
+     52.24392,
+     -2.880508
+    ],
+    [
+     52.24418,
+     -2.879531
+    ],
+    [
+     52.244571,
+     -2.878952
+    ],
+    [
+     52.244761,
+     -2.879226
+    ],
+    [
+     52.244396,
+     -2.880567
+    ],
+    [
+     52.244028,
+     -2.881919
+    ]
+   ],
+   "length_m": 211.5,
+   "width_m": 50.6,
+   "heading_deg": 66,
+   "height_m": 2.8,
+   "roof": "flat",
+   "wall_colour": "#e6e6dc",
+   "roof_colour": "#eceae2",
+   "use": "Static caravans, touring pitches, tents, showers and laundry",
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/way/357374787",
+   "notes": "North of the main hangar, between it and the orchards. Unit positions traced from 2023 imagery. Open March to December (https://www.shobdonairfield.co.uk/caravan-and-campsite).",
+   "units": [
+    {
+     "centre": [
+      52.243998,
+      -2.881157
+     ],
+     "length_m": 10.5,
+     "width_m": 3.7,
+     "heading_deg": 175
+    },
+    {
+     "centre": [
+      52.24402,
+      -2.881033
+     ],
+     "length_m": 10.5,
+     "width_m": 3.7,
+     "heading_deg": 175
+    },
+    {
+     "centre": [
+      52.244054,
+      -2.880919
+     ],
+     "length_m": 10.5,
+     "width_m": 3.7,
+     "heading_deg": 175
+    },
+    {
+     "centre": [
+      52.244089,
+      -2.880806
+     ],
+     "length_m": 10.5,
+     "width_m": 3.7,
+     "heading_deg": 175
+    },
+    {
+     "centre": [
+      52.244263,
+      -2.880486
+     ],
+     "length_m": 10.5,
+     "width_m": 3.7,
+     "heading_deg": 62
+    },
+    {
+     "centre": [
+      52.244306,
+      -2.880393
+     ],
+     "length_m": 10.5,
+     "width_m": 3.7,
+     "heading_deg": 150
+    },
+    {
+     "centre": [
+      52.244348,
+      -2.88028
+     ],
+     "length_m": 10.5,
+     "width_m": 3.7,
+     "heading_deg": 150
+    },
+    {
+     "centre": [
+      52.244079,
+      -2.880449
+     ],
+     "length_m": 10.5,
+     "width_m": 3.7,
+     "heading_deg": 62
+    },
+    {
+     "centre": [
+      52.244145,
+      -2.880257
+     ],
+     "length_m": 10.5,
+     "width_m": 3.7,
+     "heading_deg": 62
+    },
+    {
+     "centre": [
+      52.24406,
+      -2.880197
+     ],
+     "length_m": 10.5,
+     "width_m": 3.7,
+     "heading_deg": 62
+    },
+    {
+     "centre": [
+      52.243992,
+      -2.880404
+     ],
+     "length_m": 10.5,
+     "width_m": 3.7,
+     "heading_deg": 62
+    },
+    {
+     "centre": [
+      52.244578,
+      -2.879939
+     ],
+     "length_m": 10.5,
+     "width_m": 3.7,
+     "heading_deg": 68
+    },
+    {
+     "centre": [
+      52.244445,
+      -2.87962
+     ],
+     "length_m": 10.5,
+     "width_m": 3.7,
+     "heading_deg": 172
+    },
+    {
+     "centre": [
+      52.244509,
+      -2.879502
+     ],
+     "length_m": 10.5,
+     "width_m": 3.7,
+     "heading_deg": 172
+    },
+    {
+     "centre": [
+      52.244575,
+      -2.879386
+     ],
+     "length_m": 10.5,
+     "width_m": 3.7,
+     "heading_deg": 5
+    },
+    {
+     "centre": [
+      52.244323,
+      -2.87932
+     ],
+     "length_m": 10.5,
+     "width_m": 3.7,
+     "heading_deg": 125
+    },
+    {
+     "centre": [
+      52.244251,
+      -2.879419
+     ],
+     "length_m": 10.5,
+     "width_m": 3.7,
+     "heading_deg": 125
+    }
+   ],
+   "estimated_fields": [
+    "height_m",
+    "units"
+   ]
+  },
+  {
+   "id": "camping_field_toilets",
+   "name": "Small toilet block in the camping field",
+   "kind": "shed",
+   "centre": [
+    52.243673,
+    -2.882626
+   ],
+   "footprint": [
+    [
+     52.243684,
+     -2.882698
+    ],
+    [
+     52.243641,
+     -2.882667
+    ],
+    [
+     52.243663,
+     -2.882553
+    ],
+    [
+     52.243707,
+     -2.882584
+    ]
+   ],
+   "length_m": 8.7,
+   "width_m": 5.3,
+   "heading_deg": 72,
+   "height_m": 2.6,
+   "roof": "gable",
+   "wall_colour": "#5a4a3c",
+   "roof_colour": "#4c4540",
+   "use": "Toilets",
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/way/357374758",
+   "notes": "Small dark hut in the field west of the apron.",
+   "estimated_fields": [
+    "height_m",
+    "roof",
+    "colours"
+   ]
+  },
+  {
+   "id": "glider_trailer_park",
+   "name": "Glider trailer park",
+   "kind": "other",
+   "centre": [
+    52.243375,
+    -2.875583
+   ],
+   "footprint": [
+    [
+     52.243242,
+     -2.875413
+    ],
+    [
+     52.24331,
+     -2.875342
+    ],
+    [
+     52.243508,
+     -2.875752
+    ],
+    [
+     52.243426,
+     -2.875831
+    ]
+   ],
+   "length_m": 36.1,
+   "width_m": 10.6,
+   "heading_deg": 126,
+   "height_m": 2.0,
+   "roof": "flat",
+   "wall_colour": "#f0f0ec",
+   "roof_colour": "#f0f0ec",
+   "use": "About 14 white glider trailers parked side by side",
+   "confidence": "sourced",
+   "source": "https://shobdongliding.co.uk/pdf/hgcbriefing.pdf",
+   "notes": "On the curve of the perimeter track at the east end. Count and position from 2023 imagery.",
+   "units_count": 14,
+   "unit_size_m": [
+    9,
+    1.8
+   ],
+   "unit_heading_deg": 32,
+   "estimated_fields": [
+    "height_m",
+    "units_count"
+   ]
+  },
+  {
+   "id": "approved_light_hangar",
+   "name": "Approved light-aircraft hangar (not confirmed built)",
+   "kind": "hangar",
+   "centre": [
+    52.244311,
+    -2.878956
+   ],
+   "footprint": [
+    [
+     52.244192,
+     -2.879131
+    ],
+    [
+     52.244345,
+     -2.8787
+    ],
+    [
+     52.24443,
+     -2.878781
+    ],
+    [
+     52.244277,
+     -2.879212
+    ]
+   ],
+   "length_m": 34.1,
+   "width_m": 11.0,
+   "heading_deg": 60,
+   "height_m": 5.0,
+   "roof": "gable",
+   "wall_colour": "#7b8184",
+   "roof_colour": "#7b8184",
+   "use": "Storage for four light aircraft",
+   "confidence": "estimated",
+   "source": "https://www.herefordshire.gov.uk/info/200142/planning_services/planning_application_search/details?id=232178",
+   "notes": "Approved 1 November 2023: 34 x 11 m, grey sheeting, pitched roof (https://www.sunshineradio.co.uk/ludlow/news/local-news/new-hangar-approved-for-shobdon-airfield/). Not in May 2023 imagery or on the July 2025 AIP chart. Position is the application's grid reference; heading is a guess. Leave it out unless you want it.",
+   "exists": "unconfirmed",
+   "estimated_fields": [
+    "height_m",
+    "heading_deg",
+    "position"
+   ]
+  },
+  {
+   "id": "poultry_se_1",
+   "name": "Hangar Poultry Farm shed 1",
+   "kind": "shed",
+   "centre": [
+    52.237825,
+    -2.871232
+   ],
+   "footprint": [
+    [
+     52.237434,
+     -2.870988
+    ],
+    [
+     52.237529,
+     -2.870751
+    ],
+    [
+     52.238216,
+     -2.871476
+    ],
+    [
+     52.238121,
+     -2.871714
+    ]
+   ],
+   "length_m": 91.1,
+   "width_m": 19.4,
+   "heading_deg": 147,
+   "height_m": 5.5,
+   "roof": "gable",
+   "wall_colour": "#8b9089",
+   "roof_colour": "#8f968f",
+   "use": "Poultry house (off airfield, south-east)",
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/way/819480488",
+   "notes": "One of seven identical sheds. Name from Herefordshire planning record 240697.",
+   "zone": "near_airfield",
+   "estimated_fields": [
+    "height_m",
+    "colours"
+   ]
+  },
+  {
+   "id": "poultry_se_2",
+   "name": "Hangar Poultry Farm shed 2",
+   "kind": "shed",
+   "centre": [
+    52.237949,
+    -2.870889
+   ],
+   "footprint": [
+    [
+     52.237558,
+     -2.870645
+    ],
+    [
+     52.237652,
+     -2.870407
+    ],
+    [
+     52.238339,
+     -2.871133
+    ],
+    [
+     52.238245,
+     -2.871371
+    ]
+   ],
+   "length_m": 91.2,
+   "width_m": 19.3,
+   "heading_deg": 147,
+   "height_m": 5.5,
+   "roof": "gable",
+   "wall_colour": "#8b9089",
+   "roof_colour": "#8f968f",
+   "use": "Poultry house (off airfield, south-east)",
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/way/819480489",
+   "notes": "One of seven identical sheds. Name from Herefordshire planning record 240697.",
+   "zone": "near_airfield",
+   "estimated_fields": [
+    "height_m",
+    "colours"
+   ]
+  },
+  {
+   "id": "poultry_se_3",
+   "name": "Hangar Poultry Farm shed 3",
+   "kind": "shed",
+   "centre": [
+    52.238087,
+    -2.870543
+   ],
+   "footprint": [
+    [
+     52.237696,
+     -2.870299
+    ],
+    [
+     52.23779,
+     -2.870061
+    ],
+    [
+     52.238477,
+     -2.870787
+    ],
+    [
+     52.238383,
+     -2.871025
+    ]
+   ],
+   "length_m": 91.2,
+   "width_m": 19.3,
+   "heading_deg": 147,
+   "height_m": 5.5,
+   "roof": "gable",
+   "wall_colour": "#8b9089",
+   "roof_colour": "#8f968f",
+   "use": "Poultry house (off airfield, south-east)",
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/way/819480490",
+   "notes": "One of seven identical sheds. Name from Herefordshire planning record 240697.",
+   "zone": "near_airfield",
+   "estimated_fields": [
+    "height_m",
+    "colours"
+   ]
+  },
+  {
+   "id": "poultry_se_4",
+   "name": "Hangar Poultry Farm shed 4",
+   "kind": "shed",
+   "centre": [
+    52.238207,
+    -2.870205
+   ],
+   "footprint": [
+    [
+     52.237817,
+     -2.869961
+    ],
+    [
+     52.237911,
+     -2.869723
+    ],
+    [
+     52.238598,
+     -2.870449
+    ],
+    [
+     52.238504,
+     -2.870687
+    ]
+   ],
+   "length_m": 91.2,
+   "width_m": 19.3,
+   "heading_deg": 147,
+   "height_m": 5.5,
+   "roof": "gable",
+   "wall_colour": "#8b9089",
+   "roof_colour": "#8f968f",
+   "use": "Poultry house (off airfield, south-east)",
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/way/819480491",
+   "notes": "One of seven identical sheds. Name from Herefordshire planning record 240697.",
+   "zone": "near_airfield",
+   "estimated_fields": [
+    "height_m",
+    "colours"
+   ]
+  },
+  {
+   "id": "poultry_se_5",
+   "name": "Hangar Poultry Farm shed 5",
+   "kind": "shed",
+   "centre": [
+    52.23834,
+    -2.869862
+   ],
+   "footprint": [
+    [
+     52.23795,
+     -2.869618
+    ],
+    [
+     52.238044,
+     -2.86938
+    ],
+    [
+     52.238731,
+     -2.870106
+    ],
+    [
+     52.238637,
+     -2.870344
+    ]
+   ],
+   "length_m": 91.2,
+   "width_m": 19.3,
+   "heading_deg": 147,
+   "height_m": 5.5,
+   "roof": "gable",
+   "wall_colour": "#8b9089",
+   "roof_colour": "#8f968f",
+   "use": "Poultry house (off airfield, south-east)",
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/way/819480492",
+   "notes": "One of seven identical sheds. Name from Herefordshire planning record 240697.",
+   "zone": "near_airfield",
+   "estimated_fields": [
+    "height_m",
+    "colours"
+   ]
+  },
+  {
+   "id": "poultry_se_6",
+   "name": "Hangar Poultry Farm shed 6",
+   "kind": "shed",
+   "centre": [
+    52.238494,
+    -2.869532
+   ],
+   "footprint": [
+    [
+     52.238103,
+     -2.869288
+    ],
+    [
+     52.238197,
+     -2.86905
+    ],
+    [
+     52.238884,
+     -2.869776
+    ],
+    [
+     52.23879,
+     -2.870014
+    ]
+   ],
+   "length_m": 91.2,
+   "width_m": 19.3,
+   "heading_deg": 147,
+   "height_m": 5.5,
+   "roof": "gable",
+   "wall_colour": "#8b9089",
+   "roof_colour": "#8f968f",
+   "use": "Poultry house (off airfield, south-east)",
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/way/819480493",
+   "notes": "One of seven identical sheds. Name from Herefordshire planning record 240697.",
+   "zone": "near_airfield",
+   "estimated_fields": [
+    "height_m",
+    "colours"
+   ]
+  },
+  {
+   "id": "poultry_se_7",
+   "name": "Hangar Poultry Farm shed 7",
+   "kind": "shed",
+   "centre": [
+    52.238625,
+    -2.869204
+   ],
+   "footprint": [
+    [
+     52.238234,
+     -2.86896
+    ],
+    [
+     52.238328,
+     -2.868722
+    ],
+    [
+     52.239015,
+     -2.869448
+    ],
+    [
+     52.238921,
+     -2.869686
+    ]
+   ],
+   "length_m": 91.2,
+   "width_m": 19.3,
+   "heading_deg": 147,
+   "height_m": 5.5,
+   "roof": "gable",
+   "wall_colour": "#8b9089",
+   "roof_colour": "#8f968f",
+   "use": "Poultry house (off airfield, south-east)",
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/way/819480494",
+   "notes": "One of seven identical sheds. Name from Herefordshire planning record 240697.",
+   "zone": "near_airfield",
+   "estimated_fields": [
+    "height_m",
+    "colours"
+   ]
+  },
+  {
+   "id": "poultry_w_1",
+   "name": "Poultry unit shed 1 (south-west)",
+   "kind": "shed",
+   "centre": [
+    52.239057,
+    -2.89126
+   ],
+   "footprint": [
+    [
+     52.238762,
+     -2.891954
+    ],
+    [
+     52.239112,
+     -2.890434
+    ],
+    [
+     52.239353,
+     -2.890559
+    ],
+    [
+     52.239009,
+     -2.892108
+    ]
+   ],
+   "length_m": 112.5,
+   "width_m": 29.4,
+   "heading_deg": 70,
+   "height_m": 5.5,
+   "roof": "gable",
+   "wall_colour": "#5f6d68",
+   "roof_colour": "#7d8c84",
+   "use": "Poultry house (off airfield, beside Kingspan)",
+   "confidence": "estimated",
+   "source": "Esri World Imagery (Vantor WV02, 2023-05-24), viewed for measurement",
+   "notes": "One of eight modern dark-green sheds, missing from OSM. Traced from 2023 imagery. Poultry use inferred from their form.",
+   "zone": "near_airfield",
+   "estimated_fields": [
+    "height_m",
+    "use"
+   ]
+  },
+  {
+   "id": "poultry_w_2",
+   "name": "Poultry unit shed 2 (south-west)",
+   "kind": "shed",
+   "centre": [
+    52.238811,
+    -2.89112
+   ],
+   "footprint": [
+    [
+     52.238532,
+     -2.89184
+    ],
+    [
+     52.238882,
+     -2.890291
+    ],
+    [
+     52.23909,
+     -2.890399
+    ],
+    [
+     52.238755,
+     -2.891947
+    ]
+   ],
+   "length_m": 113.4,
+   "width_m": 25.8,
+   "heading_deg": 71,
+   "height_m": 5.5,
+   "roof": "gable",
+   "wall_colour": "#5f6d68",
+   "roof_colour": "#7d8c84",
+   "use": "Poultry house (off airfield, beside Kingspan)",
+   "confidence": "estimated",
+   "source": "Esri World Imagery (Vantor WV02, 2023-05-24), viewed for measurement",
+   "notes": "One of eight modern dark-green sheds, missing from OSM. Traced from 2023 imagery. Poultry use inferred from their form.",
+   "zone": "near_airfield",
+   "estimated_fields": [
+    "height_m",
+    "use"
+   ]
+  },
+  {
+   "id": "poultry_w_3",
+   "name": "Poultry unit shed 3 (south-west)",
+   "kind": "shed",
+   "centre": [
+    52.238592,
+    -2.890861
+   ],
+   "footprint": [
+    [
+     52.238317,
+     -2.891471
+    ],
+    [
+     52.238641,
+     -2.890134
+    ],
+    [
+     52.238834,
+     -2.89023
+    ],
+    [
+     52.238543,
+     -2.891614
+    ]
+   ],
+   "length_m": 99.8,
+   "width_m": 27.0,
+   "heading_deg": 69,
+   "height_m": 5.5,
+   "roof": "gable",
+   "wall_colour": "#5f6d68",
+   "roof_colour": "#7d8c84",
+   "use": "Poultry house (off airfield, beside Kingspan)",
+   "confidence": "estimated",
+   "source": "Esri World Imagery (Vantor WV02, 2023-05-24), viewed for measurement",
+   "notes": "One of eight modern dark-green sheds, missing from OSM. Traced from 2023 imagery. Poultry use inferred from their form.",
+   "zone": "near_airfield",
+   "estimated_fields": [
+    "height_m",
+    "use"
+   ]
+  },
+  {
+   "id": "poultry_w_4",
+   "name": "Poultry unit shed 4 (south-west)",
+   "kind": "shed",
+   "centre": [
+    52.23948,
+    -2.889381
+   ],
+   "footprint": [
+    [
+     52.239206,
+     -2.890034
+    ],
+    [
+     52.239528,
+     -2.88855
+    ],
+    [
+     52.239769,
+     -2.888682
+    ],
+    [
+     52.23943,
+     -2.89022
+    ]
+   ],
+   "length_m": 111.6,
+   "width_m": 28.3,
+   "heading_deg": 70,
+   "height_m": 5.5,
+   "roof": "gable",
+   "wall_colour": "#5f6d68",
+   "roof_colour": "#7d8c84",
+   "use": "Poultry house (off airfield, beside Kingspan)",
+   "confidence": "estimated",
+   "source": "Esri World Imagery (Vantor WV02, 2023-05-24), viewed for measurement",
+   "notes": "One of eight modern dark-green sheds, missing from OSM. Traced from 2023 imagery. Poultry use inferred from their form.",
+   "zone": "near_airfield",
+   "estimated_fields": [
+    "height_m",
+    "use"
+   ]
+  },
+  {
+   "id": "poultry_w_5",
+   "name": "Poultry unit shed 5 (south-west)",
+   "kind": "shed",
+   "centre": [
+    52.239233,
+    -2.889215
+   ],
+   "footprint": [
+    [
+     52.238944,
+     -2.889898
+    ],
+    [
+     52.239276,
+     -2.888407
+    ],
+    [
+     52.239522,
+     -2.888532
+    ],
+    [
+     52.2392,
+     -2.889991
+    ]
+   ],
+   "length_m": 109.5,
+   "width_m": 28.9,
+   "heading_deg": 70,
+   "height_m": 5.5,
+   "roof": "gable",
+   "wall_colour": "#5f6d68",
+   "roof_colour": "#7d8c84",
+   "use": "Poultry house (off airfield, beside Kingspan)",
+   "confidence": "estimated",
+   "source": "Esri World Imagery (Vantor WV02, 2023-05-24), viewed for measurement",
+   "notes": "One of eight modern dark-green sheds, missing from OSM. Traced from 2023 imagery. Poultry use inferred from their form.",
+   "zone": "near_airfield",
+   "estimated_fields": [
+    "height_m",
+    "use"
+   ]
+  },
+  {
+   "id": "poultry_w_6",
+   "name": "Poultry unit shed 6 (south-west)",
+   "kind": "shed",
+   "centre": [
+    52.238971,
+    -2.889069
+   ],
+   "footprint": [
+    [
+     52.23869,
+     -2.889712
+    ],
+    [
+     52.239014,
+     -2.888253
+    ],
+    [
+     52.239265,
+     -2.888389
+    ],
+    [
+     52.238926,
+     -2.889898
+    ]
+   ],
+   "length_m": 109.7,
+   "width_m": 29.4,
+   "heading_deg": 70,
+   "height_m": 5.5,
+   "roof": "gable",
+   "wall_colour": "#5f6d68",
+   "roof_colour": "#7d8c84",
+   "use": "Poultry house (off airfield, beside Kingspan)",
+   "confidence": "estimated",
+   "source": "Esri World Imagery (Vantor WV02, 2023-05-24), viewed for measurement",
+   "notes": "One of eight modern dark-green sheds, missing from OSM. Traced from 2023 imagery. Poultry use inferred from their form.",
+   "zone": "near_airfield",
+   "estimated_fields": [
+    "height_m",
+    "use"
+   ]
+  },
+  {
+   "id": "poultry_w_7",
+   "name": "Poultry unit shed 7 (south-west)",
+   "kind": "shed",
+   "centre": [
+    52.238722,
+    -2.888888
+   ],
+   "footprint": [
+    [
+     52.23844,
+     -2.889551
+    ],
+    [
+     52.238762,
+     -2.888085
+    ],
+    [
+     52.239009,
+     -2.888228
+    ],
+    [
+     52.238681,
+     -2.889694
+    ]
+   ],
+   "length_m": 106.5,
+   "width_m": 29.2,
+   "heading_deg": 70,
+   "height_m": 5.5,
+   "roof": "gable",
+   "wall_colour": "#5f6d68",
+   "roof_colour": "#7d8c84",
+   "use": "Poultry house (off airfield, beside Kingspan)",
+   "confidence": "estimated",
+   "source": "Esri World Imagery (Vantor WV02, 2023-05-24), viewed for measurement",
+   "notes": "One of eight modern dark-green sheds, missing from OSM. Traced from 2023 imagery. Poultry use inferred from their form.",
+   "zone": "near_airfield",
+   "estimated_fields": [
+    "height_m",
+    "use"
+   ]
+  },
+  {
+   "id": "poultry_w_8",
+   "name": "Poultry unit shed 8 (south-west)",
+   "kind": "shed",
+   "centre": [
+    52.238469,
+    -2.888785
+   ],
+   "footprint": [
+    [
+     52.238186,
+     -2.889497
+    ],
+    [
+     52.238521,
+     -2.887942
+    ],
+    [
+     52.238751,
+     -2.888074
+    ],
+    [
+     52.238433,
+     -2.88954
+    ]
+   ],
+   "length_m": 112.5,
+   "width_m": 27.1,
+   "heading_deg": 71,
+   "height_m": 5.5,
+   "roof": "gable",
+   "wall_colour": "#5f6d68",
+   "roof_colour": "#7d8c84",
+   "use": "Poultry house (off airfield, beside Kingspan)",
+   "confidence": "estimated",
+   "source": "Esri World Imagery (Vantor WV02, 2023-05-24), viewed for measurement",
+   "notes": "One of eight modern dark-green sheds, missing from OSM. Traced from 2023 imagery. Poultry use inferred from their form.",
+   "zone": "near_airfield",
+   "estimated_fields": [
+    "height_m",
+    "use"
+   ]
+  },
+  {
+   "id": "kingspan_819480473",
+   "name": "Kingspan north shed",
+   "kind": "other",
+   "centre": [
+    52.237466,
+    -2.892473
+   ],
+   "footprint": [
+    [
+     52.237326,
+     -2.89307
+    ],
+    [
+     52.237258,
+     -2.891933
+    ],
+    [
+     52.237606,
+     -2.891877
+    ],
+    [
+     52.237674,
+     -2.893014
+    ]
+   ],
+   "length_m": 78.1,
+   "width_m": 38.9,
+   "heading_deg": 96,
+   "height_m": 9,
+   "roof": "gable",
+   "wall_colour": "#8d989a",
+   "roof_colour": "#9da69e",
+   "use": "Insulation factory (off airfield)",
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/way/819480473",
+   "notes": "Part of the Kingspan works, 500-1000 m south-west of the runway 08 threshold.",
+   "zone": "near_airfield",
+   "estimated_fields": [
+    "height_m",
+    "colours"
+   ]
+  },
+  {
+   "id": "kingspan_819480474",
+   "name": "Kingspan white office block",
+   "kind": "other",
+   "centre": [
+    52.236803,
+    -2.893033
+   ],
+   "footprint": [
+    [
+     52.236644,
+     -2.893341
+    ],
+    [
+     52.236628,
+     -2.89308
+    ],
+    [
+     52.236514,
+     -2.893099
+    ],
+    [
+     52.2365,
+     -2.892878
+    ],
+    [
+     52.236694,
+     -2.892846
+    ],
+    [
+     52.236689,
+     -2.892771
+    ],
+    [
+     52.236811,
+     -2.892751
+    ],
+    [
+     52.236816,
+     -2.892834
+    ],
+    [
+     52.237034,
+     -2.892798
+    ],
+    [
+     52.237044,
+     -2.892955
+    ],
+    [
+     52.236802,
+     -2.892995
+    ],
+    [
+     52.236813,
+     -2.893169
+    ],
+    [
+     52.236851,
+     -2.893163
+    ],
+    [
+     52.236847,
+     -2.893098
+    ],
+    [
+     52.237098,
+     -2.893056
+    ],
+    [
+     52.237111,
+     -2.893262
+    ]
+   ],
+   "length_m": 64.9,
+   "width_m": 38.2,
+   "heading_deg": 6,
+   "height_m": 8,
+   "roof": "gable",
+   "wall_colour": "#d9dad4",
+   "roof_colour": "#d9dad4",
+   "use": "Insulation factory (off airfield)",
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/way/819480474",
+   "notes": "Part of the Kingspan works, 500-1000 m south-west of the runway 08 threshold.",
+   "zone": "near_airfield",
+   "estimated_fields": [
+    "height_m",
+    "colours"
+   ]
+  },
+  {
+   "id": "kingspan_819480475",
+   "name": "Kingspan dark-roofed building",
+   "kind": "other",
+   "centre": [
+    52.236158,
+    -2.892919
+   ],
+   "footprint": [
+    [
+     52.236059,
+     -2.893002
+    ],
+    [
+     52.236054,
+     -2.893092
+    ],
+    [
+     52.236009,
+     -2.893085
+    ],
+    [
+     52.236029,
+     -2.892711
+    ],
+    [
+     52.236308,
+     -2.892752
+    ],
+    [
+     52.236292,
+     -2.893036
+    ]
+   ],
+   "length_m": 31.2,
+   "width_m": 25.7,
+   "heading_deg": 175,
+   "height_m": 6,
+   "roof": "gable",
+   "wall_colour": "#6a6e6c",
+   "roof_colour": "#4a4d4b",
+   "use": "Insulation factory (off airfield)",
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/way/819480475",
+   "notes": "Part of the Kingspan works, 500-1000 m south-west of the runway 08 threshold.",
+   "zone": "near_airfield",
+   "estimated_fields": [
+    "height_m",
+    "colours"
+   ]
+  },
+  {
+   "id": "kingspan_main_1",
+   "name": "Kingspan factory, main hall",
+   "kind": "other",
+   "centre": [
+    52.236785,
+    -2.890609
+   ],
+   "footprint": [
+    [
+     52.236091,
+     -2.891021
+    ],
+    [
+     52.236343,
+     -2.889612
+    ],
+    [
+     52.236702,
+     -2.889319
+    ],
+    [
+     52.237601,
+     -2.890434
+    ],
+    [
+     52.237026,
+     -2.892078
+    ]
+   ],
+   "length_m": 158.4,
+   "width_m": 134.2,
+   "heading_deg": 145,
+   "height_m": 12,
+   "roof": "gable",
+   "wall_colour": "#8d989a",
+   "roof_colour": "#a6b0a5",
+   "use": "Insulation factory (off airfield)",
+   "confidence": "estimated",
+   "source": "Esri World Imagery (Vantor WV02, 2023-05-24), viewed for measurement",
+   "notes": "Outline traced by eye, +/-8 m; missing from OSM. The three parts join into one grey roof about 450 m long, the biggest building near the airfield. Site name from OSM way 255804983.",
+   "zone": "near_airfield",
+   "estimated_fields": [
+    "height_m",
+    "roof"
+   ]
+  },
+  {
+   "id": "kingspan_main_2",
+   "name": "Kingspan factory, central spine",
+   "kind": "other",
+   "centre": [
+    52.234952,
+    -2.89053
+   ],
+   "footprint": [
+    [
+     52.235552,
+     -2.891021
+    ],
+    [
+     52.233898,
+     -2.891491
+    ],
+    [
+     52.233611,
+     -2.890199
+    ],
+    [
+     52.235049,
+     -2.889847
+    ],
+    [
+     52.236163,
+     -2.889554
+    ],
+    [
+     52.236199,
+     -2.890493
+    ]
+   ],
+   "length_m": 287.3,
+   "width_m": 92.2,
+   "heading_deg": 9,
+   "height_m": 12,
+   "roof": "gable",
+   "wall_colour": "#8d989a",
+   "roof_colour": "#a6b0a5",
+   "use": "Insulation factory (off airfield)",
+   "confidence": "estimated",
+   "source": "Esri World Imagery (Vantor WV02, 2023-05-24), viewed for measurement",
+   "notes": "Outline traced by eye, +/-8 m; missing from OSM. The three parts join into one grey roof about 450 m long, the biggest building near the airfield. Site name from OSM way 255804983.",
+   "zone": "near_airfield",
+   "estimated_fields": [
+    "height_m",
+    "roof"
+   ]
+  },
+  {
+   "id": "kingspan_main_3",
+   "name": "Kingspan factory, south-west hall",
+   "kind": "other",
+   "centre": [
+    52.23358,
+    -2.892107
+   ],
+   "footprint": [
+    [
+     52.233143,
+     -2.892723
+    ],
+    [
+     52.233431,
+     -2.891197
+    ],
+    [
+     52.234006,
+     -2.891549
+    ],
+    [
+     52.233683,
+     -2.892958
+    ]
+   ],
+   "length_m": 109.0,
+   "width_m": 68.2,
+   "heading_deg": 73,
+   "height_m": 12,
+   "roof": "gable",
+   "wall_colour": "#8d989a",
+   "roof_colour": "#a6b0a5",
+   "use": "Insulation factory (off airfield)",
+   "confidence": "estimated",
+   "source": "Esri World Imagery (Vantor WV02, 2023-05-24), viewed for measurement",
+   "notes": "Outline traced by eye, +/-8 m; missing from OSM. The three parts join into one grey roof about 450 m long, the biggest building near the airfield. Site name from OSM way 255804983.",
+   "zone": "near_airfield",
+   "estimated_fields": [
+    "height_m",
+    "roof"
+   ]
+  },
+  {
+   "id": "farm_se_1",
+   "name": "Industrial or farm building south-east of runway 26",
+   "kind": "shed",
+   "centre": [
+    52.239955,
+    -2.873515
+   ],
+   "footprint": [
+    [
+     52.239472,
+     -2.873891
+    ],
+    [
+     52.239786,
+     -2.873
+    ],
+    [
+     52.240092,
+     -2.873287
+    ],
+    [
+     52.240217,
+     -2.872932
+    ],
+    [
+     52.240438,
+     -2.873139
+    ],
+    [
+     52.24,
+     -2.874385
+    ]
+   ],
+   "length_m": 98.1,
+   "width_m": 67.7,
+   "heading_deg": 60,
+   "height_m": 8,
+   "roof": "gable",
+   "wall_colour": "#8f948c",
+   "roof_colour": "#9a9e94",
+   "use": "Not known (off airfield)",
+   "confidence": "estimated",
+   "source": "https://www.openstreetmap.org/way/871632340",
+   "notes": "In the group by the wood, with a cluster of round silos or tanks beside it at about 52.2397, -2.8745.",
+   "zone": "near_airfield",
+   "estimated_fields": [
+    "height_m",
+    "colours",
+    "use"
+   ]
+  },
+  {
+   "id": "farm_se_2",
+   "name": "Industrial or farm building south-east of runway 26",
+   "kind": "shed",
+   "centre": [
+    52.239396,
+    -2.875411
+   ],
+   "footprint": [
+    [
+     52.239045,
+     -2.87524
+    ],
+    [
+     52.239118,
+     -2.875022
+    ],
+    [
+     52.239748,
+     -2.875582
+    ],
+    [
+     52.239675,
+     -2.8758
+    ]
+   ],
+   "length_m": 79.8,
+   "width_m": 17.0,
+   "heading_deg": 151,
+   "height_m": 8,
+   "roof": "gable",
+   "wall_colour": "#8f948c",
+   "roof_colour": "#9a9e94",
+   "use": "Not known (off airfield)",
+   "confidence": "estimated",
+   "source": "https://www.openstreetmap.org/way/871632341",
+   "notes": "In the group by the wood, with a cluster of round silos or tanks beside it at about 52.2397, -2.8745.",
+   "zone": "near_airfield",
+   "estimated_fields": [
+    "height_m",
+    "colours",
+    "use"
+   ]
+  },
+  {
+   "id": "farm_se_3",
+   "name": "Industrial or farm building south-east of runway 26",
+   "kind": "shed",
+   "centre": [
+    52.239058,
+    -2.87634
+   ],
+   "footprint": [
+    [
+     52.23874,
+     -2.876651
+    ],
+    [
+     52.239052,
+     -2.875734
+    ],
+    [
+     52.239377,
+     -2.876029
+    ],
+    [
+     52.239065,
+     -2.876946
+    ]
+   ],
+   "length_m": 71.7,
+   "width_m": 41.4,
+   "heading_deg": 61,
+   "height_m": 8,
+   "roof": "gable",
+   "wall_colour": "#8f948c",
+   "roof_colour": "#9a9e94",
+   "use": "Not known (off airfield)",
+   "confidence": "estimated",
+   "source": "https://www.openstreetmap.org/way/871632342",
+   "notes": "In the group by the wood, with a cluster of round silos or tanks beside it at about 52.2397, -2.8745.",
+   "zone": "near_airfield",
+   "estimated_fields": [
+    "height_m",
+    "colours",
+    "use"
+   ]
+  },
+  {
+   "id": "farm_se_4",
+   "name": "Industrial or farm building south-east of runway 26",
+   "kind": "shed",
+   "centre": [
+    52.24022,
+    -2.872505
+   ],
+   "footprint": [
+    [
+     52.240062,
+     -2.872545
+    ],
+    [
+     52.240157,
+     -2.872266
+    ],
+    [
+     52.240377,
+     -2.872466
+    ],
+    [
+     52.240282,
+     -2.872744
+    ]
+   ],
+   "length_m": 28.0,
+   "width_m": 21.8,
+   "heading_deg": 151,
+   "height_m": 8,
+   "roof": "gable",
+   "wall_colour": "#8f948c",
+   "roof_colour": "#9a9e94",
+   "use": "Not known (off airfield)",
+   "confidence": "estimated",
+   "source": "https://www.openstreetmap.org/way/871632345",
+   "notes": "In the group by the wood, with a cluster of round silos or tanks beside it at about 52.2397, -2.8745.",
+   "zone": "near_airfield",
+   "estimated_fields": [
+    "height_m",
+    "colours",
+    "use"
+   ]
+  }
+ ],
+ "procedures": {
+  "circuits": [
+   {
+    "type": "fixed-wing",
+    "height_ft_agl": 1000,
+    "runway_26": "left-hand",
+    "runway_08": "right-hand",
+    "side": "south",
+    "path_approx": [
+     [
+      52.2395,
+      -2.9146
+     ],
+     [
+      52.2124,
+      -2.91
+     ],
+     [
+      52.2176,
+      -2.8417
+     ],
+     [
+      52.244,
+      -2.8475
+     ]
+    ],
+    "path_confidence": "estimated",
+    "confidence": "sourced",
+    "source": "https://www.aurora.nats.co.uk/htmlAIP/Publications/2026-12-24-AIRAC/html/eAIP/EG-AD-2.EGBS-en-GB.html",
+    "notes": "Wide circuit. Off 26: hold heading to Rowe Ditch, turn left through 90 deg, climb to 1000 ft, fly south until Pembridge is passed on the left, then turn downwind south of Pembridge and Eardisland. 08 is the exact reverse. Corners digitised from the AFE chart, +/-150 m. AIP puts Rowe Ditch about 0.5 nm west of 08; on the charts it is about 0.8 nm."
+   },
+   {
+    "type": "helicopter",
+    "height_ft_agl": 700,
+    "runway_26": "left-hand",
+    "runway_08": "right-hand",
+    "side": "south",
+    "path_approx": [
+     [
+      52.2397,
+      -2.9011
+     ],
+     [
+      52.2319,
+      -2.8994
+     ],
+     [
+      52.2344,
+      -2.8678
+     ],
+     [
+      52.2421,
+      -2.8691
+     ]
+    ],
+    "path_confidence": "estimated",
+    "confidence": "sourced",
+    "source": "https://www.aurora.nats.co.uk/htmlAIP/Publications/2026-12-24-AIRAC/html/eAIP/EG-AD-2.EGBS-en-GB.html",
+    "notes": "Inside the fixed-wing circuit. Departures lift from holding point X, north of Grass Taxiway A."
+   },
+   {
+    "type": "microlight",
+    "height_ft_agl": 500,
+    "runway_26": "left-hand",
+    "runway_08": "right-hand",
+    "side": "south",
+    "path_approx": [
+     [
+      52.2397,
+      -2.9011
+     ],
+     [
+      52.2319,
+      -2.8994
+     ],
+     [
+      52.2344,
+      -2.8678
+     ],
+     [
+      52.2421,
+      -2.8691
+     ]
+    ],
+    "path_confidence": "estimated",
+    "confidence": "sourced",
+    "source": "https://www.aurora.nats.co.uk/htmlAIP/Publications/2026-12-24-AIRAC/html/eAIP/EG-AD-2.EGBS-en-GB.html",
+    "notes": "Same tight track as helicopters, using the south grass strip."
+   },
+   {
+    "type": "glider and tug",
+    "height_ft_agl": null,
+    "runway_26": "right-hand",
+    "runway_08": "left-hand",
+    "side": "north",
+    "confidence": "sourced",
+    "source": "https://www.aurora.nats.co.uk/htmlAIP/Publications/2026-12-24-AIRAC/html/eAIP/EG-AD-2.EGBS-en-GB.html",
+    "notes": "Variable height. Gliders normally land on the north grass strip. The club's plan shows the glider circuit out to Shobdon Hill, with the tug circuit inside it."
+   },
+   {
+    "type": "overhead join",
+    "height_ft_agl": 2000,
+    "confidence": "sourced",
+    "source": "https://byp-shobdon.pages.dev/Shobdon.pdf",
+    "notes": "Join at 2000 ft QFE. Stay at or above 1500 ft on the dead side (north) because of gliding, then descend to circuit height once south of the runway."
+   }
+  ],
+  "noise_abatement": [
+   {
+    "name": "Pembridge",
+    "centre": [
+     52.2186,
+     -2.8929
+    ],
+    "radius_m": 550,
+    "confidence": "estimated",
+    "source": "https://byp-shobdon.pages.dev/Shobdon.pdf"
+   },
+   {
+    "name": "Eardisland",
+    "centre": [
+     52.2229,
+     -2.8509
+    ],
+    "radius_m": 440,
+    "confidence": "estimated",
+    "source": "https://byp-shobdon.pages.dev/Shobdon.pdf"
+   },
+   {
+    "name": "Staunton on Arrow",
+    "centre": [
+     52.2352,
+     -2.9239
+    ],
+    "radius_m": 370,
+    "confidence": "estimated",
+    "source": "https://byp-shobdon.pages.dev/Shobdon.pdf"
+   },
+   {
+    "name": "Hinton Manor",
+    "centre": [
+     52.2318,
+     -2.865
+    ],
+    "radius_m": 210,
+    "confidence": "estimated",
+    "source": "https://byp-shobdon.pages.dev/Shobdon.pdf"
+   },
+   {
+    "name": "Court of Noke",
+    "centre": [
+     52.2304,
+     -2.9214
+    ],
+    "radius_m": 210,
+    "confidence": "estimated",
+    "source": "https://byp-shobdon.pages.dev/Shobdon.pdf"
+   },
+   {
+    "name": "The Leen",
+    "centre": [
+     52.2275,
+     -2.9037
+    ],
+    "radius_m": 240,
+    "confidence": "estimated",
+    "source": "https://byp-shobdon.pages.dev/Shobdon.pdf"
+   },
+   {
+    "name": "Byletts",
+    "centre": [
+     52.2198,
+     -2.9036
+    ],
+    "radius_m": 180,
+    "confidence": "estimated",
+    "source": "https://byp-shobdon.pages.dev/Shobdon.pdf"
+   },
+   {
+    "name": "Nokelane Head",
+    "centre": [
+     52.229,
+     -2.94
+    ],
+    "radius_m": 210,
+    "confidence": "estimated",
+    "source": "https://byp-shobdon.pages.dev/Shobdon.pdf"
+   }
+  ],
+  "noise_abatement_notes": "Avoidance areas appear on both the Pooleys and AFE noise charts. Radii were read off the AFE chart. Air ambulance, police and military flights are exempt.",
+  "gliding": "Aerotow only, no winch (https://shobdongliding.co.uk/about). Launches normally use the north grass strip, or the asphalt runway if the grass is soft or crowded. The runway 26 launch point is on the tarmac by the trailer park; the runway 08 launch point is at the west end of the parking area. Tug calls 'Shobdon Information' for clearance. Wave, ridge and thermal flying are all done here.",
+  "radio": {
+   "afis_callsign": "Shobdon Information",
+   "ag_callsign": "Shobdon Radio",
+   "frequency_mhz": 118.155,
+   "source": "https://www.aurora.nats.co.uk/htmlAIP/Publications/2026-12-24-AIRAC/html/eAIP/EG-AD-2.EGBS-en-GB.html"
+  },
+  "hours_local": "09:15-17:00, prior permission by telephone",
+  "atz": {
+   "radius_nm": 2,
+   "top_ft_amsl": 2317,
+   "source": "https://www.aurora.nats.co.uk/htmlAIP/Publications/2026-12-24-AIRAC/html/eAIP/EG-AD-2.EGBS-en-GB.html"
+  },
+  "one_runway_rule": "The three parallel strips may not be used for simultaneous landings or departures.",
+  "hazards": [
+   "Possible windshear with mountain wave and a northerly wind (AIP)",
+   "Turbulence and heavy sink on approach to 26, especially in north-west winds (gliding club)",
+   "Standing water on the runway after heavy rain (AIP)",
+   "4 ft 6 in fence with red/dayglo markers, 97 m west of the 08 threshold (AFE)",
+   "Occasional parachuting closes the airfield for about 15 minutes (AIP)"
+  ]
+ },
+ "based_aircraft": [
+  {
+   "type": "Cessna 152",
+   "operator": "Herefordshire Aero Club",
+   "role": "Basic trainer, hire and trial flights",
+   "source": "https://www.shobdonairfield.co.uk/learn-to-fly"
+  },
+  {
+   "type": "Piper PA-28 Archer II",
+   "operator": "Herefordshire Aero Club",
+   "role": "Four-seat trainer and tourer",
+   "source": "https://www.shobdonairfield.co.uk/learn-to-fly"
+  },
+  {
+   "type": "Piper PA-28-140 Cherokee (G-ATON)",
+   "operator": "Stirling Flying Syndicate",
+   "role": "Syndicate tourer",
+   "source": "https://www.shobdonairfield.co.uk/shobdon-groups"
+  },
+  {
+   "type": "Grumman AA-5B Tiger (G-DINA)",
+   "operator": "Portway Aviation",
+   "role": "Syndicate tourer, about 125 kt",
+   "source": "https://www.shobdonairfield.co.uk/shobdon-groups"
+  },
+  {
+   "type": "Ikarus C42B",
+   "operator": "Swift Light Flight",
+   "role": "Three-axis microlight trainer",
+   "source": "https://swiftlightflight.co.uk/our-aircraft/"
+  },
+  {
+   "type": "Thruster T600N",
+   "operator": "Swift Light Flight",
+   "role": "Three-axis microlight trainer",
+   "source": "https://swiftlightflight.co.uk/our-aircraft/"
+  },
+  {
+   "type": "P&M GT450 (912)",
+   "operator": "Swift Light Flight",
+   "role": "Flexwing microlight trainer",
+   "source": "https://swiftlightflight.co.uk/our-aircraft/"
+  },
+  {
+   "type": "Aeropro Eurofox 912(S) (G-CIFO)",
+   "operator": "Herefordshire Gliding Club",
+   "role": "Glider tug",
+   "source": "https://airhistory.net/photo/546057/G-CIFO",
+   "notes": "Operator from the photo caption. Tug role is supported by a 'Eurofox Weak Link' document on the club's documents page (https://shobdongliding.co.uk/clubdocs)."
+  },
+  {
+   "type": "Grob Twin Astir",
+   "operator": "Herefordshire Gliding Club",
+   "role": "Two-seat glider, used for aerobatics",
+   "source": "https://shobdongliding.co.uk/pdf/SOP.pdf"
+  },
+  {
+   "type": "Glasflugel Libelle",
+   "operator": "Herefordshire Gliding Club (club or member owned, not stated)",
+   "role": "Single-seat glider",
+   "source": "https://shobdongliding.co.uk/pdf/newsletter.pdf"
+  },
+  {
+   "type": "Robinson R22",
+   "operator": "Tiger Helicopters",
+   "role": "Helicopter trainer",
+   "source": "https://www.flightlogger.net/blog/from-shobdon-to-the-skies-tiger-helicopters-goes-digital-with-flightlogger"
+  },
+  {
+   "type": "Robinson R44",
+   "operator": "Tiger Helicopters",
+   "role": "Helicopter trainer and hire",
+   "source": "https://www.flightlogger.net/blog/from-shobdon-to-the-skies-tiger-helicopters-goes-digital-with-flightlogger"
+  },
+  {
+   "type": "Robinson R66",
+   "operator": "Tiger Helicopters",
+   "role": "Turbine helicopter",
+   "source": "https://www.flightlogger.net/blog/from-shobdon-to-the-skies-tiger-helicopters-goes-digital-with-flightlogger"
+  },
+  {
+   "type": "Bell 206 JetRanger",
+   "operator": "Tiger Helicopters",
+   "role": "Turbine helicopter",
+   "source": "https://www.flightlogger.net/blog/from-shobdon-to-the-skies-tiger-helicopters-goes-digital-with-flightlogger"
+  },
+  {
+   "type": "Bell 505",
+   "operator": "Tiger Helicopters",
+   "role": "Turbine helicopter",
+   "source": "https://www.flightlogger.net/blog/from-shobdon-to-the-skies-tiger-helicopters-goes-digital-with-flightlogger"
+  },
+  {
+   "type": "RotorSport UK Calidus (G-TGLG)",
+   "operator": "Not stated; training flight at Shobdon, March 2022",
+   "role": "Tandem two-seat gyroplane",
+   "source": "https://assets.publishing.service.gov.uk/media/627a8172e90e0712d8bb639e/Rotorsport_UK_Calidus_G-TGLG_06-22.pdf",
+   "notes": "GyroplaneTrain is the gyroplane school at Shobdon (https://www.gyroplanetrain.com/), but the report does not name the operator."
+  },
+  {
+   "type": "General Aircraft Hotspur",
+   "operator": "No. 5 Glider Training School, RAF (1942-45)",
+   "role": "Historic: training glider",
+   "source": "https://www.shobdonairfield.co.uk/history"
+  },
+  {
+   "type": "Miles Master II",
+   "operator": "No. 5 Glider Training School, RAF (1942-45)",
+   "role": "Historic: glider tug",
+   "source": "https://www.shobdonairfield.co.uk/history"
+  },
+  {
+   "type": "de Havilland Tiger Moth",
+   "operator": "No. 5 Glider Training School, RAF",
+   "role": "Historic: trainer",
+   "source": "https://www.ukairfieldguide.net/airfields/Shobdon"
+  },
+  {
+   "type": "Westland Lysander",
+   "operator": "No. 8 Anti-Aircraft Co-operation Unit, RAF (1940)",
+   "role": "Historic: army co-operation",
+   "source": "https://www.shobdonairfield.co.uk/history"
+  },
+  {
+   "type": "Fairey Battle",
+   "operator": "No. 8 Anti-Aircraft Co-operation Unit, RAF (1940)",
+   "role": "Historic: army co-operation",
+   "source": "https://www.shobdonairfield.co.uk/history"
+  },
+  {
+   "type": "Auster",
+   "operator": "Herefordshire Aero Club (1961-62)",
+   "role": "Historic: the club's first aircraft",
+   "source": "https://www.shobdonairfield.co.uk/history"
+  }
+ ],
+ "landmarks": [
+  {
+   "elevation_source": "EU-DEM 25 m via api.opentopodata.org",
+   "name": "Shobdon Arches",
+   "kind": "arch",
+   "position": [
+    52.264173,
+    -2.879539
+   ],
+   "height_m": 8,
+   "elevation_m": 197,
+   "confidence": "sourced",
+   "source": "https://britishlistedbuildings.co.uk/101082094-shobdon-arches-shobdon",
+   "notes": "Folly made in the 1750s from the old church's 12th-century chancel arch and doorways: a tall gabled centre arch with two pinnacles and lower arches stepping back each side. Pale sandstone, on open parkland north of the church. Position from OSM.",
+   "distance_km": 2.5,
+   "bearing_deg": 2
+  },
+  {
+   "elevation_source": "EU-DEM 25 m via api.opentopodata.org",
+   "name": "St John the Evangelist, Shobdon",
+   "kind": "church",
+   "position": [
+    52.260524,
+    -2.878815
+   ],
+   "height_m": 15,
+   "elevation_m": 175,
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/way/123155279",
+   "notes": "Short tower, slate roof, white Gothick interior. Rebuilt 1749-52.",
+   "distance_km": 2.1,
+   "bearing_deg": 4
+  },
+  {
+   "elevation_source": "EU-DEM 25 m via api.opentopodata.org",
+   "name": "Shobdon Court (surviving service and stable blocks)",
+   "kind": "house",
+   "position": [
+    52.260025,
+    -2.879628
+   ],
+   "height_m": 10,
+   "elevation_m": 172,
+   "confidence": "sourced",
+   "source": "https://en.wikipedia.org/wiki/Shobdon_Court",
+   "notes": "The main house was demolished in 1933. The remaining blocks were officers' quarters for RAF Shobdon and are now homes.",
+   "distance_km": 2.0,
+   "bearing_deg": 3
+  },
+  {
+   "elevation_source": "EU-DEM 25 m via api.opentopodata.org",
+   "name": "Shobdon",
+   "kind": "village",
+   "position": [
+    52.251596,
+    -2.883576
+   ],
+   "height_m": 8,
+   "elevation_m": 143,
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/node/772190161",
+   "notes": "Straddles the B4362, 1 km north of the runway.",
+   "distance_km": 1.1,
+   "bearing_deg": 351
+  },
+  {
+   "elevation_source": "EU-DEM 25 m via api.opentopodata.org",
+   "name": "Pearl Lake",
+   "kind": "lake",
+   "position": [
+    52.254985,
+    -2.892862
+   ],
+   "height_m": 0,
+   "elevation_m": 148,
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/way/350625718",
+   "notes": "Lake with a large holiday park and golf course beside it.",
+   "distance_km": 1.7,
+   "bearing_deg": 331
+  },
+  {
+   "elevation_source": "EU-DEM 25 m via api.opentopodata.org",
+   "name": "Quarry lake south of the runway",
+   "kind": "lake",
+   "position": [
+    52.238986,
+    -2.882216
+   ],
+   "height_m": 0,
+   "elevation_m": 92,
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/way/778519468",
+   "notes": "Flooded gravel pit in woodland, 300 m south of the runway. Dark water, easy to see from the circuit.",
+   "distance_km": 0.3,
+   "bearing_deg": 194
+  },
+  {
+   "elevation_source": "EU-DEM 25 m via api.opentopodata.org",
+   "name": "Kingspan factory",
+   "kind": "other",
+   "position": [
+    52.235542,
+    -2.891821
+   ],
+   "height_m": 10,
+   "elevation_m": 97,
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/way/255804983",
+   "notes": "Very large linked grey roofs, 500-1000 m south-west of the runway 08 threshold.",
+   "distance_km": 1.0,
+   "bearing_deg": 227
+  },
+  {
+   "elevation_source": "OSM ele tag",
+   "name": "Shobdon Hill",
+   "kind": "hill",
+   "position": [
+    52.271455,
+    -2.907176
+   ],
+   "height_m": 0,
+   "elevation_m": 326,
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/node/11298107927",
+   "notes": "Long wooded ridge north of the airfield, the skyline behind the hangars.",
+   "distance_km": 3.8,
+   "bearing_deg": 332
+  },
+  {
+   "elevation_source": "EU-DEM 25 m via api.opentopodata.org",
+   "name": "Rowe Ditch",
+   "kind": "other",
+   "position": [
+    52.2322,
+    -2.9095
+   ],
+   "height_m": 0,
+   "elevation_m": 102,
+   "confidence": "estimated",
+   "source": "https://byp-shobdon.pages.dev/Shobdon.pdf",
+   "notes": "North-south earthwork and hedge line used as the crosswind/base turn marker. Runs from about 52.2379 to 52.2175. Read off the AFE chart.",
+   "distance_km": 2.2,
+   "bearing_deg": 241
+  },
+  {
+   "elevation_source": "EU-DEM 25 m via api.opentopodata.org",
+   "name": "Staunton on Arrow",
+   "kind": "village",
+   "position": [
+    52.235222,
+    -2.923864
+   ],
+   "height_m": 8,
+   "elevation_m": 122,
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/node/29272319",
+   "notes": "Church and castle mound. Avoid overflying.",
+   "distance_km": 3.0,
+   "bearing_deg": 256
+  },
+  {
+   "elevation_source": "EU-DEM 25 m via api.opentopodata.org",
+   "name": "Pembridge",
+   "kind": "village",
+   "position": [
+    52.218635,
+    -2.892878
+   ],
+   "height_m": 8,
+   "elevation_m": 108,
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/node/254781302",
+   "notes": "Black-and-white timbered village on the A44. Avoid overflying.",
+   "distance_km": 2.7,
+   "bearing_deg": 197
+  },
+  {
+   "elevation_source": "EU-DEM 25 m via api.opentopodata.org",
+   "name": "Pembridge bell tower",
+   "kind": "church",
+   "position": [
+    52.217613,
+    -2.892665
+   ],
+   "height_m": 16,
+   "elevation_m": 112,
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/way/270375534",
+   "notes": "Detached octagonal timber belfry in three pyramid-roofed stages beside St Mary's church.",
+   "distance_km": 2.8,
+   "bearing_deg": 196
+  },
+  {
+   "elevation_source": "EU-DEM 25 m via api.opentopodata.org",
+   "name": "Eardisland",
+   "kind": "village",
+   "position": [
+    52.222939,
+    -2.850916
+   ],
+   "height_m": 8,
+   "elevation_m": 86,
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/node/254781193",
+   "notes": "On the River Arrow. Avoid overflying.",
+   "distance_km": 2.9,
+   "bearing_deg": 135
+  },
+  {
+   "elevation_source": "EU-DEM 25 m via api.opentopodata.org",
+   "name": "Kingsland and St Michael's church",
+   "kind": "church",
+   "position": [
+    52.246984,
+    -2.811607
+   ],
+   "height_m": 20,
+   "elevation_m": 87,
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/way/360889179",
+   "notes": "Church tower with a castle mound just west of it.",
+   "distance_km": 4.8,
+   "bearing_deg": 83
+  },
+  {
+   "elevation_source": "EU-DEM 25 m via api.opentopodata.org",
+   "name": "Mortimer's Cross",
+   "kind": "village",
+   "position": [
+    52.267786,
+    -2.84412
+   ],
+   "height_m": 6,
+   "elevation_m": 97,
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/node/1241854215",
+   "notes": "Crossroads of the A4110 and B4362 by the River Lugg; 1461 battlefield.",
+   "distance_km": 3.8,
+   "bearing_deg": 41
+  },
+  {
+   "elevation_source": "EU-DEM 25 m via api.opentopodata.org",
+   "name": "Aymestrey church",
+   "kind": "church",
+   "position": [
+    52.281312,
+    -2.842808
+   ],
+   "height_m": 17,
+   "elevation_m": 106,
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/way/350642242",
+   "notes": "At the mouth of the Lugg gorge.",
+   "distance_km": 5.1,
+   "bearing_deg": 31
+  },
+  {
+   "elevation_source": "EU-DEM 25 m via api.opentopodata.org",
+   "name": "Croft Ambrey",
+   "kind": "hillfort",
+   "position": [
+    52.296552,
+    -2.816181
+   ],
+   "height_m": 0,
+   "elevation_m": 294,
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/node/1371091086",
+   "notes": "Iron Age hillfort on the escarpment edge.",
+   "distance_km": 7.5,
+   "bearing_deg": 36
+  },
+  {
+   "elevation_source": "EU-DEM 25 m via api.opentopodata.org",
+   "name": "Croft Castle",
+   "kind": "house",
+   "position": [
+    52.284377,
+    -2.808503
+   ],
+   "height_m": 15,
+   "elevation_m": 172,
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/relation/8436807",
+   "notes": "National Trust house with four round corner towers, in parkland.",
+   "distance_km": 6.9,
+   "bearing_deg": 46
+  },
+  {
+   "elevation_source": "OSM ele tag",
+   "name": "Wapley Hill",
+   "kind": "hillfort",
+   "position": [
+    52.256327,
+    -2.957295
+   ],
+   "height_m": 0,
+   "elevation_m": 332,
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/node/11298157362",
+   "notes": "Wooded hillfort west of the airfield.",
+   "distance_km": 5.5,
+   "bearing_deg": 287
+  },
+  {
+   "elevation_source": "OSM ele tag",
+   "name": "Stapleton Hill",
+   "kind": "hill",
+   "position": [
+    52.29075,
+    -2.971949
+   ],
+   "height_m": 0,
+   "elevation_m": 299,
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/node/4860782792",
+   "notes": "",
+   "distance_km": 8.3,
+   "bearing_deg": 311
+  },
+  {
+   "elevation_source": "OSM ele tag",
+   "name": "Harley's Mountain",
+   "kind": "hill",
+   "position": [
+    52.315644,
+    -2.960488
+   ],
+   "height_m": 0,
+   "elevation_m": 386,
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/node/9744103422",
+   "notes": "",
+   "distance_km": 9.9,
+   "bearing_deg": 327
+  },
+  {
+   "elevation_source": "EU-DEM 25 m via api.opentopodata.org",
+   "name": "Titley Pool",
+   "kind": "lake",
+   "position": [
+    52.229731,
+    -2.9898
+   ],
+   "height_m": 0,
+   "elevation_m": 176,
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/way/255762409",
+   "notes": "",
+   "distance_km": 7.5,
+   "bearing_deg": 260
+  },
+  {
+   "elevation_source": "EU-DEM 25 m via api.opentopodata.org",
+   "name": "Dilwyn",
+   "kind": "village",
+   "position": [
+    52.186652,
+    -2.85583
+   ],
+   "height_m": 8,
+   "elevation_m": 89,
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/node/254781394",
+   "notes": "Church with a short spire.",
+   "distance_km": 6.4,
+   "bearing_deg": 164
+  },
+  {
+   "elevation_source": "EU-DEM 25 m via api.opentopodata.org",
+   "name": "Weobley and St Peter & St Paul's church",
+   "kind": "church",
+   "position": [
+    52.161815,
+    -2.875942
+   ],
+   "height_m": 50,
+   "elevation_m": 97,
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/way/253514425",
+   "notes": "Black-and-white village with a tall stone spire.",
+   "distance_km": 8.9,
+   "bearing_deg": 178
+  },
+  {
+   "elevation_source": "EU-DEM 25 m via api.opentopodata.org",
+   "name": "Leominster",
+   "kind": "town",
+   "position": [
+    52.227356,
+    -2.737533
+   ],
+   "height_m": 10,
+   "elevation_m": 78,
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/node/13464524",
+   "notes": "Largest nearby town, on the A49 and the railway.",
+   "distance_km": 9.9,
+   "bearing_deg": 99
+  },
+  {
+   "elevation_source": "EU-DEM 25 m via api.opentopodata.org",
+   "name": "Leominster Priory",
+   "kind": "church",
+   "position": [
+    52.229341,
+    -2.735662
+   ],
+   "height_m": 30,
+   "elevation_m": 75,
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/way/246522716",
+   "notes": "",
+   "distance_km": 10.0,
+   "bearing_deg": 98
+  },
+  {
+   "elevation_source": "EU-DEM 25 m via api.opentopodata.org",
+   "name": "Berrington Hall",
+   "kind": "house",
+   "position": [
+    52.268883,
+    -2.720518
+   ],
+   "height_m": 15,
+   "elevation_m": 108,
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/way/123041536",
+   "notes": "National Trust mansion above a lake.",
+   "distance_km": 11.4,
+   "bearing_deg": 75
+  },
+  {
+   "elevation_source": "EU-DEM 25 m via api.opentopodata.org",
+   "name": "Wigmore Castle",
+   "kind": "other",
+   "position": [
+    52.318251,
+    -2.869207
+   ],
+   "height_m": 12,
+   "elevation_m": 171,
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/way/343093805",
+   "notes": "Overgrown ruin on a ridge.",
+   "distance_km": 8.6,
+   "bearing_deg": 5
+  },
+  {
+   "elevation_source": "EU-DEM 25 m via api.opentopodata.org",
+   "name": "Presteigne",
+   "kind": "town",
+   "position": [
+    52.272417,
+    -3.005976
+   ],
+   "height_m": 10,
+   "elevation_m": 158,
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/node/29274677",
+   "notes": "Welsh border town.",
+   "distance_km": 9.2,
+   "bearing_deg": 292
+  },
+  {
+   "elevation_source": "EU-DEM 25 m via api.opentopodata.org",
+   "name": "Kington",
+   "kind": "town",
+   "position": [
+    52.202916,
+    -3.028878
+   ],
+   "height_m": 10,
+   "elevation_m": 159,
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/node/29272323",
+   "notes": "Church spire on rising ground west of the town centre.",
+   "distance_km": 11.0,
+   "bearing_deg": 247
+  },
+  {
+   "elevation_source": "OSM ele tag",
+   "name": "Hergest Ridge",
+   "kind": "hill",
+   "position": [
+    52.199381,
+    -3.090672
+   ],
+   "height_m": 0,
+   "elevation_m": 425,
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/node/1004173147",
+   "notes": "Long bare ridge west of Kington.",
+   "distance_km": 15.1,
+   "bearing_deg": 252
+  },
+  {
+   "elevation_source": "OSM ele tag",
+   "name": "Bradnor Hill",
+   "kind": "hill",
+   "position": [
+    52.219617,
+    -3.051883
+   ],
+   "height_m": 0,
+   "elevation_m": 391,
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/node/29272324",
+   "notes": "Open common with a golf course.",
+   "distance_km": 11.9,
+   "bearing_deg": 258
+  },
+  {
+   "elevation_source": "EU-DEM 25 m via api.opentopodata.org",
+   "name": "Hanter Hill",
+   "kind": "hill",
+   "position": [
+    52.207107,
+    -3.095827
+   ],
+   "height_m": 0,
+   "elevation_m": 392,
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/node/29272326",
+   "notes": "The 25 m terrain model may understate the summit.",
+   "distance_km": 15.2,
+   "bearing_deg": 255
+  },
+  {
+   "elevation_source": "OSM ele tag",
+   "name": "High Vinnalls",
+   "kind": "hill",
+   "position": [
+    52.347242,
+    -2.767814
+   ],
+   "height_m": 0,
+   "elevation_m": 375,
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/node/2897480630",
+   "notes": "Forest hill south-west of Ludlow.",
+   "distance_km": 14.1,
+   "bearing_deg": 33
+  },
+  {
+   "elevation_source": "EU-DEM 25 m via api.opentopodata.org",
+   "name": "Woofferton transmitting station",
+   "kind": "mast",
+   "position": [
+    52.312961,
+    -2.722252
+   ],
+   "height_m": 90,
+   "elevation_m": 75,
+   "confidence": "sourced",
+   "source": "https://en.wikipedia.org/wiki/Woofferton_transmitting_station",
+   "notes": "Shortwave station: 35 curtain aerials on 25 masts (https://encompass.tv/woofferton/). OSM maps 27 masts between 52.3073 and 52.3207 N, 2.7151 and 2.7287 W. The biggest man-made landmark in range.",
+   "distance_km": 13.4,
+   "bearing_deg": 54
+  },
+  {
+   "elevation_source": "EU-DEM 25 m via api.opentopodata.org",
+   "name": "Leominster west mast",
+   "kind": "mast",
+   "position": [
+    52.223533,
+    -2.750191
+   ],
+   "height_m": 30,
+   "elevation_m": 103,
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/node/13845145695",
+   "notes": "Communications mast.",
+   "distance_km": 9.2,
+   "bearing_deg": 103
+  },
+  {
+   "elevation_source": "EU-DEM 25 m via api.opentopodata.org",
+   "name": "Kington mast",
+   "kind": "mast",
+   "position": [
+    52.191243,
+    -3.039696
+   ],
+   "height_m": 30,
+   "elevation_m": 230,
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/node/7359859940",
+   "notes": "Communications tower.",
+   "distance_km": 12.2,
+   "bearing_deg": 243
+  },
+  {
+   "elevation_source": "EU-DEM 25 m via api.opentopodata.org",
+   "name": "Dinmore mast",
+   "kind": "mast",
+   "position": [
+    52.158438,
+    -2.731818
+   ],
+   "height_m": 30,
+   "elevation_m": 181,
+   "confidence": "sourced",
+   "source": "https://www.openstreetmap.org/node/13521340906",
+   "notes": "Communications mast.",
+   "distance_km": 13.8,
+   "bearing_deg": 132
+  }
+ ]
+}

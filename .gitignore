@@ -1,0 +1,10 @@
+# generated or downloaded; see README for how to rebuild
+/build/
+/data/cache/
+/data/build/
+/nitrofs/
+/tools/.venv/
+/assets/icon.png
+*.nds
+__pycache__/
+.DS_Store
