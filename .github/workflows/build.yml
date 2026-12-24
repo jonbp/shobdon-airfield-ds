@@ -88,4 +88,4 @@ jobs:
           path: ShobdonAirfieldDS.nds
           archive: false                                    # the map is compressed already
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 3
