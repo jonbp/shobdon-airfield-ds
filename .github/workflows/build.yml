@@ -1,0 +1,91 @@
+# Checks the flight model and builds the ROM, with the steps from the README.
+# The scenery takes a 280 MB download and several minutes to make, so it is cached until the map tools change.
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:                                            # by release.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rom:
+    name: ROM
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0                                    # build.sh describes the build by its latest tag
+
+      - name: Test the flight model
+        run: |
+          mkdir -p build nitrofs
+          cc -O2 -Isource tests/flight_test.c source/flight.itcm.arm.c source/aircraft_data.c -lm -o build/flight_test
+          build/flight_test
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.15'
+
+      - name: Install the Python packages
+        run: pip install numpy pillow
+
+      - name: Restore the scenery
+        id: scenery
+        uses: actions/cache/restore@v6
+        with:
+          key: scenery-${{ hashFiles('tools/map/*', 'data/research/shobdon.json') }}
+          path: |
+            nitrofs/world.bin
+            data/build/airfields.json
+            data/build/gazetteer.json
+            data/build/overview.png
+
+      - name: Generate the scenery
+        if: steps.scenery.outputs.cache-hit != 'true'
+        env:
+          JOBS: 4                                           # the runner has four cores
+        run: |
+          # the scripts load these by their macOS names, which Linux does not mind
+          cc -O2 -shared -fPIC -o build/liblzt.dylib tools/map/lzt.c
+          cc -O2 -shared -fPIC -o build/libbmerge.dylib tools/map/bmerge.c -lm
+          cd tools/map
+          python fetch.py
+          python gazetteer.py
+          python dem.py
+          python airfields.py
+          python build_world.py
+
+      # saved here and not at the end, so that a compile error later on does not throw it away
+      - name: Save the scenery
+        if: steps.scenery.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          key: ${{ steps.scenery.outputs.cache-primary-key }}
+          path: |
+            nitrofs/world.bin
+            data/build/airfields.json
+            data/build/gazetteer.json
+            data/build/overview.png
+
+      - name: Convert the artwork, models and sounds
+        run: python tools/assets/build_assets.py
+
+      - name: Build the ROM
+        run: ./build.sh
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: ShobdonAirfieldDS.nds
+          archive: false                                    # the map is compressed already
+          if-no-files-found: error
+          retention-days: 14

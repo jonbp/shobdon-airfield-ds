@@ -1,0 +1,73 @@
+# Publishes a release when a version tag such as v1.2.0 is pushed.
+# The tag is the only place the version is kept: build.sh passes it to the Credits page, and the release notes
+# are that version's section of CHANGELOG.md.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  notes:
+    name: Release notes
+    runs-on: ubuntu-latest
+    outputs:
+      notes: ${{ steps.notes.outputs.notes }}
+      prerelease: ${{ steps.notes.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the tag and find its changelog section
+        id: notes
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          n='(0|[1-9][0-9]*)'
+          if ! [[ $TAG =~ ^v$n\.$n\.$n(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::$TAG is not a semantic version such as v1.2.0 or v1.2.0-beta.1"
+            exit 1
+          fi
+          notes=$(awk -v head="## [${TAG#v}]" '
+            /^## / { on = index($0, head) == 1; next }
+            /^\[[^]]+\]: / { next }
+            on' CHANGELOG.md)
+          if [ -z "$notes" ]; then
+            echo "::error::CHANGELOG.md has no section for ${TAG#v}"
+            exit 1
+          fi
+          {
+            echo "prerelease=$([[ $TAG == *-* ]] && echo true || echo false)"
+            echo 'notes<<END_OF_NOTES'
+            echo "$notes"
+            echo END_OF_NOTES
+          } >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build
+    needs: notes
+    uses: ./.github/workflows/build.yml
+
+  publish:
+    name: Publish
+    needs: [notes, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: ShobdonAirfieldDS.nds
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          NOTES: ${{ needs.notes.outputs.notes }}
+          PRERELEASE: ${{ needs.notes.outputs.prerelease }}
+        run: |
+          gh release create "$TAG" ShobdonAirfieldDS.nds --verify-tag --title "Shobdon Airfield DS $TAG" \
+            --notes "$NOTES" --prerelease="$PRERELEASE"

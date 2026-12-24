@@ -1,0 +1,29 @@
+# Changelog
+
+All notable changes to Shobdon Airfield DS are listed here. The format is based on
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html). For a game, that means:
+
+- **Major:** something players rely on is removed or works differently, such as an aircraft, a mission or the controls
+- **Minor:** something new, such as an aircraft, a mission, an airfield or an option
+- **Patch:** fixes and tuning
+
+## [Unreleased]
+
+## [1.0.0] - 2026-12-24
+
+The first release.
+
+### Added
+
+- 164 x 164 km of the Welsh Marches, made from real map and height data and streamed from the card
+- 15 aircraft: light aircraft, a glider, classics, airliners and four fighters
+- 10 missions: free flight, a first circuit, landing practice, a tour, soaring, sightseeing and four fighting missions
+- 28 airfields, with Shobdon (EGBS) laid out from the UK AIP
+- Four times of day and eight kinds of weather
+- Other aircraft in the circuit, with radio calls
+- Working instruments and a moving map on the touch screen
+- Three levels of help with handling: Easy, Some help and Realistic
+
+[Unreleased]: https://github.com/jonbp/shobdon-airfield-ds/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/jonbp/shobdon-airfield-ds/releases/tag/v1.0.0
