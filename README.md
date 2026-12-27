@@ -132,7 +132,8 @@ buildings at other airfields are simplified.
 
 ## Credits and licence
 
-- Code and artwork: [MIT licence](LICENSE).
+- Code and artwork: [MIT licence](LICENSE), except the JBP logo on the title screen. That is the mark of [jonbp.co.uk](https://jonbp.co.uk/)
+  and is not covered by the licence: please replace it in your own versions of the game.
 - Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the ODbL.
   Tiles by [OpenFreeMap](https://openfreemap.org), schema © [OpenMapTiles](https://openmaptiles.org).
 - Heights: [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles), produced by Mapzen from several sources
