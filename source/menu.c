@@ -98,7 +98,7 @@ static const char *help(char *h, int n)
                                            "Low sun, and the lights are on along tarmac runways.", "Town and runway lights show the way. Hard to judge your height."};
     static const char *const assist[3] = {"Like the real thing. Trim it with *Y* and *L* / *R*, use the rudder, and mind the stall: it can spin.",
                                           "Smooths out the bumps, but the aircraft can still stall.",
-                                          "The aircraft levels itself, resists stalling and helps you land. Best for a first flight."};
+                                          "It levels itself, resists stalling and helps you land. For rolls and loops, hold *L* + *R*."};
     const Aircraft *a = &aircraft[setup.ac];
     const Airfield *f = &airfields[setup.field];
     const Weather *w = &weathers[setup.wx];
@@ -152,12 +152,13 @@ static void controlsDraw(void)                              // only what this ai
     backdrop("Controls", guns ? missions[setup.mission].name : a->name);
     cy = 23;
     bool wheel = !setup.assist && !a->fbw;
-    cstep = lens || wheel || (guns && a->jets) ? 10 : 11;   // (the longest lists)
+    cstep = lens || wheel || setup.assist == 2 || (guns && a->jets) ? 10 : 11;   // (the longest lists)
     key("*D-pad*", setup.invert ? "Up: nose up. Down: nose down." : "Down: nose up. Up: nose down.");
     if (guns) { key("*A*", "Hold to fire the guns"); key("*B*", "Hold to look at the raider"); key("Tap *B*", "Follow another raider"); }
     else if (a->glider) { key("*A*", "Let go of the winch cable"); key("*B*", "Hold for airbrakes and brake"); }
     else { key("*A* / *B*", "More / less power"); key("*B*", "On the ground: brake"); }
     key("*L* / *R*", guns ? "Rudder: fine aiming" : a->glider ? "Rudder. Use it in every turn." : "Rudder. Steers on the ground.");
+    if (setup.assist == 2) key("*L* + *R*", "With the D-pad: rolls, loops");
     key("*X*", "Change the view");
     key("*SELECT*", mpOn ? "Instruments / map / radio" : "Instruments / map");
     key("*START*", "Pause");

@@ -20,6 +20,7 @@ The ROM is about 430 MB. Play it in [melonDS](https://melonds.kuribo64.net) or f
 | D-pad | Stick. Down pulls the nose up (you can swap this in *Options*) |
 | A / B | More / less power. On the ground, B also brakes |
 | L / R | Rudder and ground steering |
+| L + R together | On *Easy*: rolls and loops with the D-pad |
 | X | Change the view |
 | SELECT | Instruments / map |
 | START | Pause |
@@ -31,6 +32,9 @@ Some controls change with the aircraft and the mission: in a fight, for example,
 
 *Handling* sets how much help you get. **Easy** prevents stalls and helps with take-off and landing, **Some help** does less, and
 **Realistic** leaves everything to you: trim, rudder in the turns and against the pull of the propeller, stalls and spins.
+
+On *Easy*, hold L and R together to do aerobatics: Left or Right on the D-pad rolls, and pulling the nose up loops, in any aircraft.
+Let go of L and R and it levels itself. You need some height first; if you are too low, a message says how far to climb.
 
 On *Realistic*, hold Y and press L (nose down) or R (nose up) to trim. The speed next to *Trim* on the panel is the one the aircraft
 keeps with the D-pad released. The A320 and the Typhoon have no trim wheel: their computers hold the flight path instead, and will not
