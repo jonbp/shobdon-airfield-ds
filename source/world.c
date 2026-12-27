@@ -232,12 +232,22 @@ static bool readAhead(void)                                 // one more tile alo
     return false;
 }
 
+static void (*volatile errand)(void);
+bool worldErrand(void (*what)(void))
+{
+    if (errand) return false;
+    errand = what;
+    cothread_send_signal(SIG_WORK);
+    return true;
+}
+
 static volatile u8 halt;                                    // 1: the loader is to stand still, 2: it does
 static int loaderMain(void *arg)
 {
     (void)arg;
     while (1) {
         if (halt) { halt = 2; while (halt) cothread_yield_irq(IRQ_VBLANK); }
+        if (errand) { errand(); errand = NULL; }
         Job *j = NULL;
         for (int i = 0; i < NJOB; i++) if (job[i].state == J_QUEUED && (!j || (s32)(job[i].seq - j->seq) < 0)) j = &job[i];
         if (j) { doJob(j); __asm__ volatile("" ::: "memory"); j->state = J_DONE; }

@@ -239,11 +239,15 @@ const Aircraft aircraft[NUM_AIRCRAFT] = {
 
 // ---------------------------------------------------------------- jets
 // These run at every step, but live here in main memory: ITCM is all but full.
+static float glideDrag(const Aircraft *a) { return a->cd0 + (a->retract ? 0 : a->cdGear) + (a->glider || a->jets ? 0 : 0.006f); }     // (0.006: the propeller, as in flightStep)
+float glideRatio(const Aircraft *a) { return 0.5f / fSqrt(glideDrag(a) * a->k); }
+float glideSpeed(const Aircraft *a) { return fSqrt(a->mass * 9.81f / (0.6125f * a->S * fSqrt(glideDrag(a) / a->k))); }
+
 float jetThrust(Flight *f, const Controls *c, float sigma, float dt)
 {
     const Aircraft *a = f->ac;
     float room = (a->vne * 0.97f - f->ias) / (a->vne * 0.05f);          // the engine computer never pushes it past its limit
-    float want = f->fuel > 0 ? CL(room, 0, 1) * c->throttle : 0, span = a->rpmMax - a->rpmIdle, n = (f->rpm - a->rpmIdle) / span;
+    float want = engineOff(f) ? 0 : CL(room, 0, 1) * c->throttle, span = a->rpmMax - a->rpmIdle, n = (f->rpm - a->rpmIdle) / span;
     if (n < 0) n = 0;
     n += CL(want - n, -a->spool * dt, a->spool * dt);
     f->rpm = a->rpmIdle + span * n;

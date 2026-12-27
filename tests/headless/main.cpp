@@ -1,6 +1,9 @@
 // Headless melonDS frontend used for automated testing.
 //
-//   dsrun game.nds script.txt outdir [--elf game.elf] [--jit] [--fast] [--link script2.txt]...
+//   dsrun game.nds script.txt outdir [--elf game.elf] [--jit] [--fast] [--sd card.img] [--link script2.txt]...
+//
+// --sd puts a memory card in the console, kept in that file from one run to the next (1 GB, but only what is written takes up room).  The
+// ROM is copied to it and runs from there, as on a flashcart.  Without it there is no card, and nothing can be saved.
 //
 // Every --link adds another console within wireless range, with its own script (at most four in all).  Each runs in its own thread;
 // their output lines start with the console's letter, and their pictures and recordings get it as a suffix (NAME-b.ppm).
@@ -19,6 +22,7 @@
 //   audit on LABEL / audit off   check every frame in between: is each runway, building and tree standing on the
 //                        ground that is actually drawn?  Works on the polygons sent to the GPU, not on game variables.
 //   monkey SEED FRAMES   press random buttons and touch random places like an impatient player; fails if the game stops
+//   clock Y M D H MIN    set the console's clock; on the first line, it is right before the game starts
 //   echo TEXT
 //   sync NAME            run on until every linked console has reached the sync of the same name (or its script has ended)
 //   off                  switch this console off for good: its players see it vanish from the air
@@ -68,7 +72,7 @@ static thread_local bool recording = false;
 static thread_local std::string wavName = "audio";
 static thread_local long frames = 0;
 static thread_local int me = 0;
-static std::string outdir;
+static std::string outdir, sdcard;
 void linkSetup(int consoles);                               // in platform.cpp
 void linkLeave(int inst);
 bool linkHeard(int inst);                                    // has it listened for a host since the last call?
@@ -618,7 +622,9 @@ static void console(int id, Rom rom, const char* elf, std::string script, bool j
     static std::mutex building;                             // one at a time: melonDS names its shared memory after the process
     std::unique_lock own(building);
     nds = std::make_unique<NDS>(std::move(args), (void*)(intptr_t)id);
-    auto cart = NDSCart::ParseROM(std::unique_ptr<u8[]>(rom.data), rom.len, nullptr, std::nullopt);
+    std::optional<NDSCart::NDSCartArgs> with;
+    if (!sdcard.empty()) { with.emplace(); with->SDCard = FATStorageArgs{sdcard + suffix(), 1ull << 30, false, std::nullopt}; }
+    auto cart = NDSCart::ParseROM(std::unique_ptr<u8[]>(rom.data), rom.len, nullptr, std::move(with));
     if (!cart) { fprintf(stderr, "bad rom\n"); exit(2); }
     nds->SetNDSCart(std::move(cart));
     nds->Reset();
@@ -763,6 +769,7 @@ static void console(int id, Rom rom, const char* elf, std::string script, bool j
             };
             while (!all()) frame();
         }
+        else if (cmd == "clock") { int y, mo, d, h, mi; ss >> y >> mo >> d >> h >> mi; nds->RTC.SetDateTime(y, mo, d, h, mi, 0); }
         else if (cmd == "off") break;
         else if (cmd == "echo") say("[%ld]%s\n", frames, line.substr(4).c_str());
         else { fprintf(stderr, "bad command %s\n", cmd.c_str()); exit(2); }
@@ -776,7 +783,7 @@ static void console(int id, Rom rom, const char* elf, std::string script, bool j
 
 int main(int argc, char** argv)
 {
-    if (argc < 4) { fprintf(stderr, "usage: dsrun rom script outdir [--elf f] [--jit] [--fast] [--link script]...\n"); return 2; }
+    if (argc < 4) { fprintf(stderr, "usage: dsrun rom script outdir [--elf f] [--jit] [--fast] [--sd image] [--link script]...\n"); return 2; }
     outdir = argv[3];
     bool jit = false;
     const char* elf = nullptr;
@@ -785,6 +792,7 @@ int main(int argc, char** argv)
         if (!strcmp(argv[i], "--jit")) jit = true;
         else if (!strcmp(argv[i], "--fast")) fast = true;
         else if (!strcmp(argv[i], "--elf") && i + 1 < argc) elf = argv[++i];
+        else if (!strcmp(argv[i], "--sd") && i + 1 < argc) sdcard = argv[++i];
         else if (!strcmp(argv[i], "--link") && i + 1 < argc) scripts.push_back(argv[++i]);
     }
     consoles = (int)scripts.size();

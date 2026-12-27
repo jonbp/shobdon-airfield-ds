@@ -84,7 +84,7 @@ void flightStep(Flight *f, const Controls *c, float dt)
     float qS = qd * a->S;
 
     // --- propulsion
-    float thr = a->glider ? 0 : c->throttle * (f->fuel > 0 ? 1 : 0);
+    float thr = a->glider || engineOff(f) ? 0 : c->throttle;
     if (a->jets) f->thrust = jetThrust(f, c, sigma, dt);
     float ve = u > 0 ? u : 0;
     if (!a->glider && !a->jets) {
@@ -92,7 +92,7 @@ void flightStep(Flight *f, const Controls *c, float dt)
         f->thrust = P / fSqrt(ve * ve + vref * vref);
         if (thr < 0.05f) f->thrust -= qS * 0.006f;          // windmilling prop drag
         float rt = a->rpmIdle + (a->rpmMax - a->rpmIdle) * fSqrt(thr) * (0.86f + 0.14f * CL(ve / a->vcruise, 0, 1.15f));
-        if (f->fuel <= 0) rt = ve * 12;
+        if (engineOff(f)) rt = ve * 12;
         f->rpm += (rt - f->rpm) * CL(3.0f * dt, 0, 1);
         f->fuel -= thr * dt * (1.0f / 14400.0f);            // four hours at full chat
         if (f->fuel < 0) f->fuel = 0;

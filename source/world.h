@@ -72,6 +72,7 @@ bool worldSettled(void);                // everything the last picture asked for
 void worldHurry(bool on);               // loading screen: let the loader have the processor first
 void worldShare(bool lend);             // give up half of the memory for scenery, for the wireless link and the others' aircraft; and take it back
 void worldRest(void);                   // give way to the loader for a moment (while hurrying)
+bool worldErrand(void (*what)(void));   // the loader does this between two reads, so that nobody else waits for the card; false: it still has another to do
 
 int regionSlot(int ri, int rj, int dist);       // loaded region slot or -1 (and asks for it)
 const Mesh *regionMesh(int slot, int node);

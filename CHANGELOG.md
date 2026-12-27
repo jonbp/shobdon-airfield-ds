@@ -12,6 +12,12 @@ All notable changes to Shobdon Airfield DS are listed here. The format is based 
 
 ### Added
 
+- Saving: the flight plan, options, photographs and best score are still there after you switch the console off. They are kept in
+  `ShobdonAirfieldDS.sav`, next to the game on the SD card. In melonDS this needs *Enable DLDI* and an SD card image of at least 1 GB
+- A logbook, on X in the flight plan: hours, landings and the best landing in every aircraft, and a passport with a stamp for every
+  airfield you have landed at
+- Engine failures: a mission in which the engine stops and you glide down, and an option for one now and then when you do not expect it
+- *Now* as a time of day: the light Shobdon has at this moment, by the clock in your console and the time of year
 - Flying together: two to four players over local wireless, in free flight or in a fight
 - Fights against a squadron of up to eight CPU pilots, or Blue against Red with CPU pilots on both sides
 - Signals between players: ten phrases, flares, coloured smoke, a meeting point on the map and an arrow to a friend

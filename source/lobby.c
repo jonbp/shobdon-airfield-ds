@@ -146,7 +146,7 @@ static const char *what(int r, char *b, int n)
     case L_CPUS: if (mpGame.rivals && !mpGame.cpus) snprintf(b, n, "none"); else snprintf(b, n, mpGame.rivals ? "%d on each side" : "a squadron of %d", mpGame.cpus); break;
     case L_GOAL: snprintf(b, n, "shoot down %d", mpGame.goal); break;
     case L_FIELD: snprintf(b, n, "%s", airfields[setup.field].name); break;
-    case L_SKY: snprintf(b, n, "%s", skies[setup.sky].name); break;
+    case L_SKY: planTime(b, n); break;
     case L_WX: snprintf(b, n, "%s", weathers[setup.wx].name); break;
     case L_AC: snprintf(b, n, "%s", aircraft[setup.ac].name); break;
     case L_TEAM: snprintf(b, n, "%s", ship[me].team ? "Red" : "Blue"); break;
@@ -216,6 +216,7 @@ static bool roomFrame(u32 down, u32 rep, const touchPosition *t)
     if (was) { was = false; stale = true; uiSubPalette(); }
     int d = 0;
     bool go = down & KEY_START, pick = false;
+    planClock();
     mpCopyPlan();
     rows();
     if (sel > nrow) sel = nrow;
@@ -247,7 +248,7 @@ static bool roomFrame(u32 down, u32 rep, const touchPosition *t)
         return false;
     }
     char now[sizeof drawn];                                 // draw it again when anything on it has changed
-    int n = snprintf(now, sizeof now, "%d %d %d%d %d %d %d %d %d %d %x", sel, mpGame.phase, mpGame.fight, mpGame.rivals, mpGame.cpus, mpGame.goal, setup.field, setup.sky, setup.wx, setup.ac, netMask);
+    int n = snprintf(now, sizeof now, "%d %d %d%d %d %d %d %d%d %d %d %x", sel, mpGame.phase, mpGame.fight, mpGame.rivals, mpGame.cpus, mpGame.goal, setup.field, setup.sky, setup.now, setup.wx, setup.ac, netMask);
     for (int i = 0; i < NET_PLAYERS; i++) n += snprintf(now + n, sizeof now - n, "|%s %d %d", ship[i].name, ship[i].ac, ship[i].team);
     if (strcmp(now, drawn) || stale) { stale = false; strcpy(drawn, now); roomDraw(); uiFlush(0, 0, 256, 192); }
     return false;

@@ -184,6 +184,20 @@ int main(void)
         printf("  glide %.1f:1 at %.0f kt\n", bl, bv * KT);
         if (a->glider) CHECK(fabsf(bl / tgt[i].ld - 1) < 0.12f, "glide ratio");
         else CHECK(bl > (a->jets ? 7 : 5) && bl < (a->jets ? 20 : 16), "glide ratio");
+        CHECK(fabsf(glideRatio(a) / bl - 1) < 0.15f, "glideRatio() says %.1f", glideRatio(a));
+        printf("  best glide by the book: %.1f:1 at %.0f kt\n", glideRatio(a), glideSpeed(a) * KT);
+        CHECK(glideSpeed(a) > a->vs1 * 1.05f && fabsf(glideSpeed(a) / bv - 1) < 0.17f, "glideSpeed()");
+        if (!a->glider) {                                   // a failed engine is no help, wherever the lever is
+            flightInit(&f, a, 0, 1000, 0, 0, bv, false);
+            c = (Controls){.throttle = 1};
+            f.gearPos = a->retract ? 0 : 1; f.rpm = a->rpmMax; f.dead = true;
+            hold(&f, &c, 0, bv, 25);
+            double y0 = f.y, z0 = f.z;
+            hold(&f, &c, 0, bv, 10);
+            float ld = (z0 - f.z) / (y0 - f.y);
+            printf("  engine failed, full power: %.1f:1, %.0f rpm\n", ld, f.rpm);
+            CHECK(!f.crash && y0 > f.y && fabsf(ld / bl - 1) < 0.08f, "glide with a failed engine");
+        }
         // --- stall: decelerate slowly in level flight, no assists
         for (int fl = 0; fl <= (a->flapSteps ? 1 : 0); fl++) {
             flightInit(&f, &plain, 0, 1000, 0, 0, a->vs1 * 1.5f, false);

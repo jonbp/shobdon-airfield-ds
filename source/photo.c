@@ -4,6 +4,7 @@
 #include <string.h>
 #include "audio.h"
 #include "photo.h"
+#include "save.h"
 #include "textures.h"
 #include "world.h"
 
@@ -183,7 +184,7 @@ void photoShoot(void)
     static const char *const word[4] = {"", "A start", "A good picture", "Perfect"};
     before = -1;
     bool first = !album[want], better = view.stars > album[want];
-    if (better) album[want] = view.stars;
+    if (better) album[want] = view.stars, saveSoon();
     result.photos++;
     if (view.stars * 10 > result.shot[want]) result.shot[want] = view.stars * 10;
     int n = photoCount();

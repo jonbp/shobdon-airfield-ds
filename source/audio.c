@@ -76,7 +76,7 @@ void audioFlight(const Flight *f, float throttle, bool inside)
         float n = CLAMP((f->rpm - a->rpmIdle) / (a->rpmMax - a->rpmIdle), 0, 1), hot = a->agile ? CLAMP((f->rpm - 86) / 14, 0, 1) : 0;
         if (chEng < 0) chEng = start(a->agile ? SND_BURNER : SND_JET, 8000, 0, true);
         int vol = (int)((22 + 46 * n + 26 * hot) * (inside ? a->agile ? 0.85f : 0.65f : 1.0f));
-        if (f->fuel <= 0) vol = 0;
+        if (engineOff(f)) vol = (int)(vol * n);             // it runs down
         if (chGuns >= 0) vol = vol * 5 / 8;
         soundSetFreq(chEng, (u16)(a->agile ? 10500 + 7500 * n : 8200 + 8800 * n));
         soundSetVolume(chEng, vol);
@@ -87,7 +87,7 @@ void audioFlight(const Flight *f, float throttle, bool inside)
         float k = ks[a->engine];
         if (chEng < 0) chEng = start(snd, 4000, 0, true);
         int vol = (int)((26 + 62 * throttle) * (inside ? 0.85f : 1.0f));
-        if (f->fuel <= 0) vol = 0;
+        if (engineOff(f)) vol = 0;
         if (chGuns >= 0) vol = vol * 5 / 8;                 // the guns drown it
         soundSetFreq(chEng, (u16)CLAMP(f->rpm * k, 700, 30000));
         soundSetVolume(chEng, vol);

@@ -150,7 +150,7 @@ static void myCalls(float dt)
         return;
     }
     if (!g_started || fl.onGround || !answers(a)) return;
-    if (!me.called && nearDist < 7400 && nearDist > 2500 && setup.mission != M_FINAL) {
+    if (!me.called && nearDist < 7400 && nearDist > 2500 && setup.mission != M_FINAL && setup.mission != M_ENGINE) {
         me.called = true;
         int e = coachRunway(a);
         const Runway *r = &a->rw[e >> 1];
@@ -179,6 +179,19 @@ void trafficHoop(int n)
     say("*You:* " ME ", downwind.");
     if (q) say("*Shobdon:* " ME ", number two, behind the %s.", kindOf[q->type]);
     else say("*Shobdon:* " ME ", number one. Call final.");
+}
+
+void trafficMayday(void)
+{
+    const Airfield *a = nearField;
+    if (combatOn() || mpOn || !a || !answers(a) || nearDist > 18000) return;
+    char w[24];
+    nq = 0; quiet = 1.5f;                                   // everybody else falls silent
+    say("*You:* Mayday, Mayday, Mayday. " ME ", engine failure.");
+    wind(w, sizeof w);
+    say("*%s:* " ME ", Mayday. Any runway, %s.", a->name, w);
+    me.field = a;
+    me.called = me.final = true;                            // and there is nothing more to ask
 }
 
 // ---------------------------------------------------------------- flying

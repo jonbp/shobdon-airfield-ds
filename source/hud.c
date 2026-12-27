@@ -32,7 +32,7 @@ static void meter(int x, int y, int w, int fill, int ink)
 static void speedBox(void)
 {
     char k[32], b[16];
-    int v = kt(fl.ias), tone = coachSpeedTone(), p = meterFill(ct.throttle, POWER_W);
+    int v = kt(fl.ias), tone = coachSpeedTone(), p = engineOff(&fl) ? -1 : meterFill(ct.throttle, POWER_W);
     snprintf(k, sizeof k, "%d %d %d", v, tone, p);
     if (!hudBegin(HB_SPEED, k)) return;
     strip(0, 72);
@@ -40,8 +40,8 @@ static void speedBox(void)
     hudStr(25 - uiWidthBig(b), 1, b, tone, true, false);
     hudStr(27, 1, "kt", H_DIM, false, false);
     if (fl.ac->glider) return;
-    hudStr(27, 10, "Pwr", H_DIM, false, false);
-    meter(70 - POWER_W, 11, POWER_W, p, H_WHITE);
+    hudStr(27, 10, "Pwr", p < 0 ? H_RED : H_DIM, false, false);
+    meter(70 - POWER_W, 11, POWER_W, p < 0 ? 0 : p, H_WHITE);
 }
 
 static void altBox(void)
