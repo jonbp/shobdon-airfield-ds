@@ -234,8 +234,9 @@ static bool keysBox(void)
         what[UP] = "Line above"; what[DOWN] = "Line below"; what[LEFT] = mpSmoke ? "Smoke off" : "Smoke"; what[RIGHT] = "Next arrow";
         on[UP] = on[DOWN] = on[LEFT] = on[RIGHT] = true;
     }
+    bool wheel = !setup.assist && !a->fbw && !onA && (!fl.onGround || fl.tas < 2);
     char k[64], b[24];
-    int n = snprintf(k, sizeof k, "%d%d%d%d%d%d%d", fighting, ct.flaps, ct.gearDown, airLever, yHold.map + yHold.radio * 2 + mpOn * 4, fl.onGround && ct.brake, mpSmoke);
+    int n = snprintf(k, sizeof k, "%d %d%d%d%d%d%d%d", wheel ? kt(flightTrimSpeed(&fl)) * 4 + (hit & KEY_L ? 1 : 0) + (hit & KEY_R ? 2 : 0) : -1, fighting, ct.flaps, ct.gearDown, airLever, yHold.map + yHold.radio * 2 + mpOn * 4, fl.onGround && ct.brake, mpSmoke);
     for (int i = 0; i < 4; i++) k[n++] = 'a' + on[i] + ((asks & key[i]) ? 2 : 0) + ((hit & key[i]) ? 4 : 0);
     k[n++] = '0' + (onA ? (hit & KEY_A ? 1 : 0) + (hit & KEY_B ? 2 : 0) : 0);
     k[n] = 0;
@@ -247,7 +248,7 @@ static bool keysBox(void)
     hudStr(46, 144, "+", H_WHITE, false, false);
     if (!fighting && ct.flaps) {
         snprintf(b, sizeof b, "Flaps %d of %d", ct.flaps, a->flapSteps);
-        hudStr(228 - uiWidth(b), 144, b, H_GREEN, false, false);
+        hudStr(228 - uiWidth(b), wheel ? 139 : 144, b, H_GREEN, false, false);
     }
     hudRect(123, 148, 11, 29, H_EDGE); hudRect(114, 157, 29, 11, H_EDGE);       // the D-pad, with what each side of it does
     hudRect(124, 158, 9, 9, H_BAR);
@@ -262,6 +263,14 @@ static bool keysBox(void)
         if (i < LEFT) { hudStr(128 - w / 2, i == UP ? 139 : 179, what[i], ink, false, false); continue; }
         hudStr(i == LEFT ? 111 - w : 147, why ? 154 : 159, what[i], ink, false, false);
         if (why) hudStr(i == LEFT ? 111 - uiWidth(why) : 147, 164, why, ink, false, false);
+    }
+    if (wheel) {
+        snprintf(b, sizeof b, "Trim %d kt", kt(flightTrimSpeed(&fl)));
+        hudStr(228 - uiWidth(b), !fighting && ct.flaps ? 148 : 144, b, H_AMBER, false, false);
+        badge(30, 175, "L", hit & KEY_L ? H_GREEN : H_GOLD);
+        hudStr(46, 178, "Nose ~", hit & KEY_L ? H_GREEN : H_WHITE, false, false);
+        badge(213, 175, "R", hit & KEY_R ? H_GREEN : H_GOLD);
+        hudStr(210 - uiWidth("Nose ^"), 178, "Nose ^", hit & KEY_R ? H_GREEN : H_WHITE, false, false);
     }
     if (onA) {
         badge(30, 175, "A", hit & KEY_A ? H_GREEN : H_GOLD);

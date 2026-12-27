@@ -420,8 +420,30 @@ static State readState()
     return s;
 }
 static float wrap(float a) { while (a > 180) a -= 360; while (a < -180) a += 360; return a; }
+// On Realistic nothing holds the attitude, so it has to be flown: a few presses a second, each one judged by how fast the nose and the
+// wings are already moving, and the rudder to keep the nose straight in the turns.
+static u32 byHand(const State& s, float track, float vs, float speed, float maxBank)
+{
+    static thread_local u32 fl = addrOf("fl"), last = 0;
+    static thread_local long next = 0;
+    auto F = [](u32 a) { return (float)readMem(a, "f"); };
+    if (frames < next && frames > next - 5) return last;
+    next = frames + 4;
+    float p = F(fl + 80), q = F(fl + 84), r = F(fl + 88), V = std::max(15.0f, s.gs), drift = s.gs > 5 ? wrap(atan2f(s.vx, -s.vz) * 57.3f - s.hdg) : 0;
+    float err = wrap(track - s.hdg - drift), want = std::max(-maxBank, std::min(maxBank, err * 1.3f)), bank = s.bank + p * 57.3f * 0.35f;
+    float up = std::max(-0.12f, std::min(0.12f, (vs - s.vy) / V)) * 0.9f - q * 0.45f;
+    u32 k = 0;
+    if (bank < want - 3) k |= 1 << 4; else if (bank > want + 3) k |= 1 << 5;
+    if (up > 0.02f) k |= 1 << 7; else if (up < -0.02f) k |= 1 << 6;
+    float yaw = 9.81f * sinf(s.bank / 57.3f) / V - r;       // what a clean turn at this bank needs
+    if (yaw > 0.06f) k |= 1 << 8; else if (yaw < -0.06f) k |= 1 << 9;
+    if (s.ias < speed - 1.0f) k |= 1; else if (s.ias > speed + 1.0f) k |= 2;
+    return last = k;
+}
 static u32 pilot(const State& s, float track, float vs, float speed, float maxBank = 24)   // returns pressed-key bits
 {
+    static thread_local u32 setup = addrOf("setup");
+    if ((int)readMem(setup + 24, "4") == 0) return byHand(s, track, vs, speed, maxBank);
     u32 k = 0;
     float drift = s.gs > 5 ? wrap(atan2f(s.vx, -s.vz) * 57.3f - s.hdg) : 0;
     float err = wrap(track - s.hdg - drift), want = std::max(-maxBank, std::min(maxBank, err * 1.3f));
@@ -523,25 +545,36 @@ static void apilot(const std::string& cmd, std::stringstream& ss)
         double ax, az, bx, bz; float elev, va; ss >> ax >> az >> bx >> bz >> elev >> va >> maxf;
         double L = hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L;
         float hdg = atan2(ux, -uz) * 57.3f;
+        u32 fl = addrOf("fl");
+        bool real = (int)readMem(addrOf("setup") + 24, "4") == 0;
+        int type = (int)readMem(addrOf("setup") + 4, "4");
+        bool tail = type == 4 || type == 5 || type == 6 || type == 13 || type == 14;     // Chipmunk, Pitts, Spitfire, Mustang, Mosquito
         for (; n < maxf; n++) {
             s = readState();
             if (s.state == 4) { ok = !s.crash; break; }
             double t = (s.x - ax) * ux + (s.z - az) * uz, c = -(s.x - ax) * uz + (s.z - az) * ux;    // c > 0: right of the centreline
+            float flare = 7;
             u32 k;
             if (s.ground) {
                 k = 2;
                 float e = wrap(hdg - s.hdg) - (float)c * 0.8f;
+                if (real && tail) {                         // stick back, no brakes until it is slow (they would tip it over), and stop each swing early
+                    e -= (float)readMem(fl + 88, "f") * 57.3f * 0.5f;
+                    k = (s.ias < va * 0.7f ? 1 << 7 : 0) | (s.gs < 22 || s.thr > 0.02f ? 2 : 0) | (s.bank < -3 ? 1 << 4 : s.bank > 3 ? 1 << 5 : 0);
+                }
                 if (e > 0.8f) k |= 1 << 8; else if (e < -0.8f) k |= 1 << 9;
             } else {
                 float along = 130 - t, want = elev + std::max(0.0f, along) * 0.061f;
                 float vs = -s.gs * 0.061f + (want - (float)(s.y - 1.2)) * 0.25f;
                 vs = std::max(-5.5f, std::min(1.5f, vs));
-                if (s.agl < 7) vs = -(0.30f + s.agl * 0.24f);
-                float track = hdg - std::max(-30.0f, std::min(30.0f, (float)c * (t > -700 ? 0.8f : 0.35f)));
-                k = pilot(s, track, vs, s.agl < 7 ? 0 : va);
+                flare = real ? std::max(8.0f, s.gs * (tail ? 0.32f : 0.2f)) : 7;      // by hand it takes longer to round out, and more so at speed
+                if (s.agl < flare) vs = -(0.30f + s.agl * 0.24f * (real ? 6 / flare : 1));
+                float most = real && s.agl < flare ? 3 : 30;           // (straight along the runway when the wheels touch)
+                float track = hdg - std::max(-most, std::min(most, (float)c * (t > -700 ? 0.8f : 0.35f)));
+                k = pilot(s, track, vs, s.agl < (tail && real ? flare : real ? 4 : 7) ? 0 : va, real && s.agl < 25 ? 10 : 24);      // (a big wing low down)
             }
             if (getenv("TRACE") && s.agl < 16 && n % 8 == 0)
-                say("  t%.0f agl %.1f vs %.1f ias %.0fkt pitch %.1f hold %.1f thr %.2f keys %s%s%s%s\n", t, s.agl, s.vy, s.ias * 1.944f, asinf(s.fy) * 57.3f,
+                say("  %s hdg %.0f bank %.0f c %.0f t%.0f agl %.1f vs %.1f ias %.0fkt pitch %.1f hold %.1f thr %.2f keys %s%s%s%s\n", s.ground ? "ground" : "air", wrap(s.hdg - hdg), s.bank, c, t, s.agl, s.vy, s.ias * 1.944f, asinf(s.fy) * 57.3f,
                        s.hold * 57.3f, s.thr, k & 128 ? "back " : "", k & 64 ? "fwd " : "", k & 1 ? "A" : "", k & 2 ? "B" : "");
             nds->SetKeyMask(0xFFF & ~k);
             frame();

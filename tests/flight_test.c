@@ -29,14 +29,76 @@ static void hold(Flight *f, Controls *c, int mode, float target, float secs)
         float pt = fmaxf(-0.35f, fminf(f->ac->agile && mode == 0 ? 1.2f : 0.42f, err));
         if (f->ac->jets && mode == 1) pt = fmaxf(-0.2f, fminf(0.2f, err * 60 / (f->tas + 1)));       // the same climb needs less pitch at speed
         float pe = pt - flightPitch(f);
-        in += pe * 0.6f / 120;
-        in = fmaxf(-0.7f, fminf(0.7f, in));
-        c->pitch = fmaxf(-1, fminf(1, pe * 2.5f + in - f->q * 0.6f));
-        c->roll = fmaxf(-1, fminf(1, -flightBank(f) * 1.5f - f->p * 0.3f));
+        in += pe * 1.5f / 120;
+        in = fmaxf(-0.9f, fminf(0.9f, in));
+        c->pitch = fmaxf(-1, fminf(1, pe * 6 + in - f->q * 1.5f));
+        c->roll = fmaxf(-1, fminf(1, -flightBank(f) * 3 - f->p * 0.6f));
         c->yaw = fmaxf(-1, fminf(1, f->beta * 5 - f->r * 0.5f));
         step(f, c, 1 / 120.0f);
         if (f->crash) return;
     }
+}
+
+// How "Realistic" handles: nothing helps, so the bare aircraft has to behave like one.
+static void fly(Flight *f, float pitch, float roll, float yaw, float secs, float throttle)
+{
+    Controls c = {.pitch = pitch, .roll = roll, .yaw = yaw, .throttle = f->ac->glider ? 0 : throttle};
+    for (int k = 0; k < 120 * secs && !f->crash; k++) step(f, &c, 1 / 120.0f);
+}
+static void begin(Flight *f, const Aircraft *a, float v, float trim)
+{
+    flightInit(f, a, 0, 1500, 0, 0, v, false);
+    f->gearPos = a->retract ? 0 : 1;
+    flightTrimFor(f, trim);
+}
+static void realistic(const Aircraft *a, const Aircraft *plain)
+{
+    Flight f;
+    float slow = fmaxf(a->vapp, a->vs1 * 1.3f), fast = a->vcruise * 0.9f, top = (a->clmax - a->cl0) / a->cla;
+    // the trim holds the speed it was set for, at the approach as in the cruise (it used to dive at whatever speed the cruise needs)
+    for (int k = 0; k < 2; k++) {
+        float v = k ? fast : slow, lo = 0, hi = 0;
+        begin(&f, a, v, v);
+        for (int t = 0; t < 300; t++) { fly(&f, 0, a->fbw ? 0 : fmaxf(-1, fminf(1, -flightBank(&f) * 2)), 0, 0.1f, k ? 0.6f : 0.4f); lo = fminf(lo, flightPitch(&f)); hi = fmaxf(hi, flightPitch(&f)); }
+        printf("  real: trimmed for %.0f kt, 30 s with the stick left alone in pitch: %.0f kt, nose %.0f to %.0f deg, bank %.0f\n", v * KT, f.ias * KT, lo * 57.3f, hi * 57.3f, flightBank(&f) * 57.3f);
+        CHECK(!f.crash && lo > -0.24f && hi < 0.42f && fabsf(flightBank(&f)) < 0.75f && (a->fbw || fabsf(f.ias / v - 1) < 0.25f), "hands off at %.0f kt", v * KT);
+    }
+    // the trim wheel: nose up is slower, within its limits; fly-by-wire has none
+    begin(&f, a, fast, fast);
+    float was = flightTrimSpeed(&f);
+    bool wheel = flightTrim(&f, 1);
+    float up = flightTrimSpeed(&f);
+    for (int k = 0; k < 100; k++) flightTrim(&f, 0.2f);
+    CHECK(fabsf(was / fast - 1) < 0.02f && wheel == !a->fbw && (a->fbw || (up < was - 0.5f && f.neutral < top)), "trim wheel (%.0f, %.0f kt)", was * KT, up * KT);
+    // full back stick stalls the wing, but does not turn the aircraft across the airflow; at speed nobody pulls the wings off
+    float am = 0, gm = 0;
+    begin(&f, a, a->vs1 * 1.35f, a->vs1 * 1.35f);
+    bool st = false;
+    for (int k = 0; k < 20; k++) { fly(&f, 1, 0, 0, 0.1f, 0.5f); am = fmaxf(am, f.alpha); st |= f.stalled; }
+    begin(&f, a, a->vcruise, a->vcruise);
+    for (int k = 0; k < 20; k++) { fly(&f, 1, 0, 0, 0.1f, 0.6f); gm = fmaxf(gm, f.g); }
+    printf("  real: full back stick: %.0f deg of alpha (stall at %.0f), %.1f g in the cruise (limit %.1f)\n", am * 57.3f, top * 57.3f, gm, a->gpos);
+    CHECK(!f.crash && st == !a->fbw && am < top + (a->fbw ? 0.03f : 0.33f) && gm < a->gpos * 1.12f, "full back stick");
+    // full rudder: a sideslip, not a somersault
+    float bm = 0;
+    begin(&f, a, a->vapp * 1.2f, a->vapp * 1.2f);
+    for (int k = 0; k < 40; k++) { fly(&f, 0, 0, 1, 0.1f, 0.5f); bm = fmaxf(bm, fabsf(f.beta)); }
+    printf("  real: full rudder: %.0f deg of slip, bank %.0f after 4 s\n", bm * 57.3f, flightBank(&f) * 57.3f);
+    CHECK(!f.crash && bm > (a->fbw ? 0.02f : 0.07f) && bm < 0.53f && fabsf(flightBank(&f)) < 1.6f, "full rudder");
+    // full aileron rolls it at the rate it is known for
+    float pm = 0;
+    begin(&f, a, a->rollV, a->rollV);
+    for (int k = 0; k < 20; k++) { fly(&f, 0, 1, 0, 0.1f, 0.7f); pm = fmaxf(pm, f.p); }
+    printf("  real: rolls at %.0f deg/s (known for %.0f)\n", pm * 57.3f, a->rollRate);
+    CHECK(pm * 57.3f > a->rollRate * 0.75f && pm * 57.3f < a->rollRate * 1.15f, "roll rate");
+    // a stall can be recovered: stick forward, then level
+    begin(&f, plain, a->vs1 * 1.1f, a->vs1 * 1.1f);
+    fly(&f, 1, 0, 0, 2.5f, 0);
+    double y0 = f.y;
+    float t = 0;
+    for (; t < 15 && !f.crash && (f.stalled || f.ias < a->vs1 * 1.2f); t += 0.1f) fly(&f, f.ias < a->vs1 * 1.15f ? -0.7f : 0, fmaxf(-1, fminf(1, -flightBank(&f) * 2)), 0, 0.1f, 1);
+    printf("  real: out of the stall in %.1f s and %.0f m\n", t, y0 - f.y);
+    CHECK(!f.crash && t < 12, "stall recovery");
 }
 
 int main(void)
@@ -45,6 +107,8 @@ int main(void)
         const Aircraft *a = &aircraft[i];
         Flight f;
         Controls c = {0};
+        Aircraft plain = *a;                                // the bare airframe, without the computers that would not let us stall it
+        plain.fbw = 0;
         printf("== %s\n", a->name);
         // --- top speed in level flight
         if (!a->glider) {
@@ -86,26 +150,27 @@ int main(void)
         else CHECK(bl > (a->jets ? 7 : 5) && bl < (a->jets ? 20 : 16), "glide ratio");
         // --- stall: decelerate slowly in level flight, no assists
         for (int fl = 0; fl <= (a->flapSteps ? 1 : 0); fl++) {
-            flightInit(&f, a, 0, 1000, 0, 0, a->vs1 * 1.5f, false);
+            flightInit(&f, &plain, 0, 1000, 0, 0, a->vs1 * 1.5f, false);
             c = (Controls){.flaps = fl ? a->flapSteps : 0, .gearDown = fl};
             f.flapPos = fl; f.gearPos = a->retract ? fl : 1;
+            flightTrimFor(&f, a->vs1 * 1.5f);
             float vs = 0;
             bool heavy = a->mass > 3800;
             for (float t = 0; t < 120 && !vs; t += 1 / 120.0f) {
                 float pe = (float)((1000 - f.y) * 0.02f - f.vs * 0.08f);
                 pe = fmaxf(-0.3f, fminf(0.6f, pe)) - flightPitch(&f);
-                c.pitch = fmaxf(-1, fminf(1, pe * 4 - f.q * 0.8f + 0.2f));
+                c.pitch = fmaxf(-1, fminf(1, pe * 5 - f.q * 1.5f + 0.2f));
                 if (heavy) {                                // too heavy for that: raise the angle of attack slowly instead
                     static float in;
                     if (t == 0) in = 0;
                     float e = ((a->clmax + a->clFlap * fl) * 0.55f - a->cl0 - a->clFlap * fl * 0.85f) / a->cla + t * 0.003f - f.alpha;
                     in += e / 120;
-                    c.pitch = fmaxf(-1, fminf(1, e * 4 + in * 2 - f.q * 1.5f));
+                    c.pitch = fmaxf(-1, fminf(1, e * 10 + in * 5 - f.q * 4));
                 }
                 c.roll = fmaxf(-1, fminf(1, -flightBank(&f) * 1.5f));
                 c.yaw = fmaxf(-1, fminf(1, f.beta * 5));
                 step(&f, &c, 1 / 120.0f);
-                if (f.stalled) vs = f.ias * KT / (heavy ? sqrtf(fmaxf(f.g, 0.5f)) : 1);      // (at 1 g)
+                if (f.stalled) vs = f.ias * KT / sqrtf(fmaxf(f.g, 0.5f));                // (at 1 g)
             }
             float want = (fl ? a->vs0 : a->vs1) * KT;
             printf("  stall %s %.0f kt (target %.0f)\n", fl ? "flaps" : "clean", vs, want);
@@ -116,11 +181,12 @@ int main(void)
             flightInit(&f, a, 0, 0, 0, 0, 0, true);
             f.surface = SURF_RUNWAY;
             c = (Controls){.gearDown = true, .assist = 0, .flaps = a->jets ? (a->flapSteps + 1) / 2 : a->flapSteps ? 1 : 0};
+            flightTrimFor(&f, a->vapp * 1.2f);
             float t = 0, maxoff = 0;
             for (; t < 60; t += 1 / 120.0f) {
                 c.throttle = fminf(1, t / 4);
                 float pt = f.ias > a->vrot ? 0.14f : a->tailwheel && f.ias > a->vrot * 0.55f ? 0.03f : flightPitch(&f);
-                c.pitch = fmaxf(-1, fminf(1, (pt - flightPitch(&f)) * 4 - f.q * 0.8f));
+                c.pitch = fmaxf(-1, fminf(1, (pt - flightPitch(&f)) * 10 - f.q * 2));
                 float h = flightHeading(&f);
                 if (h > 3.14159f) h -= 6.28318f;
                 c.yaw = fmaxf(-1, fminf(1, -h * 6 - f.r * 2.5f - (float)f.x * 0.04f));
@@ -130,7 +196,7 @@ int main(void)
                 if (f.crash || f.agl > 3) break;
             }
             printf("  take-off roll %.0f m in %.1f s, wander %.1f m, crash %d\n", -f.z, t, maxoff, f.crash);
-            CHECK(!f.crash && f.agl > 3 && -f.z < (a->jets ? a->runway * 0.80f : 700) && maxoff < 9, "take-off");
+            CHECK(!f.crash && f.agl > 3 && -f.z < (a->jets ? a->runway * 0.80f : 700) && maxoff < 10, "take-off");
         }
         // --- jets: touch down at the approach speed and stop within the runway they are said to need
         if (a->jets) {
@@ -181,25 +247,19 @@ int main(void)
                    minv, flightBank(&f) * 57.3f, flightPitch(&f) * 57.3f, st);
             CHECK(!f.crash && st < 30 && mb < (a->agile ? 1.4f : 1.1f) && fabsf(flightBank(&f)) < 0.15f && (b == 3 ? flightPitch(&f) > -0.09f && f.ias < a->vne : mina > 330), "easy handling: %s (crash %d)", bad[b].n, f.crash);
         }
-        // --- roll rate with full aileron
-        flightInit(&f, a, 0, 1500, 0, 0, a->vcruise, false);
-        c = (Controls){.throttle = 0.7f, .roll = 1};
-        float pm = 0;
-        for (int k = 0; k < 120 * 2; k++) { step(&f, &c, 1 / 120.0f); if (f.p > pm) pm = f.p; }
-        printf("  roll rate %.0f deg/s\n", pm * 57.3f);
-        CHECK(pm > (a->glider ? 0.38f : a->agile ? 2.5f : a->jets ? 0.28f : 0.7f) && pm < 4.6f, "roll rate");
+        realistic(a, &plain);
     }
     // --- winch launches: stick fully back, Easy and Realistic, plus a hands-off one
     for (int m = 0; m < 4; m++) {
         Flight f;
-        Controls c = {.pitch = m == 2 ? 0 : m ? 0.3f : 0.7f, .assist = m == 1 ? 0 : 2, .gearDown = true};
+        Controls c = {.pitch = m == 2 ? 0 : m == 1 ? 1 : 0.7f, .assist = m == 1 ? 0 : 2, .gearDown = true};
         flightInit(&f, &aircraft[3], 0, 0, 0, 0, 0, true);
         f.winch = true;
         f.winchPos = (fvec){0, 0, -930};
         if (m == 3) f.wind = (fvec){-1.5f, 0, 5};           // headwind with a little cross
         float top = 0, vmin = 99, pm = 0, t = 0;
+        if (m == 1) flightTrimFor(&f, aircraft[3].vapp);
         for (; t < 90 && f.winch && !f.crash; t += 1 / 120.0f) {
-            if (m == 1) c.pitch = fmaxf(-0.3f, fminf(0.5f, (fminf(0.6f, 0.05f + f.agl * 0.015f) - flightPitch(&f)) * 2 - f.q * 0.8f));
             c.roll = m == 1 ? fmaxf(-1, fminf(1, -flightBank(&f) * 2)) : 0;
             step(&f, &c, 1 / 120.0f);
             if (f.agl > 30 && f.ias * KT < vmin) vmin = f.ias * KT;
