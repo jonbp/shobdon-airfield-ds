@@ -15,6 +15,19 @@ All notable changes to Shobdon Airfield DS are listed here. The format is based 
 - Flying together: two to four players over local wireless, in free flight or in a fight
 - Fights against a squadron of up to eight CPU pilots, or Blue against Red with CPU pilots on both sides
 - Signals between players: ten phrases, flares, coloured smoke, a meeting point on the map and an arrow to a friend
+- *Realistic* handling: a trim wheel (hold Y and press L or R), with the trimmed speed on the panel
+
+### Changed
+
+- *Realistic* handling is rebuilt: the aircraft keeps its trimmed speed with the stick released, each type rolls at a believable rate,
+  full rudder gives a sideslip instead of a tumble, and a stall with rudder can turn into a spin
+- *Realistic*: the A320 and the Typhoon fly by wire, with limits on angle of attack and g, and on bank in the A320
+- The Chipmunk swings to the right on take-off, as its engine turns the other way; the Pitts pulls less to the side, and the ASK 21's
+  nose swings less against its ailerons
+
+### Fixed
+
+- *Realistic*: holding the stick back on the winch, as the tips say, no longer stalls the glider
 
 ## [1.0.0] - 2026-12-24
 

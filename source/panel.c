@@ -190,22 +190,29 @@ void panelPress(int key) { lit = key; litT = 10; }
 static void drawReadout(const Flight *f, const Controls *c)
 {
     char b[16];
+    bool wheel = !c->assist && !f->ac->fbw;                 // Realistic: the speed it is trimmed for (flaps and brake have their lamps)
     uiRect(161, 133, 31, 54, P_FACE);
     if (f->ac->glider) {
         int gain = FT(gameGain());
         uiText(163, 136, "Gain", K_DIM);
         snprintf(b, sizeof b, "%d", gain > 0 ? gain : 0); uiText(163, 146, b, K_LINE);
-        uiText(163, 161, "Brake", K_DIM);
-        uiText(163, 171, c->airbrake ? "open" : "shut", c->airbrake ? K_AMBER : K_LINE);
+        if (!wheel) uiText(163, 161, "Brake", K_DIM);
+        if (!wheel) uiText(163, 171, c->airbrake ? "open" : "shut", c->airbrake ? K_AMBER : K_LINE);
     } else {
         uiText(163, 136, "Pwr", K_DIM);
         snprintf(b, sizeof b, "%d%%", (int)(c->throttle * 100 + 0.5f)); uiText(163, 146, b, K_LINE);
-        uiText(163, 161, f->ac->agile ? "Mach" : "Flap", K_DIM);
-        if (f->ac->agile) snprintf(b, sizeof b, "%d.%02d", (int)f->mach, (int)(f->mach * 100) % 100);
+        if (!wheel) uiText(163, 161, f->ac->agile ? "Mach" : "Flap", K_DIM);
+        if (wheel) b[0] = 0;
+        else if (f->ac->agile) snprintf(b, sizeof b, "%d.%02d", (int)f->mach, (int)(f->mach * 100) % 100);
         else if (!f->ac->flapSteps) strcpy(b, "none");
         else if (!c->flaps) strcpy(b, "up");
         else snprintf(b, sizeof b, "%d/%d", c->flaps, f->ac->flapSteps);
         uiText(163, 171, b, c->flaps ? K_AMBER : K_LINE);
+    }
+    if (wheel) {
+        uiText(163, 161, "Trim", K_DIM);
+        int v = KT(flightTrimSpeed(f)) + 0.5f;
+        snprintf(b, sizeof b, v < 100 ? "%d kt" : "%d", v); uiText(163, 171, b, K_LINE);
     }
     uiFlush(160, 132, 33, 56);
     uiRect(227, 133, 18, 54, P_FACE);                       // throttle, or the glider's airbrake lever

@@ -339,6 +339,8 @@ static void controls(float dt, u32 held, u32 down, const touchPosition *t)
         if (setup.invert) tp = -tp;
     }
     ty = (held & KEY_R) ? 1 : (held & KEY_L) ? -1 : 0;
+    bool real = !setup.assist;                              // Realistic: Y with L or R turns the trim wheel
+    if (real && y && !lens && !a->fbw && (!fl.onGround || fl.tas < 2)) { flightTrim(&fl, ty * dt); ty = 0; }
     approach(&stickP, tp, 1.9f, 4.0f, dt);
     approach(&stickR, tr, 2.6f, 5.0f, dt);
     approach(&rudder, ty, 2.4f, 4.0f, dt);
@@ -347,11 +349,11 @@ static void controls(float dt, u32 held, u32 down, const touchPosition *t)
     if (s < 0.22f) s = 0.22f;
     float lim = setup.assist == 2 ? 0.75f : setup.assist == 1 ? 0.9f : 1;
     float pc = stickP * stickP * stickP * 0.35f + stickP * 0.65f;
-    ct.pitch = pc * s * lim;
-    if (fl.winch) ct.pitch = stickP * 0.7f;
+    ct.pitch = real ? pc : pc * s * lim;                    // (what the controls can do on Realistic is up to realHands)
+    if (!real && fl.winch) ct.pitch = stickP * 0.7f;
     if (setup.assist && fl.g > a->gpos * 0.8f && ct.pitch > 0) ct.pitch *= 0.3f;
-    ct.roll = stickR * (0.35f + 0.65f * (s > 0.5f ? 1 : s * 2)) * (setup.assist == 2 ? 0.7f : 1);
-    ct.yaw = rudder * (fl.onGround ? 1.0f : CLAMP(s * 1.4f, 0.3f, 1));
+    ct.roll = real ? stickR : stickR * (0.35f + 0.65f * (s > 0.5f ? 1 : s * 2)) * (setup.assist == 2 ? 0.7f : 1);
+    ct.yaw = rudder * (real || fl.onGround ? 1.0f : CLAMP(s * 1.4f, 0.3f, 1));
 
     if (a->glider) {
         ct.airbrake = airLever || (held & KEY_B);

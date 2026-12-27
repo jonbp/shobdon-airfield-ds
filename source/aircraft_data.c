@@ -19,6 +19,7 @@ const Aircraft aircraft[NUM_AIRCRAFT] = {
     .gear = {{0.95f, 0, -1.25f}, {-0.45f, -0.95f, -1.25f}, {-0.45f, 0.95f, -1.25f}}, .sinkLimit = 4.2f,
     .eyeF = 0.35f, .eyeU = 0.45f, .assist = 1.0f,
     .group = GROUP_LIGHT, .engine = ENG_RATTLE, .len = 6.2f,
+    .rollRate = 45, .rollV = KTS(85),
 },
 {
     .name = "Cessna 152", .role = "Trainer", .difficulty = "Easy", .stars = 1,
@@ -33,6 +34,7 @@ const Aircraft aircraft[NUM_AIRCRAFT] = {
     .gear = {{1.15f, 0, -1.15f}, {-0.40f, -1.15f, -1.15f}, {-0.40f, 1.15f, -1.15f}}, .sinkLimit = 4.5f,
     .eyeF = 0.25f, .eyeU = 0.40f, .assist = 1.0f,
     .group = GROUP_LIGHT, .engine = ENG_FLAT4, .len = 7.3f,
+    .rollRate = 60, .rollV = KTS(104),
 },
 {
     .name = "PA-28 Warrior", .role = "Tourer", .difficulty = "Moderate", .stars = 2,
@@ -47,6 +49,7 @@ const Aircraft aircraft[NUM_AIRCRAFT] = {
     .gear = {{1.35f, 0, -1.10f}, {-0.45f, -1.50f, -1.10f}, {-0.45f, 1.50f, -1.10f}}, .sinkLimit = 4.2f,
     .eyeF = 0.20f, .eyeU = 0.50f, .assist = 0.8f,
     .group = GROUP_LIGHT, .engine = ENG_FLAT4, .len = 7.2f,
+    .rollRate = 50, .rollV = KTS(111),
 },
 {
     .name = "ASK 21", .role = "Glider", .difficulty = "Moderate", .stars = 3,
@@ -55,11 +58,12 @@ const Aircraft aircraft[NUM_AIRCRAFT] = {
     .mass = 500, .S = 17.95f, .span = 17.0f, .chord = 1.05f, .ix = 3300, .iy = 900, .iz = 4000,
     .cl0 = 0.42f, .cla = 5.7f, .clmax = 1.28f, .cd0 = 0.01f, .k = 0.0215f, .cdBrake = 0.075f,
     .cma = -0.75f, .cmq = -19, .cmde = 0.52f, .clp = -0.55f, .clda = 0.115f, .clbeta = -0.08f,
-    .cnbeta = 0.045f, .cnr = -0.045f, .cndr = 0.028f, .cnda = -0.014f, .cyb = -0.30f,
+    .cnbeta = 0.045f, .cnr = -0.045f, .cndr = 0.028f, .cnda = -0.005f, .cyb = -0.30f,
     .vne = KTS(151), .gpos = 6.5f, .gneg = -4.0f, .vs1 = KTS(36), .vs0 = KTS(36), .vcruise = KTS(49), .vapp = KTS(52), .vrot = KTS(38),
     .gear = {{1.30f, 0, -0.72f}, {-0.12f, 0, -0.78f}, {-4.3f, 0, -0.42f}}, .sinkLimit = 4.0f,
     .eyeF = 1.1f, .eyeU = 0.42f, .assist = 0.7f,
     .group = GROUP_LIGHT, .engine = ENG_NONE, .len = 8.35f,
+    .rollRate = 50, .rollV = KTS(97),
 },
 {
     .name = "Chipmunk T.10", .role = "Vintage trainer", .difficulty = "Tricky", .stars = 3,
@@ -69,11 +73,12 @@ const Aircraft aircraft[NUM_AIRCRAFT] = {
     .cl0 = 0.22f, .cla = 4.5f, .clmax = 1.24f, .cd0 = 0.031f, .k = 0.060f, .clFlap = 0.28f, .cdFlap = 0.040f,
     .cma = -0.55f, .cmq = -11, .cmde = 0.60f, .clp = -0.43f, .clda = 0.105f, .clbeta = -0.055f,
     .cnbeta = 0.060f, .cnr = -0.09f, .cndr = 0.060f, .cnda = -0.007f, .cyb = -0.30f,
-    .power = 108000, .tstatic = 2900, .eta = 0.84f, .rpmIdle = 600, .rpmMax = 2550, .torque = 0.26f, .slip = 0.30f,
+    .power = 108000, .tstatic = 2900, .eta = 0.84f, .rpmIdle = 600, .rpmMax = 2550, .torque = -0.26f, .slip = 0.30f,      // (a Gipsy Major turns the other way: this one swings to the right)
     .vne = KTS(155), .gpos = 6.0f, .gneg = -3.0f, .vs1 = KTS(50), .vs0 = KTS(45), .vcruise = KTS(100), .vapp = KTS(62), .vrot = KTS(50),
     .gear = {{0.62f, -1.35f, -1.35f}, {0.62f, 1.35f, -1.35f}, {-4.6f, 0, -0.45f}}, .sinkLimit = 3.8f,
     .eyeF = 0.10f, .eyeU = 0.65f, .assist = 0.45f,
     .group = GROUP_CLASSIC, .engine = ENG_RATTLE, .len = 7.75f,
+    .rollRate = 70, .rollV = KTS(115),
 },
 {
     .name = "Pitts S-1", .role = "Aerobatic biplane", .difficulty = "Hard", .stars = 4,
@@ -83,11 +88,12 @@ const Aircraft aircraft[NUM_AIRCRAFT] = {
     .cl0 = 0.02f, .cla = 4.1f, .clmax = 0.98f, .cd0 = 0.04f, .k = 0.075f,
     .cma = -0.22f, .cmq = -8.5f, .cmde = 0.62f, .clp = -0.36f, .clda = 0.058f, .clbeta = -0.012f,
     .cnbeta = 0.060f, .cnr = -0.09f, .cndr = 0.085f, .cnda = -0.003f, .cyb = -0.35f,
-    .power = 134000, .tstatic = 3200, .eta = 0.86f, .rpmIdle = 700, .rpmMax = 2700, .torque = 0.34f, .slip = 0.36f,
+    .power = 134000, .tstatic = 3200, .eta = 0.86f, .rpmIdle = 700, .rpmMax = 2700, .torque = 0.22f, .slip = 0.36f,
     .vne = KTS(176), .gpos = 7.5f, .gneg = -4.5f, .vs1 = KTS(54), .vs0 = KTS(54), .vcruise = KTS(125), .vapp = KTS(80), .vrot = KTS(60),
     .gear = {{0.50f, -0.80f, -1.15f}, {0.50f, 0.80f, -1.15f}, {-3.2f, 0, -0.35f}}, .sinkLimit = 3.5f,
     .eyeF = -0.55f, .eyeU = 0.62f, .assist = 0.1f,
     .group = GROUP_CLASSIC, .engine = ENG_FLAT4, .len = 4.7f,
+    .rollRate = 180, .rollV = KTS(134),
 },
 {
     .name = "Spitfire Mk IX", .role = "WW2 fighter", .difficulty = "Expert", .stars = 5,
@@ -102,6 +108,7 @@ const Aircraft aircraft[NUM_AIRCRAFT] = {
     .gear = {{0.75f, -0.90f, -1.75f}, {0.75f, 0.90f, -1.75f}, {-5.6f, 0, -0.45f}}, .sinkLimit = 3.8f,
     .eyeF = -0.90f, .eyeU = 0.85f, .assist = 0.0f,
     .group = GROUP_CLASSIC, .engine = ENG_V12, .len = 9.5f, .blades = 4, .guns = 2.3f, .punch = 1,
+    .rollRate = 105, .rollV = KTS(175),
 },
 {
     .name = "Citation CJ4", .role = "Business jet", .difficulty = "Moderate", .stars = 2,
@@ -117,6 +124,7 @@ const Aircraft aircraft[NUM_AIRCRAFT] = {
     .eyeF = 4.3f, .eyeU = 0.75f, .assist = 0.9f,
     .group = GROUP_JET, .engine = ENG_JET, .len = 16.3f, .jets = 2, .noseF = 7.4f, .belly = 0.95f, .sweep = 0.22f,
     .spool = 0.42f, .mdd = 0.70f, .wave = 0.15f, .stop = 0.10f, .damp = 0.8f, .runway = 780, .base = "EGBJ",
+    .rollRate = 45, .rollV = KTS(200),
 },
 {
     .name = "BAe 146", .role = "Regional jet", .difficulty = "Tricky", .stars = 3,
@@ -132,6 +140,7 @@ const Aircraft aircraft[NUM_AIRCRAFT] = {
     .eyeF = 11.2f, .eyeU = 0.95f, .assist = 0.8f,
     .group = GROUP_JET, .engine = ENG_JET, .len = 28.6f, .jets = 4, .noseF = 13.2f, .belly = 1.85f, .sweep = 0.27f,
     .spool = 0.34f, .mdd = 0.68f, .wave = 0.15f, .stop = 0.12f, .damp = 1.4f, .runway = 1150, .base = "EGBJ",
+    .rollRate = 28, .rollV = KTS(200),
 },
 {
     .name = "Airbus A320", .role = "Airliner", .difficulty = "Tricky", .stars = 3,
@@ -147,6 +156,7 @@ const Aircraft aircraft[NUM_AIRCRAFT] = {
     .eyeF = 13.6f, .eyeU = 1.25f, .assist = 0.9f,
     .group = GROUP_JET, .engine = ENG_JET, .len = 37.6f, .jets = 2, .noseF = 16.4f, .belly = 2.05f, .sweep = 0.47f,
     .spool = 0.26f, .mdd = 0.78f, .wave = 0.15f, .stop = 0.13f, .damp = 1.8f, .runway = 1700, .base = "EGBB",
+    .rollRate = 15, .rollV = KTS(140), .fbw = 1,
 },
 {
     .name = "Boeing 747", .role = "Jumbo jet", .difficulty = "Hard", .stars = 4,
@@ -162,6 +172,7 @@ const Aircraft aircraft[NUM_AIRCRAFT] = {
     .eyeF = 26.5f, .eyeU = 3.9f, .assist = 0.8f,
     .group = GROUP_JET, .engine = ENG_JET, .len = 70.7f, .jets = 4, .noseF = 30.5f, .belly = 3.5f, .sweep = 0.75f,
     .spool = 0.20f, .mdd = 0.85f, .wave = 0.15f, .stop = 0.12f, .damp = 2.2f, .runway = 1850, .base = "EGBP",
+    .rollRate = 20, .rollV = KTS(220),
 },
 {
     .name = "Typhoon FGR4", .role = "Jet fighter", .difficulty = "Hard", .stars = 4,
@@ -177,6 +188,7 @@ const Aircraft aircraft[NUM_AIRCRAFT] = {
     .eyeF = 4.6f, .eyeU = 1.05f, .assist = 0.4f,
     .group = GROUP_JET, .engine = ENG_JET, .len = 16.0f, .jets = 2, .agile = 1, .noseF = 8.3f, .belly = 1.0f, .sweep = 1.30f,
     .spool = 0.65f, .mdd = 0.92f, .wave = 0.014f, .stop = 0.75f, .damp = 0.6f, .runway = 800, .base = "EGVA", .guns = 0.7f, .punch = 1,
+    .rollRate = 240, .rollV = KTS(350), .fbw = 1,
 },
 {
     .name = "Twin Star", .role = "Modern twin", .difficulty = "Moderate", .stars = 2,
@@ -191,6 +203,7 @@ const Aircraft aircraft[NUM_AIRCRAFT] = {
     .gear = {{1.75f, 0, -1.15f}, {-0.40f, -1.45f, -1.15f}, {-0.40f, 1.45f, -1.15f}}, .sinkLimit = 4.2f,
     .eyeF = 0.50f, .eyeU = 0.55f, .assist = 0.9f,
     .group = GROUP_LIGHT, .engine = ENG_FLAT4, .len = 8.6f, .belly = 0.65f, .blades = 3, .propX = 1.75f,
+    .rollRate = 45, .rollV = KTS(126),
 },
 {
     .name = "P-51D Mustang", .role = "WW2 fighter", .difficulty = "Expert", .stars = 5,
@@ -205,6 +218,7 @@ const Aircraft aircraft[NUM_AIRCRAFT] = {
     .gear = {{0.75f, -1.80f, -1.75f}, {0.75f, 1.80f, -1.75f}, {-5.1f, 0, -0.43f}}, .sinkLimit = 3.9f,
     .eyeF = -0.45f, .eyeU = 0.85f, .assist = 0.0f,
     .group = GROUP_CLASSIC, .engine = ENG_V12, .len = 9.8f, .blades = 4, .guns = 2.3f, .punch = 1,
+    .rollRate = 95, .rollV = KTS(250),
 },
 {
     .name = "Mosquito FB.VI", .role = "WW2 fighter-bomber", .difficulty = "Hard", .stars = 4,
@@ -219,6 +233,7 @@ const Aircraft aircraft[NUM_AIRCRAFT] = {
     .gear = {{1.00f, -2.45f, -1.95f}, {1.00f, 2.45f, -1.95f}, {-7.4f, 0, -0.25f}}, .sinkLimit = 3.9f,
     .eyeF = 1.30f, .eyeU = 1.00f, .assist = 0.2f,
     .group = GROUP_CLASSIC, .engine = ENG_V12, .len = 12.5f, .blades = 3, .propX = 2.45f, .guns = 0.35f, .punch = 2,
+    .rollRate = 65, .rollV = KTS(215),
 },
 };
 
@@ -268,6 +283,102 @@ float jetBank(const Flight *f, float top)
     return b < top ? b : top;
 }
 
+// ---------------------------------------------------------------- Realistic
+// Nothing here helps the pilot.  It makes the controls as strong as real ones: the stops are set so that full back stick just stalls
+// the wing, full rudder gives a sideslip rather than a spin, and at speed the air pushes back harder than an arm can.
+#define G 9.81f
+static float alphaFor(const Aircraft *a, float flap, float n, float qS) { return (n * a->mass * G / (qS + 1) - a->cl0 - a->clFlap * flap * 0.85f) / a->cla; }
+static float flapPush(const Aircraft *a, float flap) { return a->clFlap * flap * 0.06f; }      // nose-down moment of the flaps, as in flightStep
+
+// Airbus normal law and the Typhoon's carefree handling.  With the stick let go it keeps its flight path; it will not stall, nor break.
+static void flyByWire(Flight *f, float clmax, float qS, float dt, float *pit, float *rol, float *rud)
+{
+    const Aircraft *a = f->ac;
+    float V = f->tas + 1, k = a->agile ? 0.5f : 0.84f, level = f->fwd.x * f->fwd.x + f->fwd.z * f->fwd.z, stick = *pit, bank = flightBank(f);
+    float n = f->up.y > k ? level / f->up.y : level * f->up.y / (k * k);                       // what holds the flight path, in turns of up to 33 degrees (Typhoon: 60)
+    if (n < -1) n = -1;
+    n += stick * (a->agile ? stick > 0 ? 8 : 3.5f : stick > 0 ? 1.5f : 1.0f);
+    float fast = f->ias - a->vne * 0.96f;
+    if (fast > 0) n += fast * 0.03f;                        // overspeed: it raises the nose itself
+    float most = clmax * 0.90f * qS / (a->mass * G), stop = a->agile ? a->gpos * 0.94f : f->flapPos > 0 ? 2 : 2.5f;      // what the wing can carry, and what it may
+    n = CL(n, f->flapPos > 0 ? 0 : a->gneg, most < stop ? most : stop);
+    float top = (clmax * 0.90f - a->cl0 - a->clFlap * f->flapPos * 0.85f) / a->cla, need = alphaFor(a, f->flapPos, n, qS) + f->easyI;
+    if (need < top) f->easyI = CL(f->easyI + (n - f->g) * a->mass * G / (qS * a->cla + 1) * 0.25f * dt, -0.06f, 0.06f);
+    need = CL(need, -0.15f, top);
+    float turn = (n - f->up.y) * G / V;
+    *pit = (-a->cma * (need - f->neutral) + flapPush(a, f->flapPos) - a->cmq * turn * a->chord * 0.5f / V) / a->cmde + ((need - f->alpha) * (a->agile ? 2.0f : 1.2f) - (f->q - turn) * (a->agile ? 0.36f : 1.2f)) * CL(9600 / (V * V), 0.3f, 2.5f);
+    float want = *rol * a->rollRate * (1 / 57.3f);
+    if (!a->agile) {                                        // holds the bank it is left with, up to 33 degrees; never past 67
+        if (*rol > 0.03f || *rol < -0.03f) { f->hold = bank; want = CL(want, (-1.17f - bank) * 1.5f, (1.17f - bank) * 1.5f); }
+        else { f->hold = CL(f->hold, -0.576f, 0.576f); want = CL((f->hold - bank) * 1.2f, -0.13f, 0.13f); }
+    }
+    *rol = want * a->span * 0.5f / V * -a->clp / a->clda + (want - f->p) * (a->agile ? 0.8f : 1.5f);
+    *rud += f->beta * 2.5f - f->r * 0.1f;
+}
+
+void realHands(Flight *f, const Controls *c, float clmax, float qS, float qTail, float dt, float *pit, float *rol, float *rud)
+{
+    const Aircraft *a = f->ac;
+    float V = f->tas + 1, W = a->mass * G;
+    // rudder: full pedal holds a steady sideslip of about this much; the propeller's wind on it counts in full
+    float slip = a->jets ? 0.18f : a->glider || a->tailwheel ? 0.34f : 0.28f, feet = a->vapp * 1.5f / V, k = a->cnbeta * slip / a->cndr;
+    if (feet < 1) k *= feet * feet;
+    if (!f->onGround || !a->tailwheel) *rud *= (qS * k + qTail - qS) / (qTail + 1);       // (rolling on a tailwheel the brakes lend a hand)
+    if (a->fbw && !f->onGround) { flyByWire(f, clmax, qS, dt, pit, rol, rud); *pit = CL(*pit, -1, 1); *rol = CL(*rol, -1, 1); *rud = CL(*rud, -1, 1); return; }
+    // ailerons
+    k = a->rollRate * (1 / 57.3f) * a->span * 0.5f / a->rollV * -a->clp / a->clda;
+    float arm = a->rollV / V;
+    if (arm < 1) k *= a->guns > 0 ? arm * arm : arm;
+    *rol *= k;
+    // elevator: from where the trim leaves it to the stop, or to as many g as anybody would pull on purpose
+    float s = *pit, far, n;
+    if (f->winch && s > 0) s *= 0.22f;                      // the cable pulls at a hook under the belly: held right back, it climbs at 45 degrees
+    if (s > 0) {
+        far = (clmax - a->cl0 - a->clFlap * f->flapPos * 0.85f) / a->cla * 1.3f;
+        n = a->gpos * 0.85f;
+    } else {
+        far = (-0.6f * a->clmax - a->cl0) / a->cla;
+        n = a->gneg * 0.7f;
+        s = -s;
+    }
+    float lim = alphaFor(a, f->flapPos, n, qS);
+    if (*pit > 0 ? lim < far : lim > far) far = lim; else n = (*pit > 0 ? clmax : -0.6f * a->clmax) * qS / W;
+    float cm = -a->cma * (far - f->neutral) - a->cmq * (n - 1) * G / V * a->chord * 0.5f / V * CL(V / a->vs1 - 0.5f, 0, 1);
+    if (*pit > 0) cm += flapPush(a, f->flapPos);
+    *pit = CL(cm * s / a->cmde, -1, 1);
+}
+
+// What a wing does while the aircraft rolls and yaws.  Flying, the rising half is held back, so every roll wants some rudder.  Stalled, the
+// half that goes down stalls deeper: it keeps going down and drags the nose round after it, and that is a spin.
+void realMoments(const Flight *f, float cl, float sep, float b2v, float qSb, float *Mr, float *Mp, float *My)
+{
+    const Aircraft *a = f->ac;
+    float p = f->p * b2v, r = f->r * b2v, lost = a->fbw || f->onGround ? 0 : sep;        // (a three-point landing is a stall too, but the wheels steady it)
+    *Mr += qSb * lost * (-a->clp * CL(p, -0.12f, 0.12f) + 0.15f * CL(r, -0.2f, 0.2f));
+    *My += qSb * (-0.11f * cl * p * (1 - lost) + lost * 0.25f * CL(p, -0.08f, 0.08f));
+    *Mr += (a->iy - a->iz) * f->q * f->r;                   // the spinning mass: it is what holds the nose up in a spin
+    *Mp += (a->iz - a->ix) * f->p * f->r;
+    *My += (a->ix - a->iy) * f->p * f->q;
+}
+
+static float trimPush(const Flight *f) { return flapPush(f->ac, f->flapPos) / -f->ac->cma; }
+static float trimLimit(const Aircraft *a, float ias) { return alphaFor(a, 0, 1, 0.6125f * ias * ias * a->S); }
+void flightTrimFor(Flight *f, float ias) { f->neutral = alphaFor(f->ac, f->flapPos, 1, 0.6125f * ias * ias * f->ac->S) + trimPush(f); }
+bool flightTrim(Flight *f, float secs)
+{
+    const Aircraft *a = f->ac;
+    if (a->fbw) return false;
+    float turn = trimLimit(a, a->vapp) - trimLimit(a, a->vapp * 1.6f);      // from the approach to a fast cruise in about five seconds
+    f->neutral = CL(f->neutral + turn * 0.25f * secs, trimLimit(a, a->vne), trimLimit(a, a->vs1 * 1.1f));
+    return true;
+}
+float flightTrimSpeed(const Flight *f)
+{
+    const Aircraft *a = f->ac;
+    float cl = a->cl0 + a->clFlap * f->flapPos * 0.85f + a->cla * (f->neutral - trimPush(f));
+    return cl > 0.02f ? fSqrt(a->mass * G / (0.6125f * a->S * cl)) : a->vne;
+}
+
 // Set-up runs once per flight, so it lives here in main memory rather than beside flightStep in ITCM.
 void flightInit(Flight *f, const Aircraft *ac, double x, double y, double z, float hdg, float speed, bool ground)
 {
@@ -289,6 +400,11 @@ void flightInit(Flight *f, const Aircraft *ac, double x, double y, double z, flo
     f->gearPos = 1;
     f->fuel = 1;
     f->rpm = ac->rpmIdle;
+    f->neutral = 0.02f;
+    if (ac->power > 0) {                            // rigged to fly straight in the cruise, at 70% power
+        float V = ac->vcruise, v0 = ac->power * ac->eta / ac->tstatic;
+        f->rig = ac->torque * ac->power * ac->eta * 0.7f / fSqrt(V * V + v0 * v0) * (1 - 1 / 1.3f) / (0.6125f * V * V * ac->S);
+    }
     if (ground) {
         float low = 0;
         for (int i = 0; i < 3; i++) {

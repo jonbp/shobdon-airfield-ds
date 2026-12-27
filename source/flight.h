@@ -46,6 +46,9 @@ typedef struct {
     float propX;                // twins: how far out the engines are, m
     float guns;                 // fighters: how far out the guns are, m
     uint8_t punch;              // and what each of their hits is worth
+    // Realistic only
+    float rollRate, rollV;      // the fastest it rolls, deg/s, and the speed from which that is so, m/s
+    uint8_t fbw;                // fly-by-wire: the stick asks for a load factor and a rate of roll, and nobody has to trim
 } Aircraft;
 
 enum { GROUP_LIGHT, GROUP_CLASSIC, GROUP_JET, NUM_GROUP };
@@ -90,6 +93,8 @@ typedef struct {
     float fuel;
     float hold, easyI;          // Easy handling: held pitch attitude and its integrator
     float mach;                 // jets only
+    float neutral;              // angle of attack it settles at with the stick let go: the trim
+    float rig;                  // propeller pull that the fixed tabs take out in the cruise
 } Flight;
 
 void flightInit(Flight *f, const Aircraft *ac, double x, double y, double z, float heading, float speed, bool ground);
@@ -98,6 +103,11 @@ float jetThrust(Flight *f, const Controls *c, float sigma, float dt);           
 float jetDrag(Flight *f, const Controls *c);
 float jetGuard(const Flight *f, float pitch);
 float jetBank(const Flight *f, float top);
+void realHands(Flight *f, const Controls *c, float clmax, float qS, float qTail, float dt, float *pit, float *rol, float *rud);     // Realistic: from the stick to the control surfaces
+void realMoments(const Flight *f, float cl, float sep, float b2v, float qSb, float *Mr, float *Mp, float *My);
+void flightTrimFor(Flight *f, float ias);       // Realistic: set the trim so that it flies level at this speed, hands off
+bool flightTrim(Flight *f, float secs);         // turn the wheel for so long, + = nose up; false if it has none
+float flightTrimSpeed(const Flight *f);         // the speed it is trimmed for
 float flightHeading(const Flight *f);   // radians 0..2pi
 float flightPitch(const Flight *f);
 float flightBank(const Flight *f);      // + = right wing down

@@ -30,7 +30,11 @@ Some controls change with the aircraft and the mission: in a fight, for example,
 *Controls*, in the flight plan and the pause menu, lists the ones you have, and its *Icons* page explains the bar at the top.
 
 *Handling* sets how much help you get. **Easy** prevents stalls and helps with take-off and landing, **Some help** does less, and
-**Realistic** leaves everything to you.
+**Realistic** leaves everything to you: trim, rudder in the turns and against the pull of the propeller, stalls and spins.
+
+On *Realistic*, hold Y and press L (nose down) or R (nose up) to trim. The speed next to *Trim* on the panel is the one the aircraft
+keeps with the D-pad released. The A320 and the Typhoon have no trim wheel: their computers hold the flight path instead, and will not
+let you stall.
 
 The airliners need long runways, so they start from larger airfields. Jets answer slowly: line up about six kilometres out.
 

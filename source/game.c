@@ -187,6 +187,7 @@ void gameStart(void)
         fl.rpm = ac->jets ? ac->rpmIdle + (ac->rpmMax - ac->rpmIdle) * 0.25f : ac->rpmMax * 0.7f;
         ct.flaps = ac->jets ? ac->flapSteps : ac->flapSteps ? 1 : 0;
         fl.flapPos = ac->flapSteps ? (float)ct.flaps / ac->flapSteps : 0;
+        if (!setup.assist) flightTrimFor(&fl, v);
         g_started = true;
         gameSay("You are in the air and lined up to land.", 4, 2);
     } else if (combatOn()) {                                // on patrol above the airfield, wheels up
@@ -205,6 +206,7 @@ void gameStart(void)
         ct.throttle = 1;
         ct.gearDown = false;
         fl.gearPos = 0;
+        if (!setup.assist) flightTrimFor(&fl, 98);
         fl.rpm = ac->rpmMax * 0.9f;
         g_started = true;
         gameSay(mpOn ? "Here they come! Hold *A* to fire the guns." : setup.mission == M_DEFEND ? "Bombers are heading for the hangars. Hold *A* to fire the guns." :
@@ -215,6 +217,7 @@ void gameStart(void)
         flightInit(&fl, ac, x + ux * in, planeY(a, x + ux * in, z + uz * in), z + uz * in, h, 0, true);
         ct.brake = !ac->glider;
         if (ac->jets && ac->flapSteps) { ct.flaps = (ac->flapSteps + 1) / 2; fl.flapPos = (float)ct.flaps / ac->flapSteps; }        // set for take-off
+        if (!setup.assist) flightTrimFor(&fl, ac->vapp * (ac->glider ? 1 : 1.2f));      // for the climb
         if (ac->glider) {
             fl.winch = true;
             float far = L + 120;
@@ -379,7 +382,7 @@ static void shotDown(float dt, int vb)
     float was = fight.dying;
     fight.dying += dt;
     if (!fight.wreck) {
-        ct.pitch = -0.16f; ct.roll = 0.35f; ct.yaw = 0; ct.throttle = 0; ct.assist = 0; ct.fight = false;
+        ct.pitch = -1; ct.roll = 0.5f; ct.yaw = 0; ct.throttle = 0; ct.assist = 0; ct.fight = false;
         for (int i = 0; i < vb * 2 && !fl.crash; i++) { surfaceUnder(i == 0); flightStep(&fl, &ct, 1.0f / 120); }
         if (fl.crash || fl.agl < 2) {
             fl.crash = CRASH_NONE;

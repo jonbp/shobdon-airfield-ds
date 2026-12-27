@@ -209,30 +209,36 @@ void flightStep(Flight *f, const Controls *c, float dt)
             if (alpha > lim * 0.88f) pit -= (alpha - lim * 0.88f) * as * 7;
         }
     }
-    if (a->agile && c->assist < 2 && !f->onGround) pit = jetGuard(f, pit);
+    if (a->agile && c->assist == 1 && !f->onGround) pit = jetGuard(f, pit);
     if (f->onGround) { f->hold = CL(f->fwd.y, -0.05f, 0.12f); f->easyI = 0; }
     pit = CL(pit + f->trim, -1, 1); rol = CL(rol, -1, 1); yaw = CL(yaw, -1, 1);
+    float rud = yaw;                                        // (the wheels steer with the pedals, whatever the rudder does)
+    bool real = c->assist == 0;
+    if (real) realHands(f, c, clmax, qS, qTail, dt, &pit, &rol, &rud);
 
     // --- moments
     float b2v = a->span * 0.5f * iv, c2v = a->chord * 0.5f * iv;
     float roughEff = 1 - 0.65f * sep;
     float Cl = a->clp * f->p * b2v + a->clda * rol * roughEff + a->clbeta * beta + (0.10f + 0.12f * cl) * f->r * b2v;
     float acrit = (clmax - a->cl0) / a->cla;
-    float Cm = a->cma * (alpha - 0.02f) * (1 - 0.35f * sep) + a->cmq * f->q * c2v - a->clFlap * f->flapPos * 0.06f - sep * 0.10f * acrit;
+    float Cm = a->cma * (alpha - f->neutral) * (1 - 0.35f * sep) + a->cmq * f->q * c2v - a->clFlap * f->flapPos * 0.06f - sep * 0.10f * acrit;
     float Cn = a->cnbeta * beta + a->cnr * f->r * b2v + a->cnda * rol * (1 + 2 * cl);
     // asymmetric stall: a wing drops if there is yaw or slip, more so in the lively types
     if (sep > 0) Cl += sep * CL(f->r * 0.35f + beta * 0.5f + (1 - a->assist) * 0.02f, -0.08f, 0.08f);
     float qSb = qS * a->span, qSc = qS * a->chord;
-    float Mr = qSb * Cl, Mp = qSc * Cm + qTail * a->chord * a->cmde * pit * (1 - 0.4f * sep);
-    float My = qSb * Cn + qTail * a->span * a->cndr * yaw;
+    float Mr = qSb * Cl, Mp = qSc * Cm + qTail * a->chord * a->cmde * pit * (1 - (real ? 0.1f : 0.4f) * sep);
+    float My = qSb * Cn + qTail * a->span * a->cndr * rud;
     // engine torque (roll left), slipstream swirl and P-factor (yaw left)
     float pw = a->torque * f->thrust * CL(1.0f - ve / (a->vcruise * 1.3f), 0.05f, 1.0f);
+    if (real) pw = (pw - f->rig * qS) * (f->onGround && !a->tailwheel ? 0.6f : 1);     // (a nosewheel holds it straighter)
     float tqAssist = 1 - 0.7f * (c->assist == 2) - 0.35f * (c->assist == 1);
     Mr -= pw * 0.55f * tqAssist * (f->onGround ? 0.2f : 1);
     My -= pw * (0.55f + 2.0f * CL(alpha, 0, 0.3f)) * tqAssist;
     // turbulence
     Mr += f->gustP * qSb * 0.02f;
     Mp += f->gustQ * qSc * 0.05f;
+
+    if (real) realMoments(f, cl, sep, b2v, qSb, &Mr, &Mp, &My);
 
     // --- world force
     fvec F = {0, -a->mass * G, 0};

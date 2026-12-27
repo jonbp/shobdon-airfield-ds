@@ -96,7 +96,7 @@ static const char *help(char *h, int n)
 {
     static const char *const skyHelp[4] = {"Soft early light, with some haze in the distance.", "Clear light. The easiest time to find your way.",
                                            "Low sun, and the lights are on along tarmac runways.", "Town and runway lights show the way. Hard to judge your height."};
-    static const char *const assist[3] = {"No help at all: the propeller pulls you sideways and a wing can drop in a stall.",
+    static const char *const assist[3] = {"Like the real thing. Trim it with *Y* and *L* / *R*, use the rudder, and mind the stall: it can spin.",
                                           "Smooths out the bumps, but the aircraft can still stall.",
                                           "The aircraft levels itself, resists stalling and helps you land. Best for a first flight."};
     const Aircraft *a = &aircraft[setup.ac];
@@ -151,7 +151,8 @@ static void controlsDraw(void)                              // only what this ai
     bool guns = combatOn(), lens = photoOn();
     backdrop("Controls", guns ? missions[setup.mission].name : a->name);
     cy = 23;
-    cstep = lens || (guns && a->jets) ? 10 : 11;            // (the two longest lists)
+    bool wheel = !setup.assist && !a->fbw;
+    cstep = lens || wheel || (guns && a->jets) ? 10 : 11;   // (the longest lists)
     key("*D-pad*", setup.invert ? "Up: nose up. Down: nose down." : "Down: nose up. Up: nose down.");
     if (guns) { key("*A*", "Hold to fire the guns"); key("*B*", "Hold to look at the raider"); key("Tap *B*", "Follow another raider"); }
     else if (a->glider) { key("*A*", "Let go of the winch cable"); key("*B*", "Hold for airbrakes and brake"); }
@@ -172,6 +173,7 @@ static void controlsDraw(void)                              // only what this ai
     else if (lens) key("*Right*", "Arrow to the next place");
     if (a->glider) key("*Left*", "Lock the airbrakes open / shut");
     else if (guns ? a->jets : true) key("*Left*", guns ? "Airbrakes open / shut" : a->jets ? "Brake. In the air: airbrakes" : "Parking brake on / off");
+    if (wheel) key("*L* / *R*", "Trim: nose down / up");
     key("*A* / *B*", mpOn ? "Flare / smoke. On the map: zoom" : "With the map open: zoom");
     if (cy < 157) uiText(8, 158, "The panel's keys and lever work by touch.", K_DIM);
     uiButton(78, 169, 100, 22, "*B* Back", true);

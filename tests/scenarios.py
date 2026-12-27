@@ -364,6 +364,14 @@ until fl+204 1 == 0 5
 shot released
 """
 
+# Realistic.  Trimmed for the approach it has to stay near that speed with nobody at the controls, and Y with L / R turns the wheel;
+# the winch must not stall a glider that is held right back, as the tips say to do; and the test pilot has to land all sorts of types
+SCEN["real_trim"] = start(2, 1, 0, 1, assist=0) + "until fl+140 f > 27 1\nnever fl+140 f < 27 400\nuntil fl+140 f < 41 1\npeek fl+140 f ias\nhold Y+R\nwait 90\nshot wheel\nrel\nwait 200\nuntil fl+140 f < 32 1\n" \
+    "peek fl+140 f slower\nhold Y+L\nwait 200\nrel\nwait 250\nuntil fl+140 f > 37 1\npeek fl+140 f faster\nuntil fl+200 4 == 0 1\n"
+SCEN["real_winch"] = start(4, 3, 0, 3, assist=0) + "wait 60\nhold DOWN\nuntil fl+204 1 == 0 4000\nrel\npeek fl+168 f agl\nuntil fl+168 f > 230 1\nwait 600\npeek fl+140 f ias\nuntil fl+140 f > 18 1\nuntil fl+200 4 == 0 1\n"
+for i in range(len(NAMES)):
+    SCEN[f"real_{NAMES[i]}"] = final(i, *JETS.get(i, (0, 3 if i == 3 else 1)), assist=0) + "until fl+200 4 == 0 1\n"
+
 
 # Dogfight (Easy): the test pilot has to shoot down at least half of the raiders without being shot down or flying into anything
 FIGHT = start(5, 6, 0, 1, 1, 1, 2)

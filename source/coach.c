@@ -184,6 +184,9 @@ static int chooseTip(char *b, int n)                        // returns the tone;
     }
     if (V > a->vne * 0.92f) SAY(3, a->glider ? "Too fast. Hold *%s* to raise the nose." : "Too fast. Hold *%s* gently, and *B* for less power.", back());
 
+    static float trimT;                                     // Realistic: once, for as long as it takes to read
+    if (!setup.assist && !a->fbw && !fl.onGround && trimT < 7) { trimT += 8 / 60.0f; SAY(0, "Trim it to fly by itself: hold *Y*, then *L* for nose down or *R* for nose up."); }
+
     float x, y, z;
     const char *name;
     if (gameGate(0, &x, &y, &z, &name)) {
