@@ -35,6 +35,9 @@ All notable changes to Shobdon Airfield DS are listed here. The format is based 
 
 ### Fixed
 
+- The aircraft parked on the grass at Shobdon can be seen. They used to be drawn far behind the landscape, so nobody ever did. Do not
+  taxi into them
+- Smoother flying near airfields, under many clouds and over towns at night: less is worked out for what is out of the picture
 - *Realistic*: holding the stick back on the winch, as the tips say, no longer stalls the glider
 
 ## [1.0.0] - 2026-12-24

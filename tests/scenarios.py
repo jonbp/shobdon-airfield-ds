@@ -416,6 +416,10 @@ for part in range(SCENES // 3):
         for i in range(part * 3, part * 3 + 4)) + PLAN
 SCEN["title_start"] = "wait 60\nuntil titleAt 4 == 1 200\npoke turn 4 4\n" + demo(4) + "wait 200\n" + PLAN + "wait 30\nshot menu\npress START\nuntil g_state 4 == 2 900\ntakeoff 28 262.7 3000\nuntil fl+200 4 == 0 1\npeek dbgFps 4 fps\n"
 SCEN["title_loading"] = "wait 60\nuntil titleAt 4 == 2 1500\n" + PLAN
+# The aircraft parked on the grass at Shobdon are solid, but only where they stand
+for n, x, z, h, hit in (("parked_hit", 118, -127, 1.6, 6), ("parked_beside", 138, -107, 1.6, 0), ("parked_over", 118, -127, 8, 0)):
+    y = F[0]["p"][0] + F[0]["p"][1] * (x - F[0]["x"]) + F[0]["p"][2] * (z - F[0]["z"]) + h
+    SCEN[n] = start(0, 1, 0, 1) + f"takeoff 28 262.7 3000\nwait 120\npoke fl+8 d {x}\npoke fl+24 d {z}\npoke fl+16 d {y:.2f}\nwait 16\nuntil fl+200 4 == {hit} 1\n"
 # The program must leave room for 2 MB of scenery (worldStart in source/world.c); with less, loading falls behind on a DS
 SCEN["memory"] = "wait 60\nuntil g_state 4 == 0 900\nuntil ringSize 4 == 2097152 1\n"
 

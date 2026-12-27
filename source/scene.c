@@ -583,9 +583,12 @@ void cloudsDraw(void)
     float fx = FX2F(cam.pos.x), fz = FX2F(cam.pos.z), fy = FX2F(cam.pos.y);
     int ci = (int)floorf((fx - wx.driftX) / CELL), cj = (int)floorf((fz - wx.driftZ) / CELL);
     // horizontal right vector, metres -> GL units (/16) in 20.12 = *256
-    int n = 0;
+    int n = 0, ox = CELL / 2 + (int)(wx.driftX - fx), oz = CELL / 2 + (int)(wx.driftZ - fz);
     for (int j = cj - 4; j <= cj + 4; j++) {
         for (int i = ci - 4; i <= ci + 4 && n < 24; i++) {
+            int ex = i * CELL + ox, ez = j * CELL + oz;     // the middle of the cell; the cloud is within 1103 m of it, and at most 981 m in size
+            int ahead = -(ex * cam.b[0] + ez * cam.b[2]) >> 12, off = (ex * cam.r[0] + ez * cam.r[2]) >> 12;
+            if (ahead < -2100 || (off < 0 ? -off : off) > (ahead * 3 >> 2) + 3420) continue;      // surely out of the picture
             float x, z, s;
             if (!cloudAt(i, j, &x, &z, &s)) continue;
             float dx = x - fx, dz = z - fz;
@@ -681,8 +684,10 @@ void nightLights(void)
     for (int i = 0; i < n; i++) {
         int dx = lit[i].x - cam.mx, dz = lit[i].z - cam.mz, dy = lit[i].y - cam.my;
         int depth = -(dx * (cam.b[0] >> 2) + dz * (cam.b[2] >> 2)) >> 10;
-        if (depth < -300) continue;
+        int side = (dx * (cam.r[0] >> 2) + dz * (cam.r[2] >> 2)) >> 10;
         int cnt = lit[i].rank == 0 ? 60 : lit[i].rank == 1 ? 34 : 9, spread = lit[i].rank == 0 ? 2400 : lit[i].rank == 1 ? 900 : 260;
+        if (depth < -300 || (side < 0 ? -side : side) > (depth * 3 >> 2) + spread * 2) continue;
+        int s = 1 + (((3 + ((depth < 200 ? 200 : depth) >> 5)) * 4096) / cam.fovScale), ux = (cam.r[0] * s) >> 12, uz = (cam.r[2] * s) >> 12;
         u32 h = lit[i].seed;
         MATRIX_PUSH = 0;
         MATRIX_TRANSLATE = dx << 8; MATRIX_TRANSLATE = dy << 8; MATRIX_TRANSLATE = dz << 8;
@@ -690,8 +695,7 @@ void nightLights(void)
         for (int k = 0; k < cnt && polyCount < POLY_LIMIT - 420; k++) {
             h = h * 1103515245 + 12345;
             int a = h >> 16 & 32767, r = ((h >> 8 & 255) * (k + 4) * spread / (cnt + 4)) >> 8;
-            int x = (cosLerp(a) * r) >> 10, z = (sinLerp(a) * r) >> 10, d = depth < 200 ? 200 : depth;
-            int s = 1 + (((3 + (d >> 5)) * 4096) / cam.fovScale), ux = (cam.r[0] * s) >> 12, uz = (cam.r[2] * s) >> 12;
+            int x = (cosLerp(a) * r) >> 10, z = (sinLerp(a) * r) >> 10;
             GFX_COLOR = inCloud(tint[k & 3]);
             v3(x - ux, 0, z - uz); v3(x + ux, 0, z + uz); v3(x, s * 2, z);
             polyCount++;
@@ -773,13 +777,11 @@ static void drawRunway(const Airfield *a, int j, float camDist)
     float ct = (cx - ax) * ux + (cz - az) * uz;             // camera position along the runway
     float cs = (cx - ax) * uz - (cz - az) * ux;
     float lift = 0.12f + camDist * 0.0012f;
-    // fixed-point vertex builder: distances along / across in 1/64 m, output in 1/16 m.  The direction has 13 fractional
+    // fixed point: distances along / across in 1/64 m, corners in 1/16 m.  The direction has 13 fractional
     // bits so that a 4 km runway still fits a 32-bit product.
     int iax = (int)(ax * 16), iaz = (int)(az * 16), iux = (int)(ux * 8192), iuz = (int)(uz * 8192);
     int ip1 = (int)(a->p1 * 65536), ip2 = (int)(a->p2 * 65536);
     #define I6(v) ((int)((v) * 64))
-    #define PTI(t, s, h) do { int _x = iax + ((iux * (t)) >> 15) + ((iuz * (s)) >> 15), _z = iaz + ((iuz * (t)) >> 15) - ((iux * (s)) >> 15); \
-        v3(_x, ((ip1 * _x + ip2 * _z) >> 16) + (h), _z); } while (0)
     int iw = I6(w), iL = I6(L), il = (int)(lift * 16 + 0.5f), ict = (int)ct;
     // depth along the view axis of a point t on the centreline: d0 + t * dd (metres)
     float d0 = -((ax - cx) * cam.b[0] + (az - cz) * cam.b[2]) * (1.0f / 4096), dd = -(ux * cam.b[0] + uz * cam.b[2]) * (1.0f / 4096);
@@ -881,7 +883,7 @@ static void drawRunway(const Airfield *a, int j, float camDist)
     }
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_FOG | POLY_ID(3));
     objReset();
-    int lastK = 64;
+    int lastK = 64, t0 = -1, t1 = -1, x0 = 0, z0 = 0, x1 = 0, z1 = 0;
     for (int kind = 0; kind < T_KINDS; kind++) {
         static const u16 tar[T_KINDS] = {RGB15(26, 26, 27), RGB15(30, 30, 29), RGB15(24, 24, 24), RGB15(30, 30, 29)};
         static const u16 grs[T_KINDS] = {RGB15(29, 31, 27), RGB15(28, 30, 26), RGB15(28, 30, 26), RGB15(29, 31, 27)};
@@ -899,10 +901,12 @@ static void drawRunway(const Airfield *a, int j, float camDist)
                 int u = (q->glyph & 7) * 256, v = (q->glyph >> 3) * 512;
                 u0 = q->end ? u : u + 255; u1 = q->end ? u + 255 : u; v0 = q->end ? v : v + 511; v1 = q->end ? v + 511 : v;
             }
-            GFX_TEX_COORD = TEXTURE_PACK(u0, v0); PTI(q->t0, q->s0, h);
-            GFX_TEX_COORD = TEXTURE_PACK(u1, v0); PTI(q->t0, q->s1, h);
-            GFX_TEX_COORD = TEXTURE_PACK(u1, v1); PTI(q->t1, q->s1, h);
-            GFX_TEX_COORD = TEXTURE_PACK(u0, v1); PTI(q->t1, q->s0, h);
+            if (q->t0 != t0) t0 = q->t0, x0 = iax + ((iux * t0) >> 15), z0 = iaz + ((iuz * t0) >> 15);      // (rows of tiles share these)
+            if (q->t1 != t1) t1 = q->t1, x1 = iax + ((iux * t1) >> 15), z1 = iaz + ((iuz * t1) >> 15);
+            int ax0 = (iuz * q->s0) >> 15, az0 = (iux * q->s0) >> 15, ax1 = (iuz * q->s1) >> 15, az1 = (iux * q->s1) >> 15;
+            #define CORNER(u, v, x, z) do { int _x = (x), _z = (z); GFX_TEX_COORD = TEXTURE_PACK(u, v); v3(_x, ((ip1 * _x + ip2 * _z) >> 16) + h, _z); } while (0)
+            CORNER(u0, v0, x0 + ax0, z0 - az0); CORNER(u1, v0, x0 + ax1, z0 - az1);
+            CORNER(u1, v1, x1 + ax1, z1 - az1); CORNER(u0, v1, x1 + ax0, z1 - az0);
         }
     }
     polyCount += ntile;
@@ -918,10 +922,15 @@ static void drawRunway(const Airfield *a, int j, float camDist)
         float _d = fabsf(_x - cx) + fabsf(_z - cz); int _s = 1 + (int)((3 + _d * 0.030f) * zoom); \
         light((int)(_x * 16), (int)((a->p1 * _x + a->p2 * _z + (h)) * 16), (int)(_z * 16), _s, col); } while (0)
     if (sky->night) {
-        int m = CLAMP((int)(L / 60), 6, 30);
+        int m = CLAMP((int)(L / 60), 6, 30), icx = (int)(cx * 16), icz = (int)(cz * 16), izoom = (int)(zoom * 256);
         for (int i = 0; i <= m; i++) {
-            float t = L * i / m;
-            LT(t, -w - 2, 0.5f, RGB15(31, 30, 22)); LT(t, w + 2, 0.5f, RGB15(31, 30, 22));
+            int t = iL * i / m;
+            if (!SEEN(t, t)) continue;
+            for (int e = -1; e <= 1; e += 2) {
+                int s = e * (iw + I6(2)), x = iax + ((iux * t) >> 15) + ((iuz * s) >> 15), z = iaz + ((iuz * t) >> 15) - ((iux * s) >> 15);
+                int d = (abs(x - icx) + abs(z - icz)) >> 4;
+                light(x, ((ip1 * x + ip2 * z) >> 16) + 8, z, 1 + (((768 + (d * 123 >> 4)) * izoom) >> 16), RGB15(31, 30, 22));
+            }
         }
         bool fromA = ct < L / 2;
         for (float s = -w; s <= w + 0.1f; s += w / 2) {
@@ -948,6 +957,7 @@ static void drawRunway(const Airfield *a, int j, float camDist)
 
 #define V16(x, y, z) v3(x, y, z)
 #define TC(u, v) (GFX_TEX_COORD = (u32)(u) << 4 | (u32)(v) << 20)
+static int eyeX, eyeY, eyeZ;                                // the camera, in the units of the buildings
 static void drawBuilding(int x, int y, int z, int cs, int sn, int hl, int hw, int eave, int rise, int wall, int gable, int roof,
                   u16 wallCol, u16 roofCol)
 {
@@ -962,10 +972,14 @@ static void drawBuilding(int x, int y, int z, int cs, int sn, int hl, int hw, in
     if (us > 12) us = 12;
     if (vs > 8) vs = 8;
     if (wall == TEX_SHED) { us = (us + 1) >> 1; vs = (vs + 1) >> 1; }     // broad ribs: narrow ones shimmer
+    int eu = ((eyeX - x) * cs + (eyeZ - z) * sn) >> 12, ev = ((eyeZ - z) * cs - (eyeX - x) * sn) >> 12;
+    bool seen[4] = {ev < -hw, eu > hl, ev > hw, eu < -hl};
+    if (!seen[0] && !seen[1] && !seen[2] && !seen[3]) seen[0] = seen[1] = seen[2] = seen[3] = true;      // from inside or above
     setObjTex(wall);
     GFX_BEGIN = GL_QUADS;
     int uw = texInfo[wall].w, vh = texInfo[wall].h;
     for (int s = 0; s < 4; s++) {
+        if (!seen[s]) continue;
         if ((s & 1) && gable != wall) { setObjTex(gable); uw = texInfo[gable].w; vh = texInfo[gable].h; }
         else if (!(s & 1)) { setObjTex(wall); uw = texInfo[wall].w; vh = texInfo[wall].h; }
         int e = (s + 1) & 3, rep = (s & 1) ? (gable != wall ? 1 : vs) : us;
@@ -975,7 +989,7 @@ static void drawBuilding(int x, int y, int z, int cs, int sn, int hl, int hw, in
         TC(0, vh); V16(cx[e], y0, cz[e]);
         TC(rep * uw, vh); V16(cx[s], y0, cz[s]);
     }
-    polyCount += 5;
+    polyCount += 3;
     setObjTex(roof);
     if (rise <= 0) {
         GFX_COLOR = roofCol;
@@ -991,14 +1005,15 @@ static void drawBuilding(int x, int y, int z, int cs, int sn, int hl, int hw, in
     TC(0, 32); V16(cx[1], y1, cz[1]); TC(us * 32, 32); V16(cx[0], y1, cz[0]);
     TC(us * 32, 0); V16(rx0, y2, rz0); TC(0, 0); V16(rx1, y2, rz1);
     // gable ends
+    polyCount += 3;
+    if (!seen[1] && !seen[3]) return;
     setObjTex(gable == wall ? wall : roof);
     GFX_BEGIN = GL_TRIANGLES;
-    GFX_COLOR = wallCol;
-    TC(0, 8); V16(cx[0], y1, cz[0]); TC(16, 8); V16(cx[3], y1, cz[3]); TC(8, 0); V16(rx0, y2, rz0);
-    GFX_COLOR = dark;
-    TC(0, 8); V16(cx[2], y1, cz[2]); TC(16, 8); V16(cx[1], y1, cz[1]); TC(8, 0); V16(rx1, y2, rz1);
+    if (seen[3]) { GFX_COLOR = wallCol;
+    TC(0, 8); V16(cx[0], y1, cz[0]); TC(16, 8); V16(cx[3], y1, cz[3]); TC(8, 0); V16(rx0, y2, rz0); }
+    if (seen[1]) { GFX_COLOR = dark;
+    TC(0, 8); V16(cx[2], y1, cz[2]); TC(16, 8); V16(cx[1], y1, cz[1]); TC(8, 0); V16(rx1, y2, rz1); }
     GFX_BEGIN = GL_QUADS;
-    polyCount += 4;
 }
 
 static void windsock(int x, int y, int z)
@@ -1059,7 +1074,6 @@ static void nissen(const Struct *s, int y)
     polyCount += 10;
 }
 
-static int eyeX, eyeY, eyeZ;                                // the camera, in the units of the buildings
 static void part(int x, int y, int z, int cs, int sn, int hl, int hw, int h, u16 wall, u16 top)      // a box, and only those of its sides that can be seen
 {
     int ax = (hl * cs) >> 12, az = (hl * sn) >> 12, bx = (-hw * sn) >> 12, bz = (hw * cs) >> 12, y1 = y + h;
@@ -1117,11 +1131,36 @@ static void tower(const Struct *s, int y, int cs, int sn, int depth, u16 wall, u
     #undef ON
 }
 
+// Aircraft based at Shobdon, on the grass and the apron: the model from close by, and further away a few pixels in its shape
+static const s16 park[7][3] = {{75, -122, 700}, {118, -127, 1400}, {160, -133, 300}, {205, -138, 1000}, {262, -146, 500}, {6, -178, -9000}, {-8, -196, -5200}};
+static void parked(const Airfield *a, bool model)           // (the shapes in the units of the buildings)
+{
+    for (int i = 0; i < 7; i++) {
+        int x = park[i][0], z = park[i][1], ex = x - (eyeX >> 5), ey = -(eyeY >> 5), ez = z - (eyeZ >> 5);
+        int ahead = -(ex * cam.b[0] + ey * cam.b[1] + ez * cam.b[2]) >> 12, side = (ex * cam.r[0] + ey * cam.r[1] + ez * cam.r[2]) >> 12;
+        if (ahead < -10 || ahead > 900 || (side < 0 ? -side : side) > ahead + 15 || (ahead < 180) != model) continue;      // out of the picture
+        float y = a->p1 * x + a->p2 * z, hdg = 2.9f + park[i][2] * 0.0002f;
+        if (model) { modelDraw(8 + (i & 1), a->x + x, a->p0 + y + 1.1f, a->z + z, hdg); continue; }
+        int fx = (int)(fSin(hdg) * 32), fz = (int)(-fCos(hdg) * 32), h = (int)(y * 32);
+        x *= 32; z *= 32;
+        setObjTex(TEX_NONE);
+        GFX_BEGIN = GL_QUADS;
+        GFX_COLOR = mulColour(objTint, RGB15(30, 30, 30));
+        #define AT(ahead, right, up) v3(x + (fx * (ahead) - fz * (right)) / 8, h + (up) * 4, z + (fz * (ahead) + fx * (right)) / 8)
+        AT(7, -43, 9); AT(7, 43, 9); AT(-6, 43, 9); AT(-6, -43, 9);                      // wing, body, fin (1/8 m)
+        AT(18, 0, 5); AT(18, 0, 12); AT(-36, 0, 12); AT(-36, 0, 8);
+        AT(-28, 0, 12); AT(-34, 0, 21); AT(-40, 0, 21); AT(-38, 0, 10);
+        #undef AT
+        polyCount += 3;
+    }
+}
+
 static void drawStructures(const Airfield *a, float camDist)
 {
     objReset();
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_FOG | POLY_ID(6));
     int cxu = (int)((FX2F(cam.pos.x) - a->x) * 32), czu = (int)((FX2F(cam.pos.z) - a->z) * 32);
+    int ip1 = (int)(a->p1 * 65536), ip2 = (int)(a->p2 * 65536);
     eyeX = cxu; eyeY = (int)((FX2F(cam.pos.y) - a->p0) * 32); eyeZ = czu;
     for (int i = 0; i < a->nst; i++) {
         const Struct *s = &structs[a->first + i];
@@ -1137,7 +1176,7 @@ static void drawStructures(const Airfield *a, float camDist)
         if ((side < 0 ? -side : side) > (depth < 0 ? 0 : depth) + 110) continue;
         int big = s->hl + s->h * 2;
         if (depth > 500 && big < depth) continue;           // drop small things at a distance
-        int y = (int)((a->p1 * (s->x * 0.03125f) + a->p2 * (s->z * 0.03125f)) * 32);
+        int y = (ip1 * s->x + ip2 * s->z) >> 16;
         int cs = cosLerp(s->ang), sn = sinLerp(s->ang);
         u16 wc = mulColour(s->wall, objTint), rc = mulColour(s->roof, objTint);
         switch (s->kind) {
@@ -1156,7 +1195,11 @@ static void drawStructures(const Airfield *a, float camDist)
                          mulColour(RGB15(31, 31, 31), objTint), rc);
             break;
         case 3: nissen(s, y); break;
-        case 4: drawBuilding(s->x, y, s->z, cs, sn, s->hl, s->hw, s->h, 0, TEX_NONE, TEX_NONE, TEX_NONE, wc, rc); break;
+        case 4:
+            setObjTex(TEX_NONE);
+            GFX_BEGIN = GL_QUADS;
+            part(s->x, y - 48, s->z, cs, sn, s->hl, s->hw, s->h + 48, wc, rc);      // (its foot sunk into the slope)
+            break;
         case 5: if (depth < 900) windsock(s->x, y, s->z); objReset(); break;
         case 6:
             if (depth > 500) break;
@@ -1169,16 +1212,7 @@ static void drawStructures(const Airfield *a, float camDist)
             break;
         }
     }
-    if (a == &airfields[0] && camDist < 1000) {             // based aircraft on the grass park
-        static const s16 park[7][3] = {{75, -122, 700}, {118, -127, 1400}, {160, -133, 300}, {205, -138, 1000}, {262, -146, 500}, {6, -178, -9000}, {-8, -196, -5200}};        // (the last two on the apron)
-        for (int i = 0; i < 7; i++) {
-            float x = a->x + park[i][0], z = a->z + park[i][1];
-            int ex = (int)(x - FX2F(cam.pos.x)), ey = (int)(a->p0 - FX2F(cam.pos.y)), ez = (int)(z - FX2F(cam.pos.z));
-            int ahead = -(ex * cam.b[0] + ey * cam.b[1] + ez * cam.b[2]) >> 12, side = (ex * cam.r[0] + ey * cam.r[1] + ez * cam.r[2]) >> 12;
-            if (ahead < -10 || (side < 0 ? -side : side) > ahead + 25) continue;      // out of the picture
-            modelDraw(8 + (i & 1), x, a->p0 + a->p1 * park[i][0] + a->p2 * park[i][1] + 1.1f, z, 2.9f + park[i][2] * 0.0002f);
-        }
-    }
+    if (a == &airfields[0]) parked(a, false);
 }
 
 void airfieldsDraw(void)
@@ -1186,8 +1220,10 @@ void airfieldsDraw(void)
     float cx = FX2F(cam.pos.x), cz = FX2F(cam.pos.z);
     for (int i = 0; i < numAirfields; i++) {
         const Airfield *a = &airfields[i];
+        int ix = (int)a->x - (cam.pos.x >> 12), iz = (int)a->z - (cam.pos.z >> 12), far = sky->night ? 9000 : 6500;
+        if (ix > far || ix < -far || iz > far || iz < -far) continue;       // (most of them: no arithmetic wasted)
         float dx = a->x - cx, dz = a->z - cz, d = sqrtf(dx * dx + dz * dz);
-        if (d > (sky->night ? 9000 : 6500)) continue;
+        if (d > far) continue;
         if (-(dx * cam.b[0] + dz * cam.b[2]) < -4096.0f * 1900) continue;
         for (int j = a->nrw - 1; j >= 0; j--) {
             const Runway *r = &a->rw[j];
@@ -1206,6 +1242,7 @@ void airfieldsDraw(void)
             MATRIX_SCALE = inttof32(8); MATRIX_SCALE = inttof32(8); MATRIX_SCALE = inttof32(8);
             drawStructures(a, d);
             MATRIX_POP = 1;
+            if (i == 0) parked(a, true);
         }
     }
 }
@@ -1246,6 +1283,11 @@ bool obstacleHit(float x, float y, float z, float rad)
         if (fabsf(u) < s->hl * 0.03125f + rad && fabsf(v) < s->hw * 0.03125f + rad && y - rad * 0.4f < g + (s->h + s->rise) * 0.03125f)
             return true;
     }
+    if (a == &airfields[0] && y < a->p0 + 12)               // the parked aircraft
+        for (int i = 0; i < 7; i++) {
+            float dx = x - a->x - park[i][0], dz = z - a->z - park[i][1];
+            if (dx * dx + dz * dz < (rad + 3) * (rad + 3) && y - rad * 0.4f < a->p0 + a->p1 * park[i][0] + a->p2 * park[i][1] + 2.5f) return true;
+        }
     return false;
 }
 
