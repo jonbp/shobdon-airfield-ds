@@ -39,6 +39,42 @@ static void hold(Flight *f, Controls *c, int mode, float target, float secs)
     }
 }
 
+// Rolls and loops on Easy: every type gets round from any speed, and nothing the player does with L and R held can end badly.
+static void stunts(const Aircraft *a)
+{
+    float slow = fmaxf(a->vapp, a->vs1 * 1.35f), room = easyRoom(a);
+    for (int k = 0; k < 4; k++) {
+        Flight f;
+        Controls c = {.assist = 2, .throttle = 0.8f};
+        flightInit(&f, a, 0, 2000, 0, 0, k & 2 ? a->vcruise : slow, false);
+        f.gearPos = a->retract ? 0 : 1;
+        step(&f, &c, 1 / 120.0f);                           // (it has to know its height first)
+        c.stunt = true; c.pitch = !(k & 1); c.roll = k & 1;
+        float round = 0, t = 0;
+        for (; round < 6.283f && t < 60 && !f.crash; t += 1 / 120.0f) { step(&f, &c, 1 / 120.0f); round += (k & 1 ? f.p : f.q) / 120; }
+        printf("  easy: a %s from %.0f kt takes %.0f s and ends %+.0f m, crash %d\n", k & 1 ? "roll" : "loop", (k & 2 ? a->vcruise : slow) * KT, t, f.y - 2000, f.crash);
+        CHECK(round >= 6.283f && !f.crash && f.y - 2000 > -room, "%s", k & 1 ? "roll" : "loop");
+    }
+    static const float way[5][2] = {{1, 0}, {0, 1}, {1, 1}, {-1, 0}, {-1, -1}};
+    int bad = 0, lw = 0;
+    float low = 1e9f, lh = 0;
+    for (int fight = 0; fight < 2; fight++) for (int w = 0; w < 5; w++) for (float hold = 0.4f; hold < 60; hold *= 1.22f) {
+        Flight f;
+        Controls c = {.assist = 2, .throttle = 0.8f, .fight = fight};
+        flightInit(&f, a, 0, room, 0, 0, w & 1 ? a->vcruise : slow, false);
+        f.gearPos = a->retract ? 0 : 1;
+        for (int k = 0; k < 120 * (hold + 25) && !f.crash; k++) {
+            c.stunt = k && k < 120 * hold;
+            c.pitch = c.stunt ? way[w][0] : 0; c.roll = c.stunt ? way[w][1] : 0;
+            step(&f, &c, 1 / 120.0f);
+            if (f.y < low) { low = f.y; lw = w; lh = hold; }
+        }
+        if (f.crash || f.stunt || fabsf(flightBank(&f)) > 0.2f || fabsf(flightPitch(&f)) > 0.35f) { bad++; printf("   stick %.0f,%.0f for %.1f s: crash %d, bank %.0f, pitch %.0f\n", way[w][0], way[w][1], hold, f.crash, flightBank(&f) * 57.3f, flightPitch(&f) * 57.3f); }
+    }
+    printf("  easy: begun at %.0f m, let go after any time: never below %.0f m (stick %.0f,%.0f for %.1f s)\n", room, low, way[lw][0], way[lw][1], lh);
+    CHECK(!bad && low > room * 0.1f, "stunts near the ground");
+}
+
 // How "Realistic" handles: nothing helps, so the bare aircraft has to behave like one.
 static void fly(Flight *f, float pitch, float roll, float yaw, float secs, float throttle)
 {
@@ -247,6 +283,7 @@ int main(void)
                    minv, flightBank(&f) * 57.3f, flightPitch(&f) * 57.3f, st);
             CHECK(!f.crash && st < 30 && mb < (a->agile ? 1.4f : 1.1f) && fabsf(flightBank(&f)) < 0.15f && (b == 3 ? flightPitch(&f) > -0.09f && f.ias < a->vne : mina > 330), "easy handling: %s (crash %d)", bad[b].n, f.crash);
         }
+        stunts(a);
         realistic(a, &plain);
     }
     // --- winch launches: stick fully back, Easy and Realistic, plus a hands-off one

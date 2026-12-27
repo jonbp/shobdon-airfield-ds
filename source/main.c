@@ -341,6 +341,18 @@ static void controls(float dt, u32 held, u32 down, const touchPosition *t)
     ty = (held & KEY_R) ? 1 : (held & KEY_L) ? -1 : 0;
     bool real = !setup.assist;                              // Realistic: Y with L or R turns the trim wheel
     if (real && y && !lens && !a->fbw && (!fl.onGround || fl.tas < 2)) { flightTrim(&fl, ty * dt); ty = 0; }
+    static float both;                                      // Easy: L and R together let the D-pad roll and loop the aircraft
+    if (setup.assist == 2 && (held & KEY_L) && (held & KEY_R)) {
+        bool now = both < 0.1f && both + dt >= 0.1f, able = !fl.onGround && !fl.winch && !lens;
+        both += dt; ty = 0;
+        if (now && able && fl.agl < easyRoom(a)) {
+            char b[64];
+            snprintf(b, sizeof b, "Climb %d ft higher for rolls and loops.", ((int)((easyRoom(a) - fl.agl) * 3.281f) / 100 + 1) * 100);
+            gameSay(b, 3, 1);
+        }
+        ct.stunt = able && (ct.stunt || (now && fl.agl >= easyRoom(a)));
+    } else { both = 0; ct.stunt = false; }
+    if (fl.stunt) coachStay();                              // the way down from a loop is not an approach
     approach(&stickP, tp, 1.9f, 4.0f, dt);
     approach(&stickR, tr, 2.6f, 5.0f, dt);
     approach(&rudder, ty, 2.4f, 4.0f, dt);
@@ -351,8 +363,9 @@ static void controls(float dt, u32 held, u32 down, const touchPosition *t)
     float pc = stickP * stickP * stickP * 0.35f + stickP * 0.65f;
     ct.pitch = real ? pc : pc * s * lim;                    // (what the controls can do on Realistic is up to realHands)
     if (!real && fl.winch) ct.pitch = stickP * 0.7f;
-    if (setup.assist && fl.g > a->gpos * 0.8f && ct.pitch > 0) ct.pitch *= 0.3f;
+    if (setup.assist && !ct.stunt && fl.g > a->gpos * 0.8f && ct.pitch > 0) ct.pitch *= 0.3f;
     ct.roll = real ? stickR : stickR * (0.35f + 0.65f * (s > 0.5f ? 1 : s * 2)) * (setup.assist == 2 ? 0.7f : 1);
+    if (ct.stunt) { ct.pitch = pc; ct.roll = stickR; }
     ct.yaw = rudder * (real || fl.onGround ? 1.0f : CLAMP(s * 1.4f, 0.3f, 1));
 
     if (a->glider) {

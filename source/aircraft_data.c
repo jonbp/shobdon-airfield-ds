@@ -283,6 +283,51 @@ float jetBank(const Flight *f, float top)
     return b < top ? b : top;
 }
 
+// The height above the ground that rolls and loops take on Easy.
+float easyRoom(const Aircraft *a) { float h = a->vs1 * a->vs1 * 0.15f; return h > 200 ? h : 200; }
+
+// Easy, with L and R held: the stick rolls and loops the aircraft for as long as it is held over.  Let go, and it comes back to level
+// flight by itself, by the shortest way.  Any type can do it, from any speed: where a real one would run out of speed, this one is helped along.
+void easyStunt(Flight *f, const Controls *c, float hi, float qS, float dt, float *pit, float *rol, float *yaw)
+{
+    const Aircraft *a = f->ac;
+    float V = f->tas + 1, W = a->mass * 9.81f, bank = flightBank(f), flat = fSqrt(CL(1 - f->fwd.y * f->fwd.y, 0, 1)), down = f->fwd.y < 0 ? -f->fwd.y : 0;
+    float stick = c->stunt ? *pit : 0, turn = c->stunt ? *rol : 0;
+    if (!f->stunt) f->stunt = STUNT_ON;
+    // With just enough room left to come out of it, it does, and stays out until both are let go.  A loop needs no help on the way down,
+    // as pulling is the way out: it only has to start high enough, the second and third time round as well.
+    float room = easyRoom(a), need = -f->vs * 3 + V * V * 0.06f * down + (1 - f->up.y) * room * 0.2f + room * 0.25f;
+    if (turn == 0 && stick >= 0) need = f->up.y > 0.7f && f->fwd.y > 0 ? room * 0.85f : 0;
+    if (f->agl < need) f->stunt = STUNT_LOW;
+    if (f->stunt == STUNT_LOW) stick = turn = 0;
+    // which way the nose gets to the horizon: +1 pull, -1 push.  On its back it pushes while it rolls, but pointing well down it is quicker to pull through
+    float way = CL(f->fwd.y < 0.06f ? f->up.y * 6 + 1 + (down > 0.3f ? (down - 0.3f) * 5 : 0) : f->up.y * 4, -1, 1);
+    // roll: a full turn takes three or four seconds, in the airliners six
+    float want = turn * (a->mass > 20000 && !a->agile ? 1.1f : a->agile ? 2.4f : 1.8f);
+    if (turn < 0.05f && turn > -0.05f) want = stick > 0.05f || stick < -0.05f || (down > 0.3f && way > 0 && f->up.y < 0) ? 0 : CL(-bank * 1.6f, -1.4f, 1.4f) * flat;
+    *rol = want * a->span * 0.5f / V * -a->clp / a->clda + (want - f->p) * 1.5f;
+    *yaw = f->beta * 2.5f - f->r * 0.1f;
+    // loop: about ten seconds, or as tight as the wing and the airframe allow
+    float most = a->gpos < 5 ? a->gpos : 5, n;
+    if (stick > 0.05f) n = f->up.y + stick * (0.62f + 0.3f * down) * V / 9.81f;
+    else if (stick < -0.05f) n = f->up.y + stick * 2;
+    else n = f->up.y + way * (0.06f - f->fwd.y) * V * 0.16f;                            // the nose to the horizon, whichever way up
+    n = CL(n, a->gneg * 0.55f, most);
+    float aw = CL((n * W / (qS + 1) - a->cl0) / a->cla, -0.8f * hi, hi);
+    *pit = 0.02f + (-a->cma / a->cmde) * (aw - 0.02f) + ((aw - f->alpha) * 2.0f - (f->q - (n - f->up.y) * 9.81f / V) * 0.36f) * CL(9600 / (V * V), 0.3f, 2.5f);
+    // never slower than it can fly, and downhill no faster than keeps the circle small
+    float top = down > 0.3f ? a->vs1 * (a->guns > 0 ? 2.4f : 1.85f) : a->agile ? a->vne * 0.75f : a->vcruise;
+    float slow = (a->vs1 * 1.7f - f->ias) / a->vs1, fast = (f->ias - top) / a->vs1, k = 0;
+    if (slow > 0 && f->fwd.y > -0.2f) k = CL(slow * 3, 0, 1.4f);
+    if (fast > 0 && down > 0.05f) k = -CL(fast * 3, 0, 1.9f);
+    k *= 9.81f * dt;
+    f->v.x += f->fwd.x * k; f->v.y += f->fwd.y * k; f->v.z += f->fwd.z * k;
+    f->trim = f->easyI = 0;
+    f->hold = CL(f->fwd.y, 0.04f, 0.2f);
+    bool steep = c->fight || a->agile;                      // back where the ordinary handling could have taken it
+    if (!c->stunt && f->up.y > (steep ? 0.25f : 0.7f) && f->fwd.y < 0.35f && f->fwd.y > -0.02f) f->stunt = STUNT_NONE;
+}
+
 // ---------------------------------------------------------------- Realistic
 // Nothing here helps the pilot.  It makes the controls as strong as real ones: the stops are set so that full back stick just stalls
 // the wing, full rudder gives a sideslip rather than a spin, and at speed the air pushes back harder than an arm can.

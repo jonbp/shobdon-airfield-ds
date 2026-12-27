@@ -146,8 +146,9 @@ void flightStep(Flight *f, const Controls *c, float dt)
         } else if (f->fwd.y > full + 0.10f && pit > 0) pit *= 0.2f;
         f->hold = CL(f->fwd.y, -0.05f, 0.10f);
         f->easyI = 0;
-    } else if (!f->onGround && c->assist == 2) {
-        // "Easy": attitude protection on every type.  Full stick can never stall, overbank or loop.
+    } else if (!f->onGround && c->assist == 2 && (c->stunt || f->stunt)) easyStunt(f, c, (clmax * 0.86f - a->cl0) / a->cla, qS, dt, &pit, &rol, &yaw);
+    else if (!f->onGround && c->assist == 2) {
+        // "Easy": attitude protection on every type.  Full stick can never stall, overbank or loop (that takes L + R: easyStunt).
         float ab = bank < 0 ? -bank : bank, ar = rol < 0 ? -rol : rol;
         float ph = f->ac->span * f->p * 0.04f;
         if (ar < 0.05f) rol = CL(-bank * 1.1f - ph, -0.6f, 0.6f);

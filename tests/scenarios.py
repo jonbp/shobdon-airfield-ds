@@ -393,6 +393,17 @@ def pose(x, z, alt, hdg, speed):                            # put the aircraft s
     return s + "poke ct+20 1 0\npoke ct+12 f 0.75\npoke g_started 1 1\npoke dbgHold 4 0\n"
 
 
+# Easy: L and R held together let the D-pad roll and loop any aircraft, and it levels itself afterwards.  Not close to the ground, though
+def stunts(ac, alt, speed):
+    s = start(0, ac, 0, 1) + pose(0, 3000, alt, 90, speed) + "wait 30\n"
+    for key, what in (("DOWN", "loop"), ("RIGHT", "roll"), ("LEFT", "roll")):
+        s += f"hold L+R+{key}\nuntil fl+60 f < -0.9 2400\nshot {what}\nuntil fl+60 f > 0.9 2400\nrel\nwait 200\nuntil fl+60 f > 0.97 1\nuntil fl+200 4 == 0 1\npeek fl+168 f agl\n"
+    return s + "peek dbgFps 4 fps\n"
+for n, ac, alt, speed in (("c152", 1, 700, 45), ("ask21", 3, 800, 28), ("spitfire", 6, 900, 110), ("b747", 10, 3200, 140)):
+    SCEN[f"stunts_{n}"] = stunts(ac, alt, speed)
+SCEN["stunts_low"] = start(0, 1, 0, 1) + "takeoff 28 262.7 3000\nhold L+R+RIGHT\nwait 30\nuntil ct+29 1 == 0 1\nshot too_low\nnever fl+60 f < 0.5 240\nrel\nuntil fl+200 4 == 0 1\n"
+
+
 # Poor weather: the test pilot lands in mist, under low cloud and in rain; and up through the solid layer into the sunshine
 for n, wx in (("mist", 5), ("low_cloud", 6), ("rain", 7)):
     SCEN[f"weather_{n}"] = final(1, wx=wx) + "until result+4 4 > 0 1\n"
