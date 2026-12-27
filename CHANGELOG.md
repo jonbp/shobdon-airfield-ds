@@ -16,6 +16,7 @@ All notable changes to Shobdon Airfield DS are listed here. The format is based 
 - Fights against a squadron of up to eight CPU pilots, or Blue against Red with CPU pilots on both sides
 - Signals between players: ten phrases, flares, coloured smoke, a meeting point on the map and an arrow to a friend
 - Left alone for three seconds, the title screen shows one short flight after another under its name: a tour of Shobdon with its tower, hangars, clubhouse, gliding club and wartime runway, aircraft from the Cessna to a jumbo, and four fights. Every scene has its own time of day and weather, never the same twice running
+- Back from the flight plan to the title screen with B, or by touching *Title*
 - The JBP logo, year and jonbp.co.uk on the title screen
 - *Easy* handling: hold L and R together to roll and loop any aircraft with the D-pad
 - *Realistic* handling: a trim wheel (hold Y and press L or R), with the trimmed speed on the panel

@@ -86,6 +86,7 @@ extern const char buildDate[], buildId[], buildTools[], buildCompiler[];     // 
 
 // menus
 bool menuFrame(u32 down, u32 rep, const touchPosition *t);  // true when FLY is chosen
+extern bool menuBack;                                       // the player has asked for the title screen
 void menuEnter(void);
 void pauseEnter(void);
 int pauseFrame(u32 down, u32 rep, const touchPosition *t);  // 0 nothing, 1 resume, 2 restart, 3 menu
