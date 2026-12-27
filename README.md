@@ -4,7 +4,9 @@ A flight simulator for the Nintendo DS, based at Shobdon Airfield (EGBS) in Here
 the Welsh Marches, from the Cardigan Bay coast to Birmingham, streamed from the card at 60 frames a second.
 
 - **15 aircraft:** light aircraft, a glider, classics, airliners and four fighters, from an Ikarus C42 to a Boeing 747
-- **11 missions:** free flight, a first circuit, landing practice, a tour, soaring, sightseeing, an engine failure and four fighting missions
+- **13 missions:** free flight, a first circuit, landing practice, a tour, soaring, sightseeing, an engine failure, an air race and five
+  fighting missions, one of them against a giant airship
+- **12 weapons** for any aircraft, from machine guns and rockets to a Tesla coil and a black hole
 - **28 airfields**, four times of day (or whatever it is now) and eight kinds of weather
 - **A logbook** of your hours and landings, and a passport with a stamp for every airfield you have landed at
 - **2 to 4 players** over local wireless: free flight or a fight, with up to eight CPU pilots
@@ -46,10 +48,43 @@ the side to turn to, with the number of degrees to turn.
 
 The airliners need long runways, so they start from larger airfields. Jets answer slowly: line up about six kilometres out.
 
+A crash ends in a fireball, and the wreck burns on. Without fuel, in the glider, or at walking pace there is only dust. Nobody is ever
+hurt. Press A to go on sooner.
+
 In *Sightseeing*, follow the marker to a landmark, hold Y to raise the camera and press A to take the picture.
 
 In *Engine failure*, the engine stops after a few seconds. Glide to the runway, or land in a field if you cannot reach it. For a
 surprise, set *Engine failures* to *Now and then* in *Options*: on some flights, at some point, the engine stops.
+
+In the *King's Cup*, fly two laps of four hoops against five others. All turns are to the left, and a hoop you miss has to be flown again.
+It is a handicap race: the slowest aircraft starts first and the fastest last, so any type can win. Hold A while you wait for the flag. The
+top of the screen shows your place, the clock (amber on the last lap) and a square for every hoop. From your second race in an aircraft
+on, a see-through ghost flies your best run. Shobdon really held this race, in 2005, 2006 and 2012; the course in the game is made up.
+
+### Weapons
+
+On your own, every aircraft can fight: the glider and the jumbo as well. Raiders fly slower against slow aircraft. In a fighting mission, choose
+*Weapons* in the flight plan. Left and Right choose a pair of places under the wings, Up and Down what hangs there. There are one to four
+places under each wing, and a limit to the weight: a Cessna carries 200 kg, a Typhoon 1600. The weight is real, so a full load makes the
+aircraft slower to climb until you have fired it. Your choice is saved for each aircraft.
+
+A fires. To change weapons in the air, hold Y and press A or B, or touch *ARMS* on the panel. The label at the top right shows which
+one you have, and what is left of it. Half of what you started with comes back before every raid, and if you run out of everything, more
+arrives after a few seconds.
+
+| Weapon | Good to know |
+| --- | --- |
+| Machine guns | Never run out, but get hot |
+| Cannon | Each shell does four times the damage of a bullet |
+| Rockets | Fly straight and explode |
+| Homing missiles, swarm missiles | Find their own way. Best for aircraft that turn slowly |
+| Bombs, air mines | For whoever is below you, or behind you |
+| Laser, plasma, Tesla coil, freeze ray, black hole | Science fiction. All but the black hole recharge by themselves |
+
+In *Airship*, shoot its three gas cells to bring it down. It has guns, and a hangar that sends out fighters until you wreck it. B chooses the
+next part to aim at.
+
+### The time of day
 
 Set *Time* to *Now* to have the light that Shobdon has at this moment. It goes by the clock in your console, which should show British
 time.
@@ -59,7 +94,7 @@ time.
 *Logbook* in the flight plan, or X, shows your hours, landings and best landing in every aircraft, and your passport. An airfield gives
 its stamp for a full stop on one of its runways.
 
-Your flight plan, options, logbook, photographs and best score are kept in `ShobdonAirfieldDS.sav`, next to the game on the SD card. There
+Your flight plan, options, logbook, photographs, weapons, race times and best score are kept in `ShobdonAirfieldDS.sav`, next to the game on the SD card. There
 is nothing to press: the game saves in the menus, after a flight, when you pause and when you take a picture. If you switch off in the
 middle of a flight, the flying time since the last of these is lost. If it cannot save, *Options* and *Logbook* say so at the top.
 
@@ -73,7 +108,7 @@ Every console needs its own copy of the game: it cannot be sent by DS Download P
 
 - **Free flight:** the host picks the airfield, the time and the weather; everybody picks their own aircraft.
 - **Fight:** all against the CPU, or Blue against Red. The host sets how many CPU pilots fly (against rivals: on each side) and how many
-  aircraft a side has to shoot down to win.
+  aircraft a side has to shoot down to win. Only the four fighters take part, with the guns they were built with.
 
 You can join while the others are flying. A menu does not stop the flight: it says *Hands off*, because your aircraft flies on.
 
@@ -133,7 +168,11 @@ tools/.venv/bin/python tests/music_test.py           # the music against its wri
   coarser picture stands in until the sharp one arrives.
 - **Flight model** (`source/flight.itcm.arm.c`): forces and moments at 120 steps a second, with stalls, ground effect, torque and tyre grip.
 - **Runways** lie on the ground without flickering thanks to a scaled projection (`projection` in `source/scene.c`).
-- **Raiders** (`source/combat.c`) fly with limited turn rates, and bullets are real projectiles.
+- **The King's Cup** (`source/race.c`): the others and the ghost follow one smooth curve through the hoops. The handicaps come from races
+  flown by the test pilot in `tests/headless`.
+- **Raiders** (`source/combat.c`) fly with limited turn rates, and bullets are real projectiles. The airship (`source/airship.c`) takes part as
+  eight raiders: its gas cells, hangar, engines and guns.
+- **Weapons** (`source/arms.c`) come from one table. The weight of what is still under the wings goes into the flight model.
 - **Local wireless** (`source/net.c`, `source/mp.c`): everybody flies their own aircraft and tells the others where it is; the host flies the
   CPU pilots and keeps the score. `arm7/main.c` is the BlocksDS core with a fix that keeps the receiver awake, without which the link was
   lost after 67 seconds.

@@ -6,6 +6,7 @@
 #include "mp.h"
 #include "game.h"
 #include "photo.h"
+#include "race.h"
 
 bool optTips = true;
 Target tgt;
@@ -193,7 +194,7 @@ static int chooseTip(char *b, int n)                        // returns the tone;
     float V = fl.ias;
     b[0] = 0;
     if (fl.crash || fight.dying > 0) return 0;
-    if (fl.stalled) SAY(3, soaring() ? "Hold *%s* to lower the nose and pick up speed." : "Hold *%s* to lower the nose, and *A* for power.", push());
+    if (fl.stalled) SAY(3, soaring() || combatOn() ? "Hold *%s* to lower the nose and pick up speed." : "Hold *%s* to lower the nose, and *A* for power.", push());
     if (warn && !strcmp(warn, "GEAR UP")) SAY(3, "Gear down: hold *Y*, press *Right*.");
     if (warn && !strcmp(warn, "PULL UP")) SAY(3, "Hold *%s* to raise the nose.", back());
     if (engineOff(&fl) && !fl.onGround && (!optTips || combatOn())) SAY(3, fl.dead ? "The engine has stopped. Glide down and land." : "Out of fuel. Glide down and land.");
@@ -205,6 +206,7 @@ static int chooseTip(char *b, int n)                        // returns the tone;
             if (fl.winch) SAY(0, "The winch is pulling you. Hold *%s* on the D-pad to climb.", back());
             return 0;
         }
+        if (raceHeld()) SAY(0, "Hold *A* for full power. The brakes let go when the flag drops.");
         if (ct.throttle < 0.85f) SAY(0, "Hold *A* for full power to take off.");
         if (V < a->vrot) SAY(0, "Keep straight with *L* and *R*. Lift off at %d kt.", kt(a->vrot));
         SAY(2, "Now hold *%s* on the D-pad to lift off.", back());
@@ -314,7 +316,7 @@ void coachStep(float dt)
         const Aircraft *a = fl.ac;
         bool low = !fl.onGround && !fl.crash && g_started;
         bool runway = ap.lined && ap.d < 1500;
-        warn = fight.dying > 0 ? NULL : fl.stalled ? "STALL"
+        warn = fight.dying > 0 ? NULL : combatLooming() ? "TURN AWAY" : fl.stalled ? "STALL"
              : low && a->retract && !ct.gearDown && !climbing && fl.agl < 120 && fl.vs < -0.5f && fl.ias < a->vapp * (combatOn() ? 1.1f : 1.6f) ? "GEAR UP"
              : combatOn() && combatWatched() ? "BEHIND YOU"
              : low && !fl.stunt && fl.vs < -7 && fl.agl < -fl.vs * 7 && !(runway && fl.vs > -9) ? "PULL UP"

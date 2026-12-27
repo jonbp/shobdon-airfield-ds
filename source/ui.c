@@ -43,6 +43,7 @@ bool uiInit(void)
     vramSetBankE(VRAM_E_MAIN_BG);
     vramSetBankH(VRAM_H_SUB_BG);
     vramSetBankI(VRAM_I_SUB_BG_0x06208000);
+    vramSetBankG(VRAM_G_LCD);
     bgInit(3, BgType_Bmp8, BgSize_B8_256x256, 0, 0);
     bgInit(1, BgType_Text4bpp, BgSize_T_256x256, 31, 3);
     bgInitSub(3, BgType_Bmp8, BgSize_B8_256x256, 0, 0);
@@ -343,14 +344,17 @@ void uiButton(int x, int y, int w, int h, const char *s, bool hot)
 }
 
 // ---------------------------------------------------------------- top-screen boxes
-#define HTILES 448                                          // everything between the picture and the map
+#define HTILES 406                                          // (there is room for 448 between the picture and the map)
 // Boxes that can show at the same time must not share a cell: there is one map, and even the empty part of a box hides what is under it.
 static struct { u8 x, y, w, h; u16 tile; } hbox[HB_COUNT] = {           // in 8 px cells
-    {0, 0, 9, 3, 1}, {9, 0, 3, 3, 28}, {12, 0, 6, 3, 37}, {18, 0, 5, 3, 55}, {23, 0, 9, 3, 70}, {0, 3, 32, 2, 97}, {0, 5, 10, 2, 161}, {10, 7, 12, 3, 211}, {1, 20, 30, 4, 247}, {4, 17, 23, 3, 367},
-    {3, 17, 26, 7, 247},                                    // what Y does: it stands in for the message and the radio, and has their tiles
+    {0, 0, 9, 3, 1}, {9, 0, 3, 3, 28}, {12, 0, 6, 3, 37}, {18, 0, 5, 3, 55}, {23, 0, 9, 3, 70}, {6, 3, 18, 2, 97}, {0, 3, 6, 2, 149}, {24, 3, 8, 2, 133}, {10, 7, 12, 3, 181}, {1, 20, 30, 4, 217}, {4, 17, 23, 3, 337},
+    {3, 17, 26, 7, 217},                                    // what Y does: it stands in for the message and the radio, and has their tiles
     {2, 0, 28, 6, 1}, {4, 21, 24, 3, 169},                  // the menu's boxes reuse the flight tiles
-    {0, 3, 5, 4, 181}};                                     // the marker, which moves about: it gives way to all the others
-static u32 htile[HTILES][8];                                // 4bpp tiles, copied to VRAM when dirty
+    {0, 3, 5, 4, 161}};                                     // the marker, which moves about: it gives way to all the others
+// They are drawn in a bank of video memory that nothing else uses, 16 KB, and copied to the screen's own when dirty.  No bytes: only 16 or 32 bits at a time.
+#define htile ((u32 (*)[8])0x06894000)                      // 4bpp tiles
+#define hmap ((u16 *)(htile + HTILES))
+_Static_assert(HTILES * 32 + 32 * 24 * 2 <= 16384, "bank G");
 static char hkey[HB_COUNT][100];
 static bool hshown[HB_COUNT], hdirty[HB_COUNT];
 static int hb;                                              // box being drawn
@@ -361,9 +365,16 @@ bool hudBegin(int box, const char *key)
     strncpy(hkey[box], key, sizeof hkey[box] - 1);
     if (!hshown[box]) hmapDirty = true;
     hshown[box] = hdirty[box] = true;
-    memset(htile[hbox[box].tile], 0, hbox[box].w * hbox[box].h * 32);
+    dmaFillWords(0, htile[hbox[box].tile], hbox[box].w * hbox[box].h * 32);
     hb = box;
     return true;
+}
+void hudWide(bool on)
+{
+    int w = on ? 26 : 18;                                   // (its tiles go on into those of HB_ARMS)
+    if (hbox[HB_NAV].w == w) return;
+    hudHide(HB_NAV); hudHide(HB_ARMS);
+    hbox[HB_NAV].w = w;
 }
 void hudHide(int box) { if (hshown[box]) { hshown[box] = false; hmapDirty = true; } }
 void hudClear(void)
@@ -506,15 +517,14 @@ void hudCommit(void)                                        // in the vertical b
 {
     logoCommit();
     if (hmapDirty) {
-        static u16 map[32 * 24];
         hmapDirty = false;
-        memset(map, 0, sizeof map);
+        dmaFillWords(0, hmap, 32 * 24 * 2);
         for (int b = 0; b < HB_COUNT; b++) if (hshown[b])
             for (int j = 0; j < hbox[b].h; j++) for (int i = 0; i < hbox[b].w; i++) {
-                u16 *m = &map[(hbox[b].y + j) * 32 + hbox[b].x + i];
+                u16 *m = &hmap[(hbox[b].y + j) * 32 + hbox[b].x + i];
                 if (b < HB_MARK || !*m) *m = (hbox[b].tile + j * hbox[b].w + i) | 15 << 12;
             }
-        for (int i = 0; i < 32 * 24; i++) TOPMAP[i] = map[i];
+        dmaCopyWords(3, hmap, TOPMAP, 32 * 24 * 2);
     }
     for (int b = 0; b < HB_COUNT; b++) {
         if (!hdirty[b]) continue;

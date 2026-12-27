@@ -4,11 +4,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "arms.h"
 #include "combat.h"
 #include "game.h"
 #include "mp.h"
 #include "photo.h"
-#include "traffic.h"
+#include "race.h"
 #include "ui.h"
 
 static int kt(float v) { return (int)(KT(v) + 0.5f); }
@@ -86,18 +87,22 @@ static void navBox(bool marked)                             // marked: the marke
         float up = tgt.y - (float)fl.y;
         if (d < 1800) n = snprintf(t, sizeof t, "%s  %d yd", tgt.name, (int)(d * 1.0936f) / 20 * 20);
         if (fabsf(up) > 60) snprintf(t + n, sizeof t - n, "  *%c%d ft*", up > 0 ? '^' : '~', (int)(FT(fabsf(up)) / 100 + 0.5f) * 100);
+        int l = strlen(t);
+        if (uiWidth(t) + (marked ? 7 : 18) > 141 && l > 4) strcpy(t + l - 4, "*");                                    // (without "ft" there is room for the weapon)
     } else if (tgt.hoop || (tgt.mate && !fl.onGround)) {
         float up = tgt.y - (float)fl.y;
         tone = up > 30 ? 1 : up < -30 ? -1 : 0;
-        snprintf(t + n, sizeof t - n, tone ? "  *%c%d ft*" : tgt.hoop ? "  at %d ft" : "", tone ? (tone > 0 ? '^' : '~') : (int)(FT(tgt.y) / 10 + 0.5f) * 10, (int)(FT(tgt.mate ? fabsf(up) : tgt.y) / 10 + 0.5f) * 10);
+        if (tone) snprintf(t + n, sizeof t - n, "  *%c%d ft*", tone > 0 ? '^' : '~', (int)(FT(tgt.mate ? fabsf(up) : tgt.y) / 10 + 0.5f) * 10);       // (nothing to say while the height is right)
     } else if (setup.mission == M_SOAR && !gameGoalDone() && !fl.winch)
-        snprintf(t + n, sizeof t - n, "  gained %d of 2500 ft", (int)CLAMP(FT(gameGain()), 0, 2500) / 10 * 10);
+        snprintf(t + n, sizeof t - n, "  +%d of 2500 ft", (int)CLAMP(FT(gameGain()), 0, 2500) / 10 * 10);
     marked |= here;
     snprintf(k, sizeof k, "%d%s", marked ? 9 : dir, t);
     if (!hudBegin(HB_NAV, k)) return;
-    int gap = marked ? 6 : 18, w = uiWidth(t) + gap + 4, x = 128 - w / 2;
-    hudRect(x, 23, w, 13, H_PANEL);
-    if (!marked) hudArrow(x + 5, 25, dir, H_AMBER);
+    int gap = marked ? 4 : 15, w = uiWidth(t) + gap + 3, x = 128 - w / 2;
+    if (combatOn() && x + w > 190) x = 190 - w;
+    if (x < 49) x = 49;                                     // (left of that is the tag, and in a fight the weapon is on the right)
+    hudRect(x, 24, w, 11, H_PANEL);
+    if (!marked) hudArrow(x + 3, 25, dir, H_AMBER);
     hudStr(x + gap, 26, t, H_WHITE, false, false);
 }
 
@@ -138,8 +143,25 @@ static void healthRow(int y, int icon, int left)            // green, amber, the
     hudIcon(145 + (9 - iconWidth(icon)) / 2, y, icon, ink);
     meter(156, y + 1, HEALTH_W, meterFill(left * 0.01f, HEALTH_W), ink);
 }
+// In a race: your place, the clock, and a strip that fills up with the turning points, lap by lap.  Not a pixel of its 40 is spare.
+static void raceTally(void)
+{
+    char k[24], b[16];
+    int t = raceTime() > 0 ? (int)raceTime() : 0, n = raceRank(), through;
+    bool big = t < 600;                                     // (from ten minutes on the clock needs the room)
+    const char *place = raceOrdinal(n);
+    gameHoops(&through);
+    snprintf(k, sizeof k, "r%d %d %d", n, through, t);
+    if (!hudBegin(HB_TALLY, k)) return;
+    strip(144, 40);
+    hudStr(big ? 154 - uiWidthBig(place) / 2 : 144, big ? 1 : 5, place, n == 1 ? H_GREEN : H_WHITE, big, false);
+    snprintf(b, sizeof b, "%d:%02d", t / 60, t % 60);
+    hudStr(185 - uiWidth(b), 5, b, raceDone() ? H_GREEN : raceLap() == 1 ? H_WHITE : H_AMBER, false, false);        // amber: the last lap
+    for (int i = 0; i < RACE_TURNS; i++) hudRect(144 + i * 5 + i / RACE_LAP, 15, 4, 3, i < through ? H_GREEN : i == through ? H_AMBER : H_DIM);
+}
 static void tallyBox(void)
 {
+    if (raceOn()) { raceTally(); return; }
     char k[48];
     int through = 0, hoops = gameHoops(&through), well = 100 - (int)(fight.hurt + 0.5f), pal = 100 - (int)(fight.pal + 0.5f);
     int side = mpTeam(netMe < 0 ? 0 : netMe);               // flying together: our side's score and theirs
@@ -164,10 +186,24 @@ static void tagBox(void)                                    // the one thing the
 {
     if (setup.mission != M_DEFEND && setup.mission != M_ESCORT) { hudHide(HB_TAGS); return; }
     char b[24];
-    snprintf(b, sizeof b, "Down %d of %d", fight.down, fight.total);
+    snprintf(b, sizeof b, "%d/%d", fight.down, fight.total);
     if (!hudBegin(HB_TAGS, b)) return;
-    hudRect(2, 41, uiWidth(b) + 7, 11, H_PANEL);
-    hudStr(6, 43, b, H_WHITE, false, false);
+    hudRect(0, 24, uiWidth(b) + 16, 11, H_PANEL);
+    hudIcon(3, 25, I_DOWN, H_WHITE);
+    hudStr(14, 26, b, H_WHITE, false, false);
+}
+
+static void armsBox(void)                                   // the weapon that A fires, and what is left of it
+{
+    char b[24];
+    int tone;
+    bool on = combatOn() && !fl.onGround && armsTag(b, sizeof b, &tone);
+    hudWide(!on);
+    if (!on) { hudHide(HB_ARMS); return; }
+    if (!hudBegin(HB_ARMS, b)) return;
+    int w = uiWidth(b) + 7;
+    hudRect(256 - w, 24, w, 11, H_PANEL);
+    hudStr(260 - w, 26, b, tone == 3 ? H_RED : tone ? H_AMBER : H_WHITE, false, false);
 }
 
 static void warnBox(void)
@@ -248,7 +284,7 @@ static bool keysBox(void)
     else if (photoOn()) { what[RIGHT] = "Next place"; on[RIGHT] = true; }
     if (air) { what[LEFT] = l ? (airLever ? "Airbrakes open" : "Airbrakes shut") : airLever ? "Shut airbrakes" : "Open airbrakes"; on[LEFT] = true; }
     else if (!fighting) { what[LEFT] = fl.onGround && l ? (ct.brake ? "Brakes on" : "Brakes off") : fl.onGround && ct.brake ? "Release brakes" : "Set brakes"; on[LEFT] = fl.onGround; when[LEFT] = "once landed"; }
-    const char *onA = yHold.map ? "Zoom in" : !mpOn ? NULL : yHold.radio ? "Say it" : "Flare", *onB = yHold.map ? "Zoom out" : !mpOn ? NULL : yHold.radio ? "Flare" : mpSmoke ? "Smoke off" : "Smoke";
+    const char *onA = yHold.map ? "Zoom in" : !mpOn ? fighting && armsCount() > 1 ? "Next weapon" : NULL : yHold.radio ? "Say it" : "Flare", *onB = yHold.map ? "Zoom out" : !mpOn ? "Last one" : yHold.radio ? "Flare" : mpSmoke ? "Smoke off" : "Smoke";
     if (yHold.radio) {
         what[UP] = "Line above"; what[DOWN] = "Line below"; what[LEFT] = mpSmoke ? "Smoke off" : "Smoke"; what[RIGHT] = "Next arrow";
         on[UP] = on[DOWN] = on[LEFT] = on[RIGHT] = true;
@@ -342,7 +378,7 @@ static void marker(void)
         return;
     }
     if (d < (combatOn() ? 80 : 350) && y > -54 && y < 44) { hudMark(MARK_NONE, 0, 0, ""); return; }      // too close to miss
-    y += tgt.hoop ? (setup.mission == M_TOUR ? 90 : 60) * 4096 * s + 3 : combatOn() ? 7 * 4096 * s + 6 : 4;
+    y += tgt.hoop ? gameHoopSize() * 4096 * s + 3 : combatOn() ? 7 * 4096 * s + 6 : 4;
     if (y > 44) hudMark(MARK_UP, 128 + (int)x, 42, "");
     else hudMark(MARK_HERE, 128 + (int)x, y < -54 ? 150 : 96 - (int)y, "");
 }
@@ -360,7 +396,7 @@ void hudFlight(bool mark)
     mark = mark && !fl.crash && !photoLens();               // (from the tower or through the camera, its edges say nothing about where to turn)
     switch (g_frame & 3) {
     case 0: speedBox(); stateBox(); warnBox(); break;
-    case 1: altBox(); tagBox(); break;
+    case 1: altBox(); tagBox(); armsBox(); break;
     case 2: headBox(); tallyBox(); if (!keys) messageBox(); break;
     case 3: navBox(mark); if (!keys) radioBox(); break;
     }

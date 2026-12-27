@@ -1,7 +1,7 @@
 #pragma once
 #include "scene.h"
 
-enum { M_FREE, M_CIRCUIT, M_FINAL, M_TOUR, M_SOAR, M_FIGHT, M_DEFEND, M_ESCORT, M_RAIDS, M_PHOTO, M_ENGINE, NUM_MISSION };
+enum { M_FREE, M_CIRCUIT, M_FINAL, M_TOUR, M_SOAR, M_FIGHT, M_DEFEND, M_ESCORT, M_RAIDS, M_PHOTO, M_ENGINE, M_RACE, M_SHIP, NUM_MISSION };
 typedef struct { const char *name, *brief; } Mission;
 extern const Mission missions[NUM_MISSION];
 
@@ -24,6 +24,7 @@ typedef struct {
     int photos;                         // sightseeing: pictures taken, and the best of each place this time (10 per star)
     u8 shot[12];
     const Airfield *stamp;              // an airfield we have never landed at before
+    bool race;                          // across the finishing line: the rest is in race.h
 } Result;
 
 extern Flight fl;
@@ -58,6 +59,7 @@ bool gameGate(int i, float *x, float *y, float *z, const char **name);      // i
 float gameGain(void);                   // height above the start, m
 float gameBestGain(void);               // the most reached so far
 bool gameGoalDone(void);
+float gameHoopSize(void);               // as it is drawn: half its width, m
 int gameHoops(int *through);             // how many the mission has, and how many have been flown through
 extern const Airfield *nearField;       // nearest airfield and how far away it is, refreshed every frame
 extern float nearDist;

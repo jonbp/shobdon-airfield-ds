@@ -10,6 +10,7 @@
 #include "game.h"
 #include "mp.h"
 #include "photo.h"
+#include "race.h"
 #include "traffic.h"
 #include "world.h"
 
@@ -19,12 +20,14 @@ const Mission missions[NUM_MISSION] = {
     {"Landing practice", "You start in the air, lined up with the runway. Slow down, glide in and touch down gently."},
     {"Marches tour", "A sightseeing trip through six big hoops: Mortimer's Cross, Wigmore Castle, Presteigne, Kington and home."},
     {"Soaring", "A winch pulls your glider up. Circle in rising air under the clouds, gain 2500 ft, then land back."},
-    {"Dogfight", "You against the raiders: five waves of Heinkels and Messerschmitts over the airfield. *A* fires the guns."},
+    {"Dogfight", "You against the raiders: five waves of Heinkels and Messerschmitts over the airfield. Hold *A* to fire."},
     {"Defend Shobdon", "Heinkels are coming to bomb the four hangars. Shoot them down, or at least spoil their aim, before they get there."},
     {"Escort", "Bring a Dakota home to Shobdon. Messerschmitts will try to shoot it down, so stay close and drive them off."},
     {"Endless raids", "They keep coming, more of them and better every time. How many points can you get before they get you?"},
     {"Sightseeing", "Find twelve real landmarks around the Marches, and photograph them for your album. Any aircraft but the glider."},
     {"Engine failure", "Your engine is about to stop. Glide to the runway, or land in a field if you cannot reach it."},
+    {"King's Cup", "The famous air race, held at Shobdon three times. Two laps against five others, and the slowest start first."},
+    {"Airship", "A giant airship is on its way, with a hangar full of fighters. Set its three gas cells on fire to bring it down!"},
 };
 Setup setup = {.sky = 1, .wx = 1, .assist = 2, .end = 1};
 Flight fl;
@@ -75,7 +78,7 @@ static float planeY(const Airfield *a, float x, float z) { return a->p0 + a->p1 
 
 bool gameFieldOk(int f)
 {
-    if (setup.mission == M_CIRCUIT || setup.mission == M_TOUR || setup.mission == M_DEFEND || setup.mission == M_ESCORT) return f == 0;
+    if (setup.mission == M_CIRCUIT || setup.mission == M_TOUR || setup.mission == M_DEFEND || setup.mission == M_ESCORT || raceOn()) return f == 0;
     return true;
 }
 
@@ -89,7 +92,8 @@ bool gameFits(int ac, int f)
 }
 bool gameAcOk(int ac)
 {
-    if (combatOn()) return aircraft[ac].guns > 0;
+    if (combatOn()) return !mpOn || aircraft[ac].guns > 0;          // (alone, there are weapons to hang under anything)
+    if (raceOn()) return raceEntry(ac);
     if (mpOn && !mpHost()) return gameFits(ac, mpGame.field);       // the airfield is not ours to choose
     if (setup.mission == M_SOAR) return aircraft[ac].glider;
     if (aircraft[ac].glider) return setup.mission != M_CIRCUIT && setup.mission != M_TOUR && setup.mission != M_PHOTO && setup.mission != M_ENGINE;
@@ -198,7 +202,7 @@ static void failStart(void)                                 // when, if at all
 {
     failT = 0;
     if (setup.mission == M_ENGINE) failT = 4;
-    else if (optFail && !mpOn && !combatOn() && setup.mission != M_FINAL && !fl.ac->glider) failT = 30 + chance() * 870;
+    else if (optFail && !mpOn && !combatOn() && !raceOn() && setup.mission != M_FINAL && !fl.ac->glider) failT = 30 + chance() * 870;
 }
 
 static void engineFails(void)
@@ -228,7 +232,7 @@ void gameStart(void)
     ct.gearDown = true;
     ct.wet = wx.w->rain;
     ct.assist = setup.assist;
-    ct.fight = combatOn();
+    ct.fight = combatOn() || raceOn();                      // (steep turns)
     gates = NULL; ngates = 0; gate = 0;
     g_started = g_over = goalDone = scoredTouch = tdRunway = false;
     g_time = stopT = crashT = maxAlt = prevSide = 0;
@@ -259,9 +263,10 @@ void gameStart(void)
         if (!setup.assist) flightTrimFor(&fl, v);
         g_started = true;
     } else if (combatOn()) {                                // on patrol above the airfield, wheels up
-        float cx = a->x, cz = a->z, high = 820, g;
+        float cx = a->x, cz = a->z, high = ac->glider ? 1500 : 820, g;
         if (setup.mission == M_ESCORT) {                    // twelve miles out, behind and above the Dakota
-            cx -= ux * 22000; cz -= uz * 22000;
+            float far = 22000 * combatPace(ac);             // (it flies slower for a slow aircraft: about five minutes for everybody)
+            cx -= ux * far; cz -= uz * far;
             high = 500;
         }
         g = groundHeight(cx, cz, NULL);
@@ -269,16 +274,19 @@ void gameStart(void)
         combatPlace((fvec){cx + ux * 380 + uz * 70, g + 470, cz + uz * 380 - ux * 70}, h);
         if (turn) h += h < 3.1415927f ? 3.1415927f : -3.1415927f, ux = -ux, uz = -uz;       // the other side comes the other way
         cx += ux * along - uz * across; cz += uz * along + ux * across;
-        flightInit(&fl, ac, cx, g + high, cz, h, setup.mission == M_ESCORT ? 84 : 98, false);
+        float v = CLAMP(98, ac->vs1 * 1.35f, ac->vcruise * 1.1f);
+        if (setup.mission == M_ESCORT && v > 84 && ac->vs1 < 62) v = 84;
+        flightInit(&fl, ac, cx, g + high, cz, h, v, false);
         fl.v.x += wx.vx; fl.v.z += wx.vz;
         ct.throttle = 1;
         ct.gearDown = false;
         fl.gearPos = 0;
-        if (!setup.assist) flightTrimFor(&fl, 98);
+        if (!setup.assist) flightTrimFor(&fl, v);
         fl.rpm = ac->rpmMax * 0.9f;
         g_started = true;
-        gameSay(mpOn ? "Here they come! Hold *A* to fire the guns." : setup.mission == M_DEFEND ? "Bombers are heading for the hangars. Hold *A* to fire the guns." :
-                setup.mission == M_ESCORT ? "The Dakota ahead is on its way to Shobdon. Look after it!" : "Raiders are on their way. Hold *A* to fire the guns.", 3, 0);
+        gameSay(mpOn ? "Here they come! Hold *A* to fire the guns." : setup.mission == M_DEFEND ? "Bombers are heading for the hangars. Hold *A* to fire." :
+                setup.mission == M_SHIP ? "A giant airship ahead! Set its three gas cells on fire." :
+                setup.mission == M_ESCORT ? "The Dakota ahead is on its way to Shobdon. Look after it!" : "Raiders are on their way. Hold *A* to fire.", 3, 0);
     } else {
         float in = ac->jets ? ac->len - ac->noseF + 5 : 12;     // the tail over the tarmac too
         in += CLAMP(along, 0, L * 0.4f);
@@ -297,6 +305,7 @@ void gameStart(void)
     startAlt = (float)fl.y;
     if (setup.mission == M_CIRCUIT) gates = circuit, ngates = sizeof circuit / sizeof *circuit;
     if (setup.mission == M_TOUR) gates = tour, ngates = sizeof tour / sizeof *tour;
+    if (raceOn()) gates = raceCourse, ngates = RACE_TURNS;
     combatStart();
     photoStart();
     coachStart();
@@ -353,10 +362,17 @@ static void finish(bool landed)
         int k = setup.mission == M_RAIDS ? 40 : 1;          // 1000, 2200 and 3200 points
         r->stars = r->points >= 80 * k ? 3 : r->points >= 55 * k ? 2 : r->points >= 25 * k ? 1 : 0;
         r->line = !landed ? crashText(fl.crash) : fight.lost ? (setup.mission == M_ESCORT ? "The Dakota was lost" : "The hangars are gone") :
-                  !fight.won ? "Back on the ground" : setup.mission == M_DEFEND ? "Shobdon is safe!" : setup.mission == M_ESCORT ? "The Dakota is home!" : "All raiders shot down!";
+                  !fight.won ? "Back on the ground" : setup.mission == M_DEFEND ? "Shobdon is safe!" : setup.mission == M_ESCORT ? "The Dakota is home!" : setup.mission == M_SHIP ? "The airship is down!" : "All raiders shot down!";
         return;
     }
     if (!landed) { r->line = crashText(fl.crash); return; }
+    if ((r->race = raceOn() && raceDone())) {
+        static const char *const line[RACE_FIELD] = {"You won the King's Cup!", "Second place", "Third place", "Fourth place", "Fifth place", "Last, but home"};
+        int n = raceRank();
+        r->line = line[n - 1];
+        r->stars = n == 1 ? 3 : n < 4 ? 2 : 1;
+        return;
+    }
     if (photoOn()) {
         int n = 0;
         p = 0;
@@ -414,14 +430,15 @@ static void touchdown(void)
 static void checkGates(void)
 {
     if (!gates) return;
-    for (int i = gate; i < ngates && i < gate + 2; i++) {   // flying on through the next hoop counts the first as missed
+    for (int i = gate; i < ngates && i < gate + (raceOn() ? 1 : 2); i++) {      // flying on through the next hoop counts the first as missed; in a race there is no way round it
         const Gate *g = &gates[i];
         float dx = (float)fl.x - g->x, dz = (float)fl.z - g->z, dy = (float)fl.y - (field0 + g->ft * 0.3048f);
-        float R = setup.mission == M_TOUR ? 260 : 130;
+        float R = setup.mission == M_TOUR ? 260 : raceOn() ? 200 : 130;
         if (dx * dx + dz * dz + dy * dy * 0.6f >= R * R) continue;
         missed += i - gate;
         gate = i + 1;
         audioPlay(SND_CHIME, 90);
+        if (raceOn()) { racePassed(i); return; }
         if (setup.mission == M_CIRCUIT) trafficHoop(gate);
         char b[80];
         if (gate < ngates) snprintf(b, sizeof b, "%s. Next: %s.", g->name, gates[gate].name);
@@ -439,6 +456,7 @@ bool gameGate(int i, float *x, float *y, float *z, const char **name)
     return true;
 }
 
+float gameHoopSize(void) { return setup.mission == M_TOUR || raceOn() ? 90 : 60; }
 void gameDrawGates(void)
 {
     if (!gates) return;
@@ -447,7 +465,7 @@ void gameDrawGates(void)
         float dx = g->x - (float)fl.x, dz = g->z - (float)fl.z;
         if (dx * dx + dz * dz > 12000.0f * 12000.0f) continue;
         float h = i == gate ? fAtan2(dx, -dz) : fAtan2(g->x - gates[i - 1].x, -(g->z - gates[i - 1].z));
-        gateDraw(g->x, field0 + g->ft * 0.3048f, g->z, h, setup.mission == M_TOUR ? 90 : 60, i == gate);
+        gateDraw(g->x, field0 + g->ft * 0.3048f, g->z, h, gameHoopSize(), i == gate);
     }
 }
 
@@ -465,8 +483,8 @@ static void shotDown(float dt, int vb)
         gameFly(vb);
         if (fl.crash || fl.agl < 2) {
             fl.crash = CRASH_NONE;
+            combatWreck(fl.v);
             fl.v = (fvec){0, 0, 0}; fl.ias = 14; fl.fuel = 0;       // from here on only the wind is heard
-            combatWreck();
         }
     }
     combatStep(dt, vb, false);
@@ -493,13 +511,17 @@ void gameStep(int vb)
     if (fl.crash) {
         crashT += dt;
         combatStep(dt, vb, false);
-        if (crashT > 2.5f && !g_over) over(false);
+        if (crashT < 1) enough = false;                     // (a press after that skips the rest)
+        if ((crashT > (fight.wreck == WRECK_FIRE ? 4.5f : 2.5f) || enough) && !g_over) over(false);
         return;
     }
     g_time += dt;
     weatherStep(&fl, dt);
     if (fight.dying > 0) { shotDown(dt, vb); return; }
+    if (raceOn() && raceStep(dt)) { over(true); return; }
+    Flight was = fl;
     gameFly(vb);
+    if (raceHeld()) { was.rpm = fl.rpm; fl = was; }         // no brakes would hold it against full power: chocks do
     float x = (float)fl.x, z = (float)fl.z;
     if (fl.agl < 45 && !fl.crash && obstacleHit(x, (float)fl.y, z, fl.ac->span * 0.22f)) fl.crash = CRASH_OBSTACLE;
     if (fl.agl < 90 && !fl.crash && sightHit(x, (float)fl.y, z)) fl.crash = CRASH_OBSTACLE;
@@ -512,6 +534,7 @@ void gameStep(int vb)
         audioPlay(SND_CRASH, 127);
         toastT = 0;
         gameSay(crashText(fl.crash), 6, 3);
+        if (fl.crash == CRASH_OBSTACLE || fl.agl < 8) combatWreck(was.v);
         if (mpOn && combatOn()) mpDown(netMe, MP_NONE); else if (mpOn) mpCrashed();
         return;
     }

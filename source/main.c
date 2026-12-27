@@ -3,7 +3,9 @@
 #include <math.h>
 #include <nds/cothread.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include "arms.h"
 #include "audio.h"
 #include "bail.h"
 #include "combat.h"
@@ -35,11 +37,17 @@ static inline void mark(int id) { u32 t = cpuGetTiming(); dbgT[id] = (t - tMark)
 
 static void onVBlank(void) { g_vblanks++; }
 
+// The ARM7 asks us to leave the game (see there), once a second until we have gone.
+static volatile bool leaving;
+static __attribute__((noreturn)) void off(void) { REG_IME = 0; exit(0); }       // to the launcher; without one, the console switches off
+static void onLeave(u32 times, void *x) { (void)x; leaving = true; if (times > 10) off(); }         // (ten seconds: the game must be stuck)
+
 static void fatal(const char *s)
 {
     consoleDemoInit();
     printf("\n Shobdon Airfield DS\n\n %s\n\n The game reads its scenery from\n the .nds file, so the loader must\n support NitroFS (argv / DLDI).\n", s);
-    while (1) swiWaitForVBlank();
+    while (!leaving) swiWaitForVBlank();
+    off();
 }
 
 // ---------------------------------------------------------------- cameras
@@ -48,6 +56,13 @@ static void camAxes(fvec r, fvec u, fvec b)
     cam.r[0] = r.x * 4096; cam.r[1] = r.y * 4096; cam.r[2] = r.z * 4096;
     cam.u[0] = u.x * 4096; cam.u[1] = u.y * 4096; cam.u[2] = u.z * 4096;
     cam.b[0] = b.x * 4096; cam.b[1] = b.y * 4096; cam.b[2] = b.z * 4096;
+    float h = fSqrt(b.x * b.x + b.z * b.z);
+    if (h > 0.05f) {                                        // (straight up or down there is no such thing)
+        r = (fvec){b.z / h, 0, -b.x / h};
+        u = (fvec){-b.y * b.x / h, h, -b.y * b.z / h};
+    }
+    cam.side[0] = r.x * 4096; cam.side[1] = r.y * 4096; cam.side[2] = r.z * 4096;
+    cam.top[0] = u.x * 4096; cam.top[1] = u.y * 4096; cam.top[2] = u.z * 4096;
 }
 void camLook(fvec p, fvec t)
 {
@@ -67,6 +82,30 @@ static float towerAge = 1e9f;
 
 static bool looking;                                        // dogfight: B held to watch the raider
 static bool outside(void) { return fl.crash || fight.dying > 0; }       // no longer in the cockpit, whatever the view was
+static bool wreckView(float dt, fvec P)                     // after a crash: stand back, and move slowly round it
+{
+    static bool was;
+    static float turn, far, up, t;
+    bool on = fight.wreck && fight.dying <= 0;
+    if (!on) { was = false; return false; }
+    float big = fl.ac->jets ? fl.ac->len : fl.ac->span, R = 21 + big, k = CLAMP(dt * 2.2f, 0, 1);
+    if (!was) {                                             // from where we were looking, or from behind
+        fvec d = {FX2F(cam.pos.x) - P.x, FX2F(cam.pos.y) - P.y, FX2F(cam.pos.z) - P.z};
+        far = fSqrt(d.x * d.x + d.z * d.z);
+        if (far < 8 || far > R * 2) d = (fvec){-fl.fwd.x, 0.3f, -fl.fwd.z}, far = 9 + big * 0.75f, d.y *= far;
+        turn = fAtan2(d.x, d.z); up = d.y; t = 0;
+        was = true;
+    }
+    t += dt;
+    far += (R - far) * k; up += (R * 0.36f - up) * k;
+    if (t < 7) turn += dt * 0.07f;
+    fvec e = {P.x + fSin(turn) * far, P.y + up, P.z + fCos(turn) * far};
+    float g = groundHeight(e.x, e.z, NULL) + 2, jolt = t < 0.6f && fight.wreck == WRECK_FIRE ? (0.6f - t) * 1.6f * fSin(t * 75) : 0;
+    if (e.y < g) e.y = g;
+    camLook(e, (fvec){P.x, P.y + 2 + big * 0.06f + jolt, P.z});
+    chaseReset = true;
+    return true;
+}
 static void cameraFly(float dt, u32 held)
 {
     fvec P = {(float)fl.x, (float)fl.y, (float)fl.z};
@@ -74,6 +113,7 @@ static void cameraFly(float dt, u32 held)
     if (v != V_TOWER || looking) cam.fovScale = 4096;       // (the tower's zoom is set once, below: tests/headless may read it at any moment)
     fvec e, l;
     if (fight.dying > 0 && bailCamera(dt, P, &e, &l)) { camLook(e, l); return; }        // with the pilot, not the aircraft
+    if (wreckView(dt, P)) return;
     static fvec eye;                                        // direction of the look, swings round smoothly
     static bool was;
     Target t;
@@ -172,9 +212,13 @@ static void render(bool own)
     if (g_state != S_PAUSE || mpOn) sceneClock += g_vblanks - last;
     last = g_vblanks;
     bool lens = looking && photoOn();
-    if (own && !lens && !fight.wreck) aircraftDraw(&fl, setup.ac, true);
+    if (own && !lens) {
+        if (fight.wreck == WRECK_FIRE) sceneSun(RGB15(6, 5, 5));       // charred
+        aircraftDraw(&fl, setup.ac, true);
+        sceneSun(0);
+    }
     if (fl.winch) winchDraw(&fl);
-    if (g_state >= S_FLY) { gameDrawGates(); trafficDraw(); mpDraw(); combatDraw(); if (lens) photoFrame(); if (!looking && view != V_TOWER) combatSight(view != V_COCKPIT); if (!looking && view == V_COCKPIT && !outside()) headupDraw(&fl); }
+    if (g_state >= S_FLY) { gameDrawGates(); trafficDraw(); mpDraw(); combatDraw(); armsDraw(view != V_COCKPIT || looking); if (lens) photoFrame(); if (!looking && view != V_TOWER) combatSight(view != V_COCKPIT); if (!looking && view == V_COCKPIT && !outside()) headupDraw(&fl); }
     else if (g_state == S_TITLE) combatDraw();
     if (g_state >= S_FLY && view != V_TOWER) rainDraw(fl.v.x, fl.v.y, fl.v.z); else rainDraw(0, 0, 0);
     mark(T_AIRCRAFT);
@@ -191,8 +235,24 @@ static void render(bool own)
     mark(T_OBJ);
 }
 
+// Nothing may be under way when the launcher takes over: no sound, no wireless, and above all nothing half written to the card.
+static __attribute__((noreturn, cold)) void goHome(void)
+{
+    setBrightness(3, -16);
+    for (int i = 0; i < 16; i++) soundKill(i);
+    if (mpOn) mpClose();
+    saveEnd(g_state != S_TITLE);                            // (the scenes on the title screen borrow the plan)
+    worldStop();
+    videoSetMode(MODE_0_2D);                                // black, but not by the brightness: not every launcher sets that
+    videoSetModeSub(MODE_0_2D);
+    BG_PALETTE[0] = BG_PALETTE_SUB[0] = 0;
+    setBrightness(3, 0);
+    off();
+}
+
 static void nextVBlank(void)                                // the loader gets the time until then
 {
+    if (leaving) goHome();
     for (u32 v = g_vblanks; g_vblanks == v;) cothread_yield_irq(IRQ_VBLANK);
 }
 
@@ -445,16 +505,19 @@ static void controls(float dt, u32 held, u32 down, const touchPosition *t)
     if (ct.stunt) { ct.pitch = pc; ct.roll = stickR; }
     ct.yaw = rudder * (real || fl.onGround ? 1.0f : CLAMP(s * 1.4f, 0.3f, 1));
 
-    if (a->glider) {
+    if (a->glider && (!combatOn() || fl.onGround)) {
         ct.airbrake = airLever || (held & KEY_B);
         ct.brake = fl.onGround && ct.airbrake;
         if (!zoomKeys && (down & KEY_A) && fl.winch && fl.agl > 5) fl.winch = false;
     } else if (combatOn() && !fl.onGround) {                // A is the trigger; power moves to Y + Up / Down
+        if (a->glider) ct.airbrake = airLever;
         static float tapT;
         static int handT;                                   // with help on, the power sets itself, unless the player has just done so
         static float was;
         if (ct.throttle != was) handT = 480;                // the lever on the touch screen
-        gameTrigger((held & KEY_A) && !y);
+        static bool swap;                                   // A has just changed the weapon: it does not fire until it is pressed again
+        if (y && (held & KEY_A)) swap = true; else if (!(held & KEY_A)) swap = false;
+        gameTrigger((held & KEY_A) && !y && !swap);
         bool b = (held & KEY_B) && !y;
         if (b != looking) {
             if (!b && tapT < 0.22f) { combatNext(); tick0 = true; }
@@ -481,10 +544,11 @@ static void controls(float dt, u32 held, u32 down, const touchPosition *t)
         if (fl.onGround || (held & KEY_A)) airLever = false;
         ct.airbrake = !fl.onGround && (airLever || (!combatOn() && !zoomKeys && (held & KEY_B) && ct.throttle <= 0 && fl.ias > a->vapp * 1.05f));
     }
+    bool fighting = combatOn() && !fl.onGround;
+    if (y && !showMap && !mpOn && fighting && (chord & (KEY_A | KEY_B))) armsNext(chord & KEY_A ? 1 : -1);
     if (y && showMap && (chord & KEY_A)) mapDz = -1, panelPress(9), audioPlay(SND_TICK, 60);
     if (y && showMap && (chord & KEY_B)) mapDz = 1, panelPress(10), audioPlay(SND_TICK, 60);
     int flap = 0;
-    bool fighting = combatOn() && !fl.onGround;
     if (y && !fighting && (chord & KEY_DOWN)) flap = 1;
     if (y && !fighting && (chord & KEY_UP)) flap = -1;
     bool gear = y && (chord & KEY_RIGHT), brk = y && (chord & KEY_LEFT);
@@ -521,6 +585,7 @@ static void controls(float dt, u32 held, u32 down, const touchPosition *t)
             panelPress(key);
             if (key == 0) { showMap = true; enterSub(); }
             else if (key == 1) nextView();
+            else if ((key == 2 || key == 3) && fighting && !mpOn) armsNext(key == 2 ? 1 : -1);
             else if (key == 2 && a->glider) { if (fl.winch && fl.agl > 5) fl.winch = false; else gameToast(fl.winch ? "Wait until you are in the air" : "The cable has gone"); }
             else if (key == 2) flap = -1;
             else if (key == 3) flap = 1;
@@ -582,6 +647,7 @@ int main(void)
 {
     defaultExceptionHandler();
     irqSet(IRQ_VBLANK, onVBlank);
+    fifoSetValue32Handler(FIFO_USER_01, onLeave, NULL);
     if (isDSiMode()) setCpuClock(true);                     // twice the speed
     if (!nitroFSInit(NULL)) fatal("NitroFS could not be opened.");
     if (!uiInit()) fatal("Fonts missing.");
@@ -701,7 +767,7 @@ int main(void)
         case S_FLY:
             stale &= held;
             controls(dt, held & ~stale, down, &t);
-            if (fight.dying > 0 && (down & (KEY_A | KEY_B | KEY_TOUCH))) gameSkip();
+            if ((fight.dying > 0 || fl.crash) && (down & (KEY_A | KEY_B | KEY_TOUCH))) gameSkip();
             tMark = cpuGetTiming();
             gameStep(vb);
             mark(T_SIM);
@@ -727,6 +793,7 @@ int main(void)
             break;
         case S_RESULT:
             act = resultFrame(down, rep, &t);
+            combatAfter(dt, vb);
             cameraFly(dt, 0);
             break;
         }

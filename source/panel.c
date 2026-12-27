@@ -13,8 +13,10 @@
 #include "world.h"
 
 static u8 *cell;                                        // composed backgrounds, 8 x 64x64
-static struct { u16 at; u8 c; } aiOver[512], diOver[512];  // attitude and heading overlays: offset, colour
+static u16 aiOver[288], diOver[192];                    // attitude and heading overlays: offset, and the colour in the top four bits.  (245 and 146 are in use)
 static int aiCount, diCount;
+static int overlay(const u8 *face, u16 *to, int max) { int n = 0; for (int i = 0; i < 4096 && n < max; i++) if (face[i]) to[n++] = i | face[i] << 12; return n; }
+static void lay(const u16 *o, int n);
 static u8 row[64 * 64] ALIGN(4);
 static u8 *clean;                                       // the panel without needles or lettering, kept so the map can close instantly
 static u16 cleanPal[224];
@@ -37,10 +39,9 @@ bool panelInit(void)
     FILE *f = fopen("nitro:/gfx/gauges.bin", "rb");
     if (!face || !cell || !clean || !f) return false;
     bool ok = loadFace(f, F_AI, face);
-    aiCount = diCount = 0;
-    for (int i = 0; i < 4096; i++) if (face[i] && aiCount < 512) { aiOver[aiCount].at = i; aiOver[aiCount++].c = face[i]; }
+    aiCount = overlay(face, aiOver, 288);
     ok = ok && loadFace(f, F_DI, face);
-    for (int i = 0; i < 4096; i++) if (face[i] && diCount < 512) { diOver[diCount].at = i; diOver[diCount++].c = face[i]; }
+    diCount = overlay(face, diOver, 192);
     fclose(f);
     free(face);
     mtile = memalign(32, MSLOT * 8192);
@@ -48,6 +49,7 @@ bool panelInit(void)
     return ok && mtile;
 }
 
+static void lay(const u16 *o, int n) { for (; n--; o++) row[*o & 4095] = *o >> 12; }
 static inline void px(int x, int y, int c) { if ((unsigned)x < 64 && (unsigned)y < 64) row[y * 64 + x] = c; }
 
 static void needle(int angle, int len, int tail, int c)    // angle: 32768 = full circle, clockwise from 12 o'clock
@@ -88,7 +90,7 @@ ARM_CODE static void drawAttitude(const Flight *f)
             if (xx * xx + yy * yy < 520) px(32 + xx, 32 + yy, K_LINE);
         }
     }
-    for (int i = 0; i < aiCount; i++) row[aiOver[i].at] = aiOver[i].c;
+    lay(aiOver, aiCount);
     put(1);
 }
 
@@ -144,7 +146,7 @@ static void drawGauge(int g, const Flight *f)
             int an = i * 2731 - h;
             if (l[i] != '.') tiny(32 + ((sinLerp(an) * 18) >> 12), 32 - ((cosLerp(an) * 18) >> 12), l[i]);
         }
-        for (int i = 0; i < diCount; i++) row[diOver[i].at] = diOver[i].c;
+        lay(diOver, diCount);
         break;
     }
     case 6: { float top = a->jets ? 6000 : 2000; needle(ANG(270 + 160 * CLAMP(f->vs * 196.85f, -top, top) / top), 22, 5, 6); break; }
@@ -166,14 +168,14 @@ static void engrave(int cx, int y, const char *s, int c)
 static void drawKeys(const Flight *f, const Controls *c)
 {
     const Aircraft *a = f->ac;
-    bool g = a->glider, moving = f->gearPos > 0.02f && f->gearPos < 0.98f;
-    u32 st = 1 | c->flaps << 1 | c->gearDown << 4 | moving << 5 | c->brake << 6 | c->airbrake << 7 | f->winch << 8 | (litT ? lit + 1 : 0) << 9;
+    bool arms = combatOn() && !mpOn && !f->onGround, g = a->glider && !arms, moving = f->gearPos > 0.02f && f->gearPos < 0.98f;
+    u32 st = 1 | c->flaps << 1 | c->gearDown << 4 | moving << 5 | c->brake << 6 | c->airbrake << 7 | f->winch << 8 | (litT ? lit + 1 : 0) << 9 | arms << 13;
     if (st == keyState) return;
     keyState = st;
     const struct { const char *s; int ink, lamp; } k[6] = {
         {"MAP", P_CREAM, 0}, {"VIEW", P_CREAM, 0},
-        {g ? "CABLE" : "FLAP ^", g ? (f->winch ? P_CREAM : P_FAINT) : a->flapSteps ? P_CREAM : P_FAINT, g && f->winch ? P_GREEN : 0},
-        {g ? "" : "FLAP ~", a->flapSteps ? P_CREAM : P_FAINT, c->flaps ? P_AMBER : 0},
+        {arms ? "ARMS ^" : g ? "CABLE" : "FLAP ^", arms ? P_CREAM : g ? (f->winch ? P_CREAM : P_FAINT) : a->flapSteps ? P_CREAM : P_FAINT, g && f->winch ? P_GREEN : 0},
+        {arms ? "ARMS ~" : g ? "" : "FLAP ~", arms || a->flapSteps ? P_CREAM : P_FAINT, c->flaps && !arms ? P_AMBER : 0},
         {"GEAR", a->retract ? P_CREAM : P_FAINT, !a->retract ? 0 : moving ? P_AMBER : c->gearDown ? P_GREEN : 0},
         {"BRAKE", P_CREAM, c->brake || c->airbrake ? P_RED : 0}};
     for (int i = 0; i < 6; i++) {

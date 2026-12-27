@@ -28,6 +28,7 @@ typedef struct {
     s32 r[3], u[3], b[3];               // right / up / back in world space, 4.12
     s32 mx, my, mz;                     // position in whole metres
     int fovScale;                       // 4096 = normal lens
+    s32 side[3], top[3];                // right and up without the bank: for pictures that stand in the world
 } Camera;
 extern Camera cam;
 

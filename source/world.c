@@ -246,7 +246,7 @@ static int loaderMain(void *arg)
 {
     (void)arg;
     while (1) {
-        if (halt) { halt = 2; while (halt) cothread_yield_irq(IRQ_VBLANK); }
+        while (halt) { if (halt == 1) halt = 2; cothread_yield_irq(IRQ_VBLANK); }        // (let go and stopped again at once: say so once more)
         if (errand) { errand(); errand = NULL; }
         Job *j = NULL;
         for (int i = 0; i < NJOB; i++) if (job[i].state == J_QUEUED && (!j || (s32)(job[i].seq - j->seq) < 0)) j = &job[i];
@@ -257,7 +257,7 @@ static int loaderMain(void *arg)
 }
 
 // ---------------------------------------------------------------- start-up
-bool worldInit(void)
+__attribute__((cold)) bool worldInit(void)
 {
     u32 hdr[6];
     fd = open("nitro:/world.bin", O_RDONLY);
@@ -301,7 +301,7 @@ bool worldInit(void)
     return true;
 }
 
-bool worldStart(void)                                       // once everything else has its memory: the ring takes a share of the rest
+__attribute__((cold)) bool worldStart(void)                                       // once everything else has its memory: the ring takes a share of the rest
 {
     for (ringSize = 4 << 20; ringSize >= 256 << 10; ringSize >>= 1) {
         void *volatile spare = malloc(ringSize + (56 << 10));       // leave some for files, the hangar and the C library (volatile: or the compiler does away with the whole test)
@@ -318,15 +318,20 @@ bool worldStart(void)                                       // once everything e
     return loader > 0;
 }
 
+void worldStop(void)                                        // the loader finishes what it is doing, and stands still
+{
+    halt = 1;
+    cothread_send_signal(SIG_WORK);
+    while (halt != 2) cothread_yield_irq(IRQ_VBLANK);
+}
+
 void worldShare(bool lend)
 {
     static u32 whole;
     if (!whole) whole = ringSize;
     u32 want = lend && whole > 1 << 20 && whole <= 2 << 20 ? whole >> 1 : whole;    // (a DSi has plenty)
     if (want == ringSize) return;
-    halt = 1;
-    cothread_send_signal(SIG_WORK);
-    while (halt != 2) cothread_yield_irq(IRQ_VBLANK);
+    worldStop();
     free(ring);
     while (!(ring = memalign(32, want))) want >>= 1;
     ringSize = ringHead = want;

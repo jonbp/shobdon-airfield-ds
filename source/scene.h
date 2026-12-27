@@ -54,9 +54,11 @@ void cloudsDraw(void);
 bool cloudNear(float x, float z, float *cx, float *cz, float *size);         // the closest cloud, if there is one within a few miles
 void airfieldsDraw(void);
 void nightLights(void);                 // towns and villages after dark
+void sceneSun(u16 colour);              // the light on the models; 0: as it should be
 void aircraftDraw(const Flight *f, int type, bool shadow);
 void landmarkDraw(int model, float x, float y, float z, float heading);        // buildings: four times the scale of the aircraft
-void foeDraw(int model, float x, float y, float z, fvec r, fvec u, fvec f, bool props);      // a raider
+void loadModelMatrix(float x, float y, float z, fvec r, fvec u, fvec f);      // 1.0 = 4 m
+void foeDraw(int model, float x, float y, float z, fvec r, fvec u, fvec f, bool props, int alpha);      // somebody else's aircraft; -1 and down: the types that come from the card, if it is the one the player has; alpha: 31 = solid
 bool craftHold(int slot, int ac);        // flying together: keeps the model of another player's aircraft in memory; slot 0..3
 void craftDrop(void);
 void shipDraw(int slot, int ac, bool up, float x, float y, float z, fvec r, fvec u, fvec f, bool props, float ground);        // ground: its height below, or 1e9 when that is far down

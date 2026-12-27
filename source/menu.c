@@ -5,18 +5,20 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include "arms.h"
 #include "audio.h"
 #include "combat.h"
 #include "traffic.h"
 #include "game.h"
 #include "mp.h"
 #include "photo.h"
+#include "race.h"
 #include "save.h"
 #include "ui.h"
 
 enum { R_MISSION, R_AC, R_FIELD, R_RWY, R_SKY, R_WX, R_ASSIST, R_BUTTONS, NROW };
 enum { B_CONTROLS, B_FLY, B_LOG, B_OPTIONS };
-enum { PAGE_NONE, PAGE_CONTROLS, PAGE_OPTIONS, PAGE_FIELD, PAGE_HANGAR, PAGE_ICONS, PAGE_CREDITS, PAGE_LOG, PAGE_STAMPS };        // opened on top of the flight plan or the pause page
+enum { PAGE_NONE, PAGE_CONTROLS, PAGE_OPTIONS, PAGE_FIELD, PAGE_HANGAR, PAGE_ICONS, PAGE_CREDITS, PAGE_LOG, PAGE_STAMPS, PAGE_RACK };        // opened on top of the flight plan or the pause page
 static int sel = R_BUTTONS, bsel = B_FLY, page;
 static bool redraw, inMenu;
 static const char *const rowName[NROW - 1] = {"Mission", "Aircraft", "Airfield", "Runway", "Time", "Weather", "Handling"};
@@ -47,9 +49,10 @@ static void stars(int x, int y, int n, int max)
 }
 
 // ---------------------------------------------------------------- facts about the current plan
+static bool from26(void) { return setup.mission == M_CIRCUIT || raceOn(); }      // whatever the wind
 static bool locked(int r)                                   // fixed by the mission
 {
-    return (r == R_AC && setup.mission == M_SOAR) || (r == R_FIELD && !gameFieldOk(1)) || (r == R_RWY && setup.mission == M_CIRCUIT);
+    return (r == R_AC && setup.mission == M_SOAR) || (r == R_FIELD && !gameFieldOk(1)) || (r == R_RWY && from26());
 }
 
 static int runwayText(char *b, int n, const Airfield *a, int end)
@@ -75,7 +78,7 @@ static void rowValue(int r, char *b, int n)
     case R_MISSION: snprintf(b, n, "%s", missions[setup.mission].name); break;
     case R_AC: snprintf(b, n, "%s", aircraft[setup.ac].name); break;
     case R_FIELD: snprintf(b, n, "%s", a->name); break;
-    case R_RWY: runwayText(b, n, a, setup.end); break;
+    case R_RWY: if (combatOn()) rackText(setup.ac, b, n); else runwayText(b, n, a, setup.end); break;
     case R_SKY: planTime(b, n); break;
     case R_WX: snprintf(b, n, "%s", weathers[setup.wx].name); break;
     case R_ASSIST: snprintf(b, n, "%s", assistName[setup.assist]); break;
@@ -118,7 +121,9 @@ static const char *help(char *h, int n)
     case R_AC:
         if (locked(sel)) return "Soaring is always flown in the ASK 21 glider.";
         if (combatOn()) return setup.ac == AC_TYPHOON ? "A Typhoon against Messerschmitts. Not very fair, but great fun." : setup.ac == AC_MUSTANG ? "Faster than the raiders, but they turn tighter. Dive, shoot and climb away." :
-                                setup.ac == AC_MOSQUITO ? "Four cannon in the nose: every hit counts double. Slow to turn, so aim early." : "What this mission was made for. Press *A* to see the other fighters.";
+                                setup.ac == AC_MOSQUITO ? "Four cannon in the nose: every hit counts double. Slow to turn, so aim early." : a->guns > 0 ? "What this mission was made for. Press *A* to see all the others." :
+                                a->glider ? "No engine, and yet it goes to war. Stay high, and let the weapons do the work." : a->mass > 20000 ? "It turns like a house, but it can carry anything, and take a lot of damage." :
+                                "It was never meant to fight, but anything can carry weapons. The raiders fly slower for it.";
         if (setup.field == gaveField && !gameFits(setup.ac, wantField)) snprintf(h, n, "It needs %d m of tarmac, so it flies from %s. Press *A* to see the whole hangar.", (int)a->runway, f->name);
         else snprintf(h, n, "%s Press *A* to see the whole hangar.", a->blurb);
         return h;
@@ -129,8 +134,8 @@ static const char *help(char *h, int n)
         snprintf(h, n, "%sPress *A* to choose from %d airfields on a map.", t2, numAirfields);
         return h;
     case R_RWY:
-        if (locked(sel)) return "The circuit at Shobdon is flown from runway 26.";
-        if (combatOn()) return "You start in the air. The runway only sets which way you are facing.";
+        if (locked(sel)) return raceOn() ? "The race starts from runway 26, whatever the wind." : "The circuit at Shobdon is flown from runway 26.";
+        if (combatOn()) { snprintf(h, n, "%d of %d kg. Press *A* to choose what hangs under the wings.", rackLoad(setup.ac, -1), rackCarry(setup.ac)); return h; }
         if (setup.sky == 3 && f->rw[setup.end >> 1].grass) return "Grass runways have no lights. Choose tarmac to see the runway at night.";
         runwayWind(h, n);
         return h;
@@ -155,6 +160,10 @@ static const char *help(char *h, int n)
         if (bsel == B_LOG) return "Your hours and landings, and a passport with a stamp for every airfield. *X* opens it too.";
         if (bsel == B_OPTIONS) return "Music, flying tips, radio calls, the D-pad, engine failures and the credits.";
     }
+    if (raceOn() && raceBest(setup.ac)) {
+        snprintf(h, n, "Two laps, all turns to the left. Your best in this aircraft: %s. Cups won: %d.", raceClock(t, sizeof t, raceBest(setup.ac)), raceBook.cups);
+        return h;
+    }
     return missions[setup.mission].brief;
 }
 
@@ -173,7 +182,7 @@ static void controlsDraw(void)                              // only what this ai
     bool wheel = !setup.assist && !a->fbw;
     cstep = lens || wheel || setup.assist == 2 || (guns && a->jets) ? 10 : 11;   // (the longest lists)
     key("*D-pad*", setup.invert ? "Up: nose up. Down: nose down." : "Down: nose up. Up: nose down.");
-    if (guns) { key("*A*", "Hold to fire the guns"); key("*B*", "Hold to look at the raider"); key("Tap *B*", "Follow another raider"); }
+    if (guns) { key("*A*", "Hold to fire"); key("*B*", "Hold to look at the raider"); key("Tap *B*", "Follow another raider"); }
     else if (a->glider) { key("*A*", "Let go of the winch cable"); key("*B*", "Hold for airbrakes and brake"); }
     else { key("*A* / *B*", "More / less power"); key("*B*", "On the ground: brake"); }
     key("*L* / *R*", guns ? "Rudder: fine aiming" : a->glider ? "Rudder. Use it in every turn." : "Rudder. Steers on the ground.");
@@ -194,7 +203,7 @@ static void controlsDraw(void)                              // only what this ai
     if (a->glider) key("*Left*", "Lock the airbrakes open / shut");
     else if (guns ? a->jets : true) key("*Left*", guns ? "Airbrakes open / shut" : a->jets ? "Brake. In the air: airbrakes" : "Parking brake on / off");
     if (wheel) key("*L* / *R*", "Trim: nose down / up");
-    key("*A* / *B*", mpOn ? "Flare / smoke. On the map: zoom" : "With the map open: zoom");
+    key("*A* / *B*", mpOn ? "Flare / smoke. On the map: zoom" : guns ? "Next / last weapon. Map: zoom" : "With the map open: zoom");
     if (cy < 157) uiText(8, 158, "The panel's keys and lever work by touch.", K_DIM);
     uiButton(78, 169, 100, 22, "*B* Back", true);
     uiButton(184, 169, 68, 22, "*A* Icons", false);
@@ -214,7 +223,7 @@ static void iconsDraw(void)                                 // the key to the ba
         uiText(x + 18, y, key[i].is, K_WHITE);
     }
     uiRect(8, 146, 240, 1, K_BAR);
-    uiText(8, 152, "Amber: something to remember. Red: danger.", K_DIM);
+    uiText(8, 152, raceOn() ? "Race: place, time and a square for every hoop." : "Amber: something to remember. Red: danger.", K_DIM);
     uiButton(78, 169, 100, 22, "*B* Back", true);
 }
 
@@ -263,6 +272,63 @@ static void creditsDraw(void)                               // the licences of t
     credit("Running in", isDSiMode() ? "DSi mode, 134 MHz" : "DS mode, 67 MHz");
     uiText(8, 158, "Not connected with the airfield or Nintendo.", K_DIM);
     uiButton(78, 169, 100, 22, "*B* Back", true);
+}
+
+// ---------------------------------------------------------------- choosing weapons
+// The wings from the front with a box for each place.  Both wings are always loaded alike: Left and Right choose the pair, Up and Down what hangs there.
+static int rsel;
+static const u8 armInk[NUM_ARM] = {K_SHADE, K_DIM, K_DIM, K_DIM, K_WHITE, K_WHITE, K_DIM, K_DIM, K_RED, K_GREEN, K_AMBER, K_SKY, K_ROUTE};
+static const char armBox[NUM_ARM][5] = {"", "Gun", "Can", "Rkt", "Hom", "Swm", "Bmb", "Min", "Las", "Pla", "Tes", "Ice", "Hole"};
+static int rackX(int k, int side) { return 128 + side * (30 + k * 27) - 12; }
+static void rackDraw(void)
+{
+    char b[48];
+    int ac = setup.ac, n = rackPairs(ac), load = rackLoad(ac, -1), carry = rackCarry(ac), now = racks[ac][rsel];
+    snprintf(b, sizeof b, "%s", aircraft[ac].name);
+    backdrop("Weapons", b);
+    uiRect(rackX(n - 1, -1) - 4, 36, rackX(n - 1, 1) - rackX(n - 1, -1) + 33, 3, K_LINE);      // the wings
+    for (int r = -9; r <= 9; r++) { int w = (int)fSqrt(90 - r * r); uiRect(128 - w, 37 + r, w * 2, 1, r < -3 ? K_SKY : K_LINE); }
+    for (int k = 0; k < n; k++) for (int s = -1; s <= 1; s += 2) {
+        int a = racks[ac][k], x = rackX(k, s);
+        uiRect(x + 11, 39, 2, 4, K_LINE);
+        uiRect(x, 43, 25, 15, k == rsel ? K_BAR : K_DARK);
+        if (a) { uiRect(x + 3, 45, 19, 2, armInk[a]); uiText(x + 13 - uiWidth(armBox[a]) / 2, 49, armBox[a], K_WHITE); }
+        uiFrame(x, 43, 25, 15, k == rsel ? K_GOLD : K_SHADE);
+    }
+    uiRect(8, 63, 152, 5, K_SHADE);
+    uiRect(9, 64, 150 * load / carry, 3, load > carry * 9 / 10 ? K_AMBER : K_GREEN);
+    snprintf(b, sizeof b, "%d of %d kg", load, carry);
+    uiText(248 - uiWidth(b), 62, b, K_WHITE);
+    for (int a = 0; a < NUM_ARM; a++) {
+        int x = a < 7 ? 6 : 130, y = 72 + a % 7 * 11;
+        bool ok = rackFits(ac, rsel, a);
+        if (a == now) uiRect(x - 2, y - 2, 122, 11, K_BAR);
+        uiRect(x + 1, y + 1, 4, 5, armInk[a]);
+        uiText(x + 9, y, arms[a].name, a == now ? K_GOLD : ok ? K_WHITE : K_DIM);
+        if (a) { snprintf(b, sizeof b, "%d", arms[a].kg * 2); uiText(x + 116 - uiWidth(b), y, b, ok ? K_DIM : K_RED); }
+    }
+    uiWrap(8, 150, 240, arms[now].what, K_WHITE);
+    uiButton(78, 171, 100, 20, "*B* Done", true);
+    uiFlush(0, 0, 256, 192);
+}
+static void rackOpen(void) { page = PAGE_RACK; rsel = 0; uiSubPalette(); rackDraw(); }
+static void rackFrame(u32 down, u32 rep, const touchPosition *t)
+{
+    int ac = setup.ac, n = rackPairs(ac), old = rsel, was = racks[ac][rsel], d = (rep & KEY_DOWN) ? 1 : (rep & KEY_UP) ? -1 : 0;
+    bool back = down & (KEY_A | KEY_B | KEY_START);
+    if (rep & KEY_RIGHT) rsel = (rsel + 1) % n;
+    if (rep & KEY_LEFT) rsel = (rsel + n - 1) % n;
+    if (d) { int a = was; do a = (a + d + NUM_ARM) % NUM_ARM; while (!rackFits(ac, rsel, a)); racks[ac][rsel] = a; }
+    if (down & KEY_TOUCH) {
+        if (t->py >= 169) back = true;
+        else if (t->py < 61) { for (int k = 0; k < n; k++) for (int s = -1; s <= 1; s += 2) if (t->px >= rackX(k, s) && t->px < rackX(k, s) + 27) rsel = k; }
+        else if (t->py >= 70 && t->py < 147) {
+            int a = (t->py - 70) / 11 + (t->px >= 127 ? 7 : 0);
+            if (a < NUM_ARM && rackFits(ac, rsel, a)) racks[ac][rsel] = a; else audioPlay(SND_THUD, 50);
+        }
+    }
+    if (back) { page = PAGE_NONE; redraw = true; tick(); }
+    else if (rsel != old || racks[ac][rsel] != was) { tick(); rackDraw(); }
 }
 
 // ---------------------------------------------------------------- choosing an airfield on the map
@@ -424,7 +490,7 @@ static void hangarFacts(void)
     uiTextBig(8, 1, "Hangar", K_GOLD);
     if (hangarNo) snprintf(b, sizeof b, "%s", hangarNo);
     else if (move) snprintf(b, sizeof b, "flies from %s", airfields[gameBase(setup.ac)].name);
-    else snprintf(b, sizeof b, "%s", combatOn() ? "Fighters only" : groupName[a->group]);
+    else snprintf(b, sizeof b, "%s", combatOn() && mpOn ? "Fighters only" : raceOn() ? "Propellers only" : groupName[a->group]);
     uiText(248 - uiWidth(b), 6, b, hangarNo || move ? K_AMBER : K_WHITE);
     uiRect(0, 132, 256, 60, K_DARK); uiRect(0, 132, 256, 1, K_GOLD);
     uiWrap(8, 136, 240, a->blurb, K_WHITE);
@@ -473,7 +539,7 @@ static void hangarFrame(u32 down, u32 rep, const touchPosition *t)
         else if (t->py >= 20 && t->py < 20 + NUM_GROUP * CELL_H) {
             int i = hangarAt((t->py - 20) / CELL_H, CLAMP((t->px - 3) / CELL_W, 0, 4));
             if (i >= 0 && !gameAcOk(i)) {
-                hangarNo = combatOn() ? "That one has no guns" : aircraft[i].glider ? "Not in a glider" : "The runway is too short for it";
+                hangarNo = combatOn() ? "Together: fighters only" : raceOn() ? "Propellers only" : aircraft[i].glider ? "Not in a glider" : "The runway is too short for it";
                 audioPlay(SND_THUD, 50);
                 hangarFacts();
                 uiFlush(0, 0, 256, 20);
@@ -588,6 +654,7 @@ bool pageFrame(u32 down, u32 rep, const touchPosition *t)
     if (!page) return false;
     if (page == PAGE_FIELD) { fieldFrame(down, rep, t); return true; }
     if (page == PAGE_HANGAR) { hangarFrame(down, rep, t); return true; }
+    if (page == PAGE_RACK) { rackFrame(down, rep, t); return true; }
     bool back = down & (KEY_B | KEY_START), draw_ = false;
     if ((down & KEY_TOUCH) && t->py >= 167 && t->px > 70 && t->px < 180) back = true;
     bool more = (down & KEY_TOUCH) && t->py >= 167 && t->px >= 180;         // the button on the right, if there is one
@@ -638,7 +705,7 @@ static void draw(void)
         int y = ROW_Y + r * ROW_H;
         bool on = r == sel, fix = locked(r);
         if (on) uiRect(4, y, 248, ROW_H - 1, K_BAR);
-        uiText(10, y + 4, rowName[r], on ? K_GOLD : K_DIM);
+        uiText(10, y + 4, r == R_RWY && combatOn() ? "Weapons" : rowName[r], on ? K_GOLD : K_DIM);
         rowValue(r, b, sizeof b);
         uiText(88, y + 4, b, fix ? K_DIM : K_WHITE);
         if (fix) uiText(246 - uiWidth("fixed"), y + 4, "fixed", K_DIM);
@@ -663,7 +730,7 @@ static void settle(void)                                    // an airfield with 
     if (!combatOn() && !gameFits(setup.ac, f)) f = gameBase(setup.ac);
     gaveField = f == wantField ? -1 : f;
     setup.field = f;
-    if (setup.mission != M_CIRCUIT) setup.end = gameAutoEnd();
+    setup.end = from26() ? 1 : gameAutoEnd();
 }
 static int keepAc = -1, keepWx = -1;                        // what the player had chosen before a mission that could not have it took over
 static void changeAc(int ac) { setup.ac = ac; keepAc = -1; settle(); }
@@ -674,12 +741,11 @@ static void change(int r, int d)
     case R_MISSION:
         setup.mission = (setup.mission + d + NUM_MISSION) % NUM_MISSION;
         if (keepAc >= 0) setup.ac = keepAc, keepAc = -1;
-        if (keepWx >= 0 && (was == M_SOAR || (was >= M_FIGHT && was <= M_RAIDS))) setup.wx = keepWx, keepWx = -1;
+        if (keepWx >= 0 && (was == M_SOAR || isFight(was))) setup.wx = keepWx, keepWx = -1;
         if (setup.mission == M_SOAR || combatOn()) keepWx = setup.wx;
         if (setup.mission == M_SOAR) setup.wx = 2;
         if (!gameAcOk(setup.ac)) { keepAc = setup.ac; setup.ac = setup.mission == M_SOAR ? AC_GLIDER : combatOn() ? AC_SPITFIRE : AC_CESSNA; }
         settle();
-        if (setup.mission == M_CIRCUIT) setup.end = 1;
         break;
     case R_AC:
         int i = acNext(setup.ac, d);
@@ -705,7 +771,7 @@ static void change(int r, int d)
         setup.sky = setup.now ? gameSkyNow() : s;
         break;
     }
-    case R_WX: setup.wx = (setup.wx + d + NUM_WEATHER) % NUM_WEATHER; if (setup.mission != M_CIRCUIT) setup.end = gameAutoEnd(); break;
+    case R_WX: setup.wx = (setup.wx + d + NUM_WEATHER) % NUM_WEATHER; if (!from26()) setup.end = gameAutoEnd(); break;
     case R_ASSIST: setup.assist = (setup.assist + d + 3) % 3; break;
     }
 }
@@ -726,8 +792,7 @@ void planCheck(void)                                        // every number is w
     wantField = setup.field; gaveField = -1;
     settle();
     const Airfield *a = &airfields[setup.field];
-    if (setup.mission == M_CIRCUIT) setup.end = 1;
-    else if (end < a->nrw * 2 && (combatOn() || gameLong(setup.ac, &a->rw[end >> 1]))) setup.end = end;
+    if (!from26() && end < a->nrw * 2 && (combatOn() || gameLong(setup.ac, &a->rw[end >> 1]))) setup.end = end;
     if (setup.now) setup.sky = gameSkyNow();
 }
 
@@ -777,6 +842,7 @@ bool menuFrame(u32 down, u32 rep, const touchPosition *t)
         pageOpen(press == B_CONTROLS ? PAGE_CONTROLS : press == B_LOG ? PAGE_LOG : PAGE_OPTIONS);
         return false;
     }
+    if ((pick || d) && sel == R_RWY && combatOn()) { tick(); rackOpen(); return false; }
     if (pick && sel == R_FIELD && !locked(sel)) { tick(); fieldOpen(); return false; }
     if (pick && sel == R_AC && !locked(sel)) { tick(); hangarOpen(); return false; }
     if (pick) d = 1;
@@ -801,11 +867,13 @@ static void pauseDraw(void)
     else if (mpOn) snprintf(b, sizeof b, "The others fly on, and so does your aircraft.");
     else if (fl.winch) snprintf(b, sizeof b, "Now: climbing on the winch");
     else if (combatOn() && !fight.wave) snprintf(b, sizeof b, "The raiders are on their way");
+    else if (setup.mission == M_SHIP) snprintf(b, sizeof b, "%d of %d gas cells on fire", fight.down, fight.total);
     else if (setup.mission == M_RAIDS) snprintf(b, sizeof b, "Raid %d, %d points, best so far %d", fight.wave, fight.score, fight.best);
     else if (setup.mission == M_DEFEND) snprintf(b, sizeof b, "Raid %d of %d, %d hangars left", fight.wave, fight.waves, fight.standing);
     else if (setup.mission == M_ESCORT) snprintf(b, sizeof b, "Raid %d of %d, Dakota %d%%", fight.wave, fight.waves, 100 - (int)(fight.pal + 0.5f));
     else if (photoOn()) snprintf(b, sizeof b, "%d of %d places in your album", photoCount(), NUM_SIGHT);
     else if (combatOn()) snprintf(b, sizeof b, "Raid %d of %d, %d of %d shot down", fight.wave, fight.waves, fight.down, fight.total);
+    else if (raceOn() && !raceDone() && raceTime() > 0) snprintf(b, sizeof b, "Lap %d of 2, and you are number %d of %d", raceLap(), raceRank(), RACE_FIELD);
     else if (tgt.on) {
         float dx = tgt.x - (float)fl.x, dz = tgt.z - (float)fl.z, d = fSqrt(dx * dx + dz * dz) / 185.2f;
         snprintf(b, sizeof b, "Next: %s, %d.%d nm away", tgt.name, (int)d / 10, (int)d % 10);
@@ -873,6 +941,8 @@ static const char *crashAdvice(char *b, int n)
 static const char *fightAdvice(void)
 {
     int acc = fight.shots ? fight.hits * 100 / fight.shots : 0;
+    if (setup.mission == M_SHIP && fl.crash == CRASH_TRAFFIC) return "It is even bigger than it looks. Turn away in good time.";
+    if (setup.mission == M_SHIP && !fight.won) return "Shoot up its hangar first, and no more fighters will come. Bombs and rockets are best against the gas cells.";
     if (!result.landed && fl.crash != CRASH_SHOT) return "Watch your height: it is easy to forget the ground when you are chasing someone.";
     if (!result.landed) return "You bailed out safely. When someone is behind you, turn hard and keep turning.";
     if (fight.lost) return setup.mission == M_ESCORT ? "Stay near the Dakota and go for whoever is attacking it. A few hits are enough to make them turn on you instead." : "Meet the bombers early. Even a damaged one misses its target.";
@@ -953,6 +1023,32 @@ static void sharedResult(void)                              // the score of a fi
     resultButtons();
 }
 
+static void raceResult(void)
+{
+    char b[96], t[16];
+    const char *who;
+    int time, behind, me = 0, y = 53;
+    uiCentre(20, result.line, K_WHITE, true);
+    uiText(30, 41, "Aircraft", K_GOLD); uiText(118, 41, "Time", K_GOLD); uiText(178, 41, "At the finish", K_GOLD);
+    for (int i = 0; i < RACE_FIELD; i++, y += 11) {
+        bool mine = raceRow(i, &who, &time, &behind);
+        int k = mine ? K_AMBER : K_WHITE;
+        if (mine) { me = i; uiRect(8, y - 2, 240, 11, K_BAR); }
+        snprintf(b, sizeof b, "%d", i + 1); uiText(14, y, b, k);
+        if (mine) snprintf(b, sizeof b, "You, %s", kindOf[setup.ac]); else snprintf(b, sizeof b, "%s", who);
+        uiText(30, y, b, k);
+        uiText(118, y, raceClock(t, sizeof t, time), k);
+        if (behind) snprintf(b, sizeof b, "+%d.%d s", behind / 10, behind % 10); else snprintf(b, sizeof b, "first");
+        uiText(178, y, b, k);
+    }
+    uiRect(0, 120, 256, 1, K_BAR);
+    snprintf(b, sizeof b, raceRecord ? "*Your best time in this aircraft!*" : "Your best in this aircraft: %s", raceClock(t, sizeof t, raceBest(setup.ac)));
+    uiText(12, 124, b, K_WHITE);
+    if (raceBook.cups) { snprintf(b, sizeof b, "Cups won: %d", raceBook.cups); uiText(244 - uiWidth(b), 124, b, K_AMBER); }
+    uiWrap(12, 137, 234, me == 0 ? setup.assist ? "Ready for more? Try another aircraft, or Handling with less help." : "Ready for more? Try another aircraft: everyone gets a fair start." :
+           me < 3 ? "So close! Begin each turn early, to leave the hoop already facing the next one." : "Keep full power on, hold your height, and begin each turn before you reach the hoop.", K_WHITE);
+}
+
 void resultEnter(void)
 {
     uiSubPalette();
@@ -972,6 +1068,9 @@ void resultEnter(void)
         if (raids) {
             resultLine("Best so far", fight.record ? "a new best!" : NULL, true, "%d", fight.best);
             resultLine("Raiders down", NULL, true, "%d in %d raid%s", fight.down, fight.wave, fight.wave == 1 ? "" : "s");
+        } else if (setup.mission == M_SHIP) {
+            resultLine("Gas cells on fire", NULL, true, "%d of %d", fight.down, fight.total);
+            resultLine("Fighters down", NULL, true, "%d", fight.score);
         } else resultLine("Raiders down", fight.down == fight.total ? "all of them" : NULL, true, "%d of %d", fight.down, fight.total);
         if (setup.mission == M_DEFEND) resultLine("Hangars standing", fight.standing == NUM_HANGAR ? "all of them" : NULL, true, "%d of %d", fight.standing, NUM_HANGAR);
         if (setup.mission == M_ESCORT) resultLine("Dakota", fight.pal < 1 ? "not a scratch" : fight.lost ? "lost" : NULL, !fight.lost, "%d%%", 100 - (int)(fight.pal + 0.5f));
@@ -980,7 +1079,8 @@ void resultEnter(void)
         resultLine("Flight time", NULL, true, "%d:%02d", r->seconds / 60, r->seconds % 60);
         uiRect(0, 127, 256, 1, K_BAR);
         uiWrap(12, 131, 234, fightAdvice(), K_WHITE);
-    } else if (r->landed && photoOn()) {                    // the album
+    } else if (r->race) raceResult();
+    else if (r->landed && photoOn()) {                      // the album
         uiCentre(20, r->line, K_WHITE, true);
         for (int i = 0; i < NUM_SIGHT; i++) {
             int y = 38 + i * 10;
