@@ -36,9 +36,12 @@ On *Realistic*, hold Y and press L (nose down) or R (nose up) to trim. The speed
 keeps with the D-pad released. The A320 and the Typhoon have no trim wheel: their computers hold the flight path instead, and will not
 let you stall.
 
+An amber marker shows the way to the next hoop, runway or raider: over it when it is in view, otherwise at the edge of the screen on
+the side to turn to, with the number of degrees to turn.
+
 The airliners need long runways, so they start from larger airfields. Jets answer slowly: line up about six kilometres out.
 
-In *Sightseeing*, follow the arrow to a landmark, hold Y to raise the camera and press A to take the picture.
+In *Sightseeing*, follow the marker to a landmark, hold Y to raise the camera and press A to take the picture.
 
 Settings, photographs and best scores last until you switch the console off.
 

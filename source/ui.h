@@ -26,7 +26,7 @@ int uiSplit(const char *s, int w, char line[][64], int max);  // same wrapping, 
 void uiButton(int x, int y, int w, int h, const char *s, bool hot);
 
 // Top screen.  Each box owns a fixed block of tiles and is redrawn only when its key text changes.
-enum { HB_SPEED, HB_STATE, HB_HEAD, HB_TALLY, HB_ALT, HB_NAV, HB_TAGS, HB_WARN, HB_MSG, HB_RADIO, HB_KEYS, HB_NAME, HB_FOOT, HB_COUNT };
+enum { HB_SPEED, HB_STATE, HB_HEAD, HB_TALLY, HB_ALT, HB_NAV, HB_TAGS, HB_WARN, HB_MSG, HB_RADIO, HB_KEYS, HB_NAME, HB_FOOT, HB_MARK, HB_COUNT };
 enum { H_WHITE = 1, H_AMBER, H_GREEN, H_RED, H_GOLD, H_PANEL, H_BAR, H_DIM, H_EDGE };
 bool hudBegin(int box, const char *key);                    // false if the box already shows this
 void hudHide(int box);
@@ -38,5 +38,6 @@ void hudIcon(int x, int y, int icon, int ink);              // 8 high, up to 11 
 void uiIcon(int x, int y, int icon, int c);                 // the same on the touch screen
 int iconWidth(int icon);
 void hudArrow(int x, int y, int dir, int ink);              // 9 x 9; dir 0..7 clockwise, 0 = straight ahead
-void hudMarker(int x, int y);                               // "it's here" chevron with its tip at (x, y); x < 0 hides it
+enum { MARK_NONE, MARK_HERE, MARK_UP, MARK_LEFT, MARK_RIGHT };
+void hudMark(int kind, int x, int y, const char *s);        // the way to go: a chevron with its tip at (x, y), or an arrow against the left or right edge at height y, with a few letters
 void hudCommit(void);
