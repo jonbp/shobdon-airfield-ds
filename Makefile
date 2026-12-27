@@ -27,5 +27,9 @@ $(ARM7ELF): $(wildcard arm7/*.c) Makefile
 # the Credits page tells when and from what the ROM was built: build.sh passes the last two
 $(BUILDDIR)/source/version.c.o: CFLAGS += -DBUILD_ID='"$(BUILD_ID)"' -DBLOCKSDS_VERSION='"$(BLOCKSDS_VERSION)"'
 $(BUILDDIR)/source/version.c.o: FORCE
+
+# Small rather than fast where nobody can tell: whatever the program does not need holds scenery (worldStart() in source/world.c)
+SMALL := menu lobby demo coach photo game bail panel
+$(SMALL:%=$(BUILDDIR)/source/%.c.o): CFLAGS += -Os
 .PHONY: FORCE
 FORCE:
