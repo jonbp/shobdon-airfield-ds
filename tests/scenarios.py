@@ -406,12 +406,12 @@ SCEN["stunts_low"] = start(0, 1, 0, 1) + "takeoff 28 262.7 3000\nhold L+R+RIGHT\
 
 # The title screen left alone: the picture for three seconds, then scene after scene, that nobody crashes in, and the picture never comes back;
 # and START works at any moment, with the plan as it was.  (In parts, each beginning at another scene, so that they can run side by side.)
-SCENES = 18
+SCENES = 18                                                  # (luck: the seed for their light and weather; left alone, it comes from the clock)
 def demo(i):
     return f"until scene 4 == {i} 1500\nuntil titleAt 4 == 0 400\n"
 PLAN = "press START\nuntil g_state 4 == 1 900\nuntil landDark 4 == 0 1\nuntil scene 4 == -1 1\nuntil setup+4 4 == 1 1\nuntil setup+16 4 == 1 1\nuntil fl+200 4 == 0 1\n"
 for part in range(SCENES // 3):
-    SCEN[f"title_demo{part + 1}"] = f"wait 60\npoke turn 4 {part * 3}\n" + "".join(
+    SCEN[f"title_demo{part + 1}"] = f"wait 60\npoke turn 4 {part * 3}\npoke luck 4 {part + 1}\n" + "".join(
         demo(i % SCENES) + f"until titleScene 1 == 1 1\nnever fl+200 4 != 0 240\nuntil dbgFps 4 > 57 1\nshot scene{i % SCENES}\nuntil small 4 == 10 1\nnever fl+200 4 != 0 240\nuntil dbgFps 4 > 57 1\n"
         for i in range(part * 3, part * 3 + 4)) + PLAN
 SCEN["title_start"] = "wait 60\nuntil titleAt 4 == 1 200\npoke turn 4 4\n" + demo(4) + "wait 200\n" + PLAN + "wait 30\nshot menu\npress START\nuntil g_state 4 == 2 900\ntakeoff 28 262.7 3000\nuntil fl+200 4 == 0 1\npeek dbgFps 4 fps\n"

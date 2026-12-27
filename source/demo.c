@@ -1,6 +1,7 @@
 // Scenes for the title screen, one after the other, as arcade games had them.  Nothing in them is animated: the flight model flies our aircraft,
 // on Easy, combat.c flies the others, and a scene is only who starts where, what is done with the stick, and where the camera is.
 #include <string.h>
+#include <time.h>
 #include "audio.h"
 #include "combat.h"
 #include "demo.h"
@@ -12,7 +13,6 @@ enum { PASS, SPOT, ROUND, WITH, RAID };
 enum { US, RAIDER, DAKOTA };
 typedef struct {
     int ac;                             // -1: just the scenery
-    int sky;
     float secs;
     float x, high, z, heading, speed;   // m, m above the airfield (0 = rolling on the runway), degrees, m/s
     bool land;                          // wheels and flaps down, little power
@@ -28,40 +28,40 @@ typedef struct {
 
 #define RW26 262.7f                     // the threshold is at (404, -48); the hangars are on the north side, at z = -220 to -250
 static const Scene scenes[] = {
-    {.ac = -1, .sky = 1, .secs = 11, .cam = PASS, .a = {1000, 150, 230}, .b = {190, 32, 10}, .c = {20, 0, -120}, .name = "Shobdon Airfield", .what = "Herefordshire"},
-    {.ac = AC_CHIPMUNK, .sky = 1, .secs = 9, .x = 290, .high = 34, .z = -290, .heading = RW26, .speed = 46,
+    {.ac = -1, .secs = 11, .cam = PASS, .a = {1000, 150, 230}, .b = {190, 32, 10}, .c = {20, 0, -120}, .name = "Shobdon Airfield", .what = "Herefordshire"},
+    {.ac = AC_CHIPMUNK, .secs = 9, .x = 290, .high = 34, .z = -290, .heading = RW26, .speed = 46,
      .cam = PASS, .a = {30, 3, -148}, .b = {84, 6, -146}, .c = {62, 6, -178}, .name = "Control tower", .what = "Shobdon Information"},
-    {.ac = AC_CESSNA, .sky = 1, .secs = 10, .x = 262, .z = -29, .heading = RW26, .speed = 23, .move = {{1.5f, 0.6f}, {5, 0.25f}},
+    {.ac = AC_CESSNA, .secs = 10, .x = 262, .z = -29, .heading = RW26, .speed = 23, .move = {{1.5f, 0.6f}, {5, 0.25f}},
      .cam = SPOT, .a = {40, 2.5f, 24}, .b = {28}},
-    {.ac = -1, .sky = 1, .secs = 8, .cam = PASS, .a = {-62, 4, -250}, .b = {-34, 13, -176}, .c = {34, 6, -218}, .name = "Main hangar", .what = "Built in the war"},
-    {.ac = AC_SPITFIRE, .sky = 1, .secs = 13, .x = 1200, .high = 520, .z = 700, .heading = 290, .speed = 100,
+    {.ac = -1, .secs = 8, .cam = PASS, .a = {-62, 4, -250}, .b = {-34, 13, -176}, .c = {34, 6, -218}, .name = "Main hangar", .what = "Built in the war"},
+    {.ac = AC_SPITFIRE, .secs = 13, .x = 1200, .high = 520, .z = 700, .heading = 290, .speed = 100,
      .cam = WITH, .on = RAIDER, .a = {7, 3.5f, 24}, .b = {0.35f, 0, 1.2f}, .name = "Dogfight", .what = "Spitfire and Bf 109",
      .cast = {{CAST_109, {0, 3, 100}, 0, 100, 0.45f, 22}}, .hunt = 0.01f, .fire = 2.5f, .keep = 95},
-    {.ac = -1, .sky = 1, .secs = 8, .cam = PASS, .a = {12, 3, -160}, .b = {66, 4, -158}, .c = {42, 2, -188}, .name = "Clubhouse and cafe", .what = "A wartime hut"},
-    {.ac = AC_PITTS, .sky = 1, .secs = 15, .x = 700, .high = 330, .z = 420, .heading = 300, .speed = 58, .move = {{0.8f, 1, 0, true}, {14}},
+    {.ac = -1, .secs = 8, .cam = PASS, .a = {12, 3, -160}, .b = {66, 4, -158}, .c = {42, 2, -188}, .name = "Clubhouse and cafe", .what = "A wartime hut"},
+    {.ac = AC_PITTS, .secs = 15, .x = 700, .high = 330, .z = 420, .heading = 300, .speed = 58, .move = {{0.8f, 1, 0, true}, {14}},
      .cam = ROUND, .a = {60, 5, 15}, .b = {0, 2.5f}},
-    {.ac = -1, .sky = 1, .secs = 10, .cam = PASS, .a = {640, 75, -60}, .b = {-60, 40, 20}, .c = {-420, 0, 57}, .name = "Runway 26", .what = "On wartime concrete"},
-    {.ac = AC_SPITFIRE, .sky = 1, .secs = 15, .x = 997, .high = 180, .z = -341, .heading = RW26, .speed = 80,
+    {.ac = -1, .secs = 10, .cam = PASS, .a = {640, 75, -60}, .b = {-60, 40, 20}, .c = {-420, 0, 57}, .name = "Runway 26", .what = "On wartime concrete"},
+    {.ac = AC_SPITFIRE, .secs = 15, .x = 997, .high = 180, .z = -341, .heading = RW26, .speed = 80,
      .cam = RAID, .a = {-250, 8, -160}, .b = {190}, .name = "Air raid", .what = "Heinkels over Shobdon",
      .cast = {{CAST_HEINKEL, {0, -30, 260}, 0, 66, 0, 32, true}, {CAST_HEINKEL, {30, -16, 200}, 0, 66, 0, 16, true}}, .hunt = 0.01f, .fire = 8, .keep = 200},
-    {.ac = AC_TYPHOON, .sky = 2, .secs = 10, .x = 1500, .high = 420, .z = 300, .heading = 280, .speed = 190, .move = {{2.5f, 0, 1, true}, {7.6f}},
+    {.ac = AC_TYPHOON, .secs = 10, .x = 1500, .high = 420, .z = 300, .heading = 280, .speed = 190, .move = {{2.5f, 0, 1, true}, {7.6f}},
      .cam = ROUND, .a = {215, 9, 27}, .b = {0, 5}},
-    {.ac = AC_GLIDER, .sky = 1, .secs = 10, .x = 500, .high = 46, .z = -300, .heading = RW26, .speed = 27,
+    {.ac = AC_GLIDER, .secs = 10, .x = 500, .high = 46, .z = -300, .heading = RW26, .speed = 27,
      .cam = PASS, .a = {395, 4, -150}, .b = {330, 9, -140}, .c = {346, 4, -205}, .name = "Gliding club", .what = "Hangar and trailers"},
-    {.ac = AC_GLIDER, .sky = 2, .secs = 13, .x = 520, .high = 260, .z = 420, .heading = 285, .speed = 27, .move = {{0, 0, 0.35f}, {6, 0, 0}},
+    {.ac = AC_GLIDER, .secs = 13, .x = 520, .high = 260, .z = 420, .heading = 285, .speed = 27, .move = {{0, 0, 0.35f}, {6, 0, 0}},
      .cam = ROUND, .a = {120, 11, 22}, .b = {0, 4}},
-    {.ac = AC_SPITFIRE, .sky = 1, .secs = 14, .x = 3600, .high = 480, .z = 1500, .heading = 290, .speed = 71,
+    {.ac = AC_SPITFIRE, .secs = 14, .x = 3600, .high = 480, .z = 1500, .heading = 290, .speed = 71,
      .cam = ROUND, .on = DAKOTA, .a = {30, 9, 40}, .b = {0, 7}, .name = "Escort", .what = "A Dakota on its way home",
      .cast = {{CAST_109, {51, 2, -165}, 0, 96, 0, 12, true}, {CAST_DAKOTA, {32, -3, 14}, 0, 70, 0, 100}}, .hunt = 7.4f, .fire = 8, .keep = 90},
-    {.ac = -1, .sky = 1, .secs = 8, .cam = PASS, .a = {112, 10, -148}, .b = {172, 5, -194}, .c = {224, 3, -236}, .name = "Helicopter hangar", .what = "East apron"},
-    {.ac = AC_747, .sky = 0, .secs = 11, .x = 1500, .high = 620, .z = 900, .heading = 300, .speed = 105, .move = {{3, 0, 0.3f}, {7}},
+    {.ac = -1, .secs = 8, .cam = PASS, .a = {112, 10, -148}, .b = {172, 5, -194}, .c = {224, 3, -236}, .name = "Helicopter hangar", .what = "East apron"},
+    {.ac = AC_747, .secs = 11, .x = 1500, .high = 620, .z = 900, .heading = 300, .speed = 105, .move = {{3, 0, 0.3f}, {7}},
      .cam = ROUND, .a = {40, 9, 95}, .b = {0, 14}},
-    {.ac = AC_MUSTANG, .sky = 2, .secs = 10.5f, .x = 900, .high = 460, .z = 900, .heading = 250, .speed = 100,
+    {.ac = AC_MUSTANG, .secs = 10.5f, .x = 900, .high = 460, .z = 900, .heading = 250, .speed = 100,
      .cam = WITH, .on = US, .a = {4, 4, -19}, .b = {0.5f, 0, 1.5f}, .name = "Interception", .what = "Mustang and Heinkel",
      .cast = {{CAST_HEINKEL, {25, 12, 300}, 0.15f, 66, 0, 26}}, .hunt = 0.01f, .fire = 2, .keep = 170},
-    {.ac = AC_TWIN, .sky = 3, .secs = 10, .x = 650, .high = 27, .z = -80, .heading = RW26, .speed = 37, .land = true,
+    {.ac = AC_TWIN, .secs = 10, .x = 650, .high = 27, .z = -80, .heading = RW26, .speed = 37, .land = true,
      .cam = SPOT, .a = {285, 3, 6}, .b = {32}},
-    {.ac = AC_SPITFIRE, .sky = 1, .secs = 9, .x = 760, .high = 17, .z = -93, .heading = RW26, .speed = 125, .move = {{5.9f, 0.8f}, {7.2f, 0.5f, -0.8f}},
+    {.ac = AC_SPITFIRE, .secs = 9, .x = 760, .high = 17, .z = -93, .heading = RW26, .speed = 125, .move = {{5.9f, 0.8f}, {7.2f, 0.5f, -0.8f}},
      .cam = SPOT, .a = {60, 13, 42}, .b = {30}},
 };
 
@@ -69,6 +69,20 @@ static int scene = -1;                  // the one on show
 static int turn;                        // and the one after it
 static float at;                        // seconds into it
 static Setup plan;                      // the player's, while a scene is on
+
+// Every scene has its own light and weather, drawn by lot, and never those of the scene before
+static u32 luck;
+static u8 lastSky = 255, lastWx = 255;
+static int draw(int n) { luck = luck * 1664525u + 1013904223u; return (luck >> 16) % n; }
+static void drawLots(void)
+{
+    static const u8 light[8] = {0, 0, 1, 1, 1, 2, 2, 3};    // night less often: there is least to see
+    if (!luck) luck = (u32)time(NULL) * 2654435761u ^ g_vblanks;
+    int s, w;
+    do s = light[draw(8)]; while (s == lastSky);
+    do w = draw(NUM_WEATHER); while (w == lastWx || (s == 3 && weathers[w].vis));      // (and in the clear: rain at night is all black)
+    setup.sky = lastSky = s; setup.wx = lastWx = w;
+}
 
 static float since;                      // seconds since the raider was hit for the last time, or since its bombs began to fall
 static Actor prey, ours, hit;            // the raider, and whoever the camera is with; the raider when `since` began
@@ -160,7 +174,8 @@ void demoNext(void)
     const Scene *s = &scenes[scene];
     int cast = 0;
     while (cast < 3 && s->cast[cast].hp) cast++;
-    setup = (Setup){.mission = !cast ? M_FREE : s->cam == RAID ? M_DEFEND : M_FIGHT, .ac = s->ac < 0 ? AC_CESSNA : s->ac, .end = 1, .sky = s->sky, .assist = 2};
+    setup = (Setup){.mission = !cast ? M_FREE : s->cam == RAID ? M_DEFEND : M_FIGHT, .ac = s->ac < 0 ? AC_CESSNA : s->ac, .end = 1, .assist = 2};
+    drawLots();
     skySelect(setup.sky, setup.wx);
     gameStart();
     if (s->ac >= 0) {
@@ -174,6 +189,8 @@ void demoNext(void)
         fl.flapPos = s->land && a->flapSteps ? 1.0f / a->flapSteps : 0;
         if (s->high && a->retract && !s->land) { ct.gearDown = false; fl.gearPos = 0; }
     }
+    float low = (s->ac < 0 ? airfields[0].p0 : (float)fl.y) + 330;       // solid cloud stays above what we have come to see
+    if (wx.base && wx.base < low) { wx.top += low - wx.base; wx.base = low; }
     if (cast) combatStage(s->cast, cast);
     at = since = 0;
     hudDemo(s->name ? s->name : aircraft[s->ac].name, s->what ? s->what : aircraft[s->ac].role);
@@ -185,6 +202,8 @@ bool demoStep(int vb)
     const Scene *s = &scenes[scene];
     float dt = vb / 60.0f;
     at += dt;
+    weatherStep(&fl, dt);
+    fl.wind = (fvec){0, 0, 0}; fl.gustP = fl.gustQ = fl.lift = 0;       // for the eye only: a flight has to go where the camera is
     if (s->ac >= 0) {
         bool fire = false;
         ct.pitch = ct.roll = 0;
@@ -199,7 +218,6 @@ bool demoStep(int vb)
             fl.v.y -= fl.v.y * dt;
             fl.x += fl.v.x * dt; fl.y += fl.v.y * dt; fl.z += fl.v.z * dt;
         } else {
-            weatherStep(&fl, dt);
             gameFly(vb);
         }
         audioMuted = true;                                  // (there is music)
