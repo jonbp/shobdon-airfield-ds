@@ -4,8 +4,9 @@ A flight simulator for the Nintendo DS, based at Shobdon Airfield (EGBS) in Here
 the Welsh Marches, from the Cardigan Bay coast to Birmingham, streamed from the card at 60 frames a second.
 
 - **15 aircraft:** light aircraft, a glider, classics, airliners and four fighters, from an Ikarus C42 to a Boeing 747
-- **10 missions:** free flight, a first circuit, landing practice, a tour, soaring, sightseeing and four fighting missions
-- **28 airfields**, four times of day and eight kinds of weather
+- **11 missions:** free flight, a first circuit, landing practice, a tour, soaring, sightseeing, an engine failure and four fighting missions
+- **28 airfields**, four times of day (or whatever it is now) and eight kinds of weather
+- **A logbook** of your hours and landings, and a passport with a stamp for every airfield you have landed at
 - **2 to 4 players** over local wireless: free flight or a fight, with up to eight CPU pilots
 - Other aircraft in the circuit, radio calls, a moving map and working instruments on the touch screen
 
@@ -47,7 +48,23 @@ The airliners need long runways, so they start from larger airfields. Jets answe
 
 In *Sightseeing*, follow the marker to a landmark, hold Y to raise the camera and press A to take the picture.
 
-Settings, photographs and best scores last until you switch the console off.
+In *Engine failure*, the engine stops after a few seconds. Glide to the runway, or land in a field if you cannot reach it. For a
+surprise, set *Engine failures* to *Now and then* in *Options*: on some flights, at some point, the engine stops.
+
+Set *Time* to *Now* to have the light that Shobdon has at this moment. It goes by the clock in your console, which should show British
+time.
+
+## Logbook and saving
+
+*Logbook* in the flight plan, or X, shows your hours, landings and best landing in every aircraft, and your passport. An airfield gives
+its stamp for a full stop on one of its runways.
+
+Your flight plan, options, logbook, photographs and best score are kept in `ShobdonAirfieldDS.sav`, next to the game on the SD card. There
+is nothing to press: the game saves in the menus, after a flight, when you pause and when you take a picture. If you switch off in the
+middle of a flight, the flying time since the last of these is lost. If it cannot save, *Options* and *Logbook* say so at the top.
+
+In melonDS, saving needs an SD card, which is off by default. Under *Emu settings*, *DLDI*, tick *Enable DLDI (for homebrew)*, choose a
+file for the SD card image and set its size to 1 GB or more. Then start the game again.
 
 ## Flying together
 

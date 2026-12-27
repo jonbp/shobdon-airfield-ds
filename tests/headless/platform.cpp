@@ -1,4 +1,4 @@
-// Platform layer for the headless melonDS frontend (no internet, camera, mic or saves; local wireless between the consoles of one run).
+// Platform layer for the headless melonDS frontend (no internet, camera or mic; local wireless between the consoles of one run).
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -30,7 +30,8 @@ void SignalStop(StopReason r, void*) { printf("!! emulator stop, reason %d\n", (
 std::string GetLocalFilePath(const std::string& f) { return f; }
 FileHandle* OpenFile(const std::string& path, FileMode mode)
 {
-    return (FileHandle*)fopen(path.c_str(), (mode & Write) ? "wb+" : "rb");
+    FILE* f = (mode & Write) && !(mode & Preserve) ? nullptr : fopen(path.c_str(), (mode & Write) ? "rb+" : "rb");       // (an SD card keeps what is on it)
+    return (FileHandle*)(f || !(mode & Write) || (mode & NoCreate) ? f : fopen(path.c_str(), "wb+"));
 }
 FileHandle* OpenLocalFile(const std::string& path, FileMode mode) { return OpenFile(path, mode); }
 bool FileExists(const std::string& n) { FILE* f = fopen(n.c_str(), "rb"); if (f) fclose(f); return f; }
@@ -48,7 +49,7 @@ bool FileSeek(FileHandle* f, s64 o, FileSeekOrigin w)
 void FileRewind(FileHandle* f) { rewind((FILE*)f); }
 u64 FileRead(void* d, u64 s, u64 c, FileHandle* f) { return fread(d, s, c, (FILE*)f); }
 bool FileFlush(FileHandle* f) { return fflush((FILE*)f) == 0; }
-u64 FileWrite(const void* d, u64 s, u64 c, FileHandle* f) { return fwrite(d, s, c, (FILE*)f); }
+u64 FileWrite(const void* d, u64 s, u64 c, FileHandle* f) { u64 n = fwrite(d, s, c, (FILE*)f); fflush((FILE*)f); return n; }       // (the runner leaves without closing anything)
 u64 FileWriteFormatted(FileHandle* f, const char* fmt, ...)
 {
     va_list a; va_start(a, fmt); int r = vfprintf((FILE*)f, fmt, a); va_end(a); return r;

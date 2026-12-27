@@ -16,7 +16,7 @@ typedef struct {
     bool lost;                          // `won` only says that it is over: the hangars or the Dakota are gone
     int standing;                       // defending: hangars left
     float pal;                          // escort: damage to the Dakota, percent
-    int score, best;                    // endless raids; best since the DS was switched on
+    int score, best;                    // endless raids; the best ever (save.c)
     bool record;
 } Fight;
 extern Fight fight;

@@ -11,6 +11,7 @@
 #include "game.h"
 #include "mp.h"
 #include "photo.h"
+#include "save.h"
 #include "panel.h"
 #include "terrain.h"
 #include "traffic.h"
@@ -565,6 +566,7 @@ static void controls(float dt, u32 held, u32 down, const touchPosition *t)
 
 static void startFlight(void)
 {
+    if (setup.now && !mpOn) setup.sky = gameSkyNow();
     skySelect(setup.sky, setup.wx);
     gameStart();
     trafficStart();
@@ -599,6 +601,7 @@ int main(void)
 
     setup.ac = 1;
     setup.end = 1;
+    saveOpen(&view);
     skySelect(setup.sky, setup.wx);
     gameStart();
     titleEnter();
@@ -617,6 +620,7 @@ int main(void)
         int act = 0;
         u32 t0 = tMark = cpuGetTiming();
         worldFrame();
+        if (g_state != S_TITLE) saveStep(g_state == S_MENU || g_state == S_RESULT || (g_state == S_PAUSE && !mpOn));
         mark(T_STREAM);
 
         bool told = false;                                  // flying together: somebody else has decided what happens next
@@ -657,6 +661,7 @@ int main(void)
             menuBack = false;
             bool go = menuTogether ? lobbyFrame(down, rep, &t) : menuFrame(down, rep, &t);
             if (menuBack) {
+                saveFlush();                                // (the scenes on the title screen borrow the plan)
                 fade(0, -16);
                 veil = 0;
                 REG_BLDCNT = 0;

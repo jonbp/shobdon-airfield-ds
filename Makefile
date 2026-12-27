@@ -29,7 +29,7 @@ $(BUILDDIR)/source/version.c.o: CFLAGS += -DBUILD_ID='"$(BUILD_ID)"' -DBLOCKSDS_
 $(BUILDDIR)/source/version.c.o: FORCE
 
 # Small rather than fast where nobody can tell: whatever the program does not need holds scenery (worldStart() in source/world.c)
-SMALL := menu lobby demo coach photo game bail panel mp audio main traffic
+SMALL := menu lobby demo coach photo game bail panel mp audio main traffic save logbook hud ui combat
 $(SMALL:%=$(BUILDDIR)/source/%.c.o): CFLAGS += -Os
 .PHONY: FORCE
 FORCE:

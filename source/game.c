@@ -2,7 +2,9 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 #include "audio.h"
+#include "save.h"
 #include "bail.h"
 #include "combat.h"
 #include "game.h"
@@ -22,6 +24,7 @@ const Mission missions[NUM_MISSION] = {
     {"Escort", "Bring a Dakota home to Shobdon. Messerschmitts will try to shoot it down, so stay close and drive them off."},
     {"Endless raids", "They keep coming, more of them and better every time. How many points can you get before they get you?"},
     {"Sightseeing", "Find twelve real landmarks around the Marches, and photograph them for your album. Any aircraft but the glider."},
+    {"Engine failure", "Your engine is about to stop. Glide to the runway, or land in a field if you cannot reach it."},
 };
 Setup setup = {.sky = 1, .wx = 1, .assist = 2, .end = 1};
 Flight fl;
@@ -46,6 +49,10 @@ static float msgT, toastT;
 static int msgPal;
 static bool goalDone, scoredTouch;
 static float tdSink, tdOff, tdDist;
+bool optFail;
+static float failT;                     // seconds in the air until the engine stops; 0 = it will not
+static u32 dice, lot;                   // lot: where the engine fails in M_ENGINE, drawn again after every flight
+static float chance(void) { dice = (dice + g_vblanks) * 1664525u + 1013904223u; return (dice >> 16) * (1 / 65536.0f); }        // 0 .. 1
 static bool tdRunway;
 static int bounces, missed;
 
@@ -85,7 +92,7 @@ bool gameAcOk(int ac)
     if (combatOn()) return aircraft[ac].guns > 0;
     if (mpOn && !mpHost()) return gameFits(ac, mpGame.field);       // the airfield is not ours to choose
     if (setup.mission == M_SOAR) return aircraft[ac].glider;
-    if (aircraft[ac].glider) return setup.mission != M_CIRCUIT && setup.mission != M_TOUR && setup.mission != M_PHOTO;
+    if (aircraft[ac].glider) return setup.mission != M_CIRCUIT && setup.mission != M_TOUR && setup.mission != M_PHOTO && setup.mission != M_ENGINE;
     return gameFieldOk(1) || gameFits(ac, 0);               // tied to Shobdon: nothing that needs more runway than there is
 }
 int gameBase(int ac)
@@ -157,6 +164,52 @@ void gameFly(int vb)
     for (int i = 0; i < vb * 2 && !fl.crash; i++) { surfaceUnder(i == 0); flightStep(&fl, &ct, 1.0f / 120); }
 }
 
+// The height of the sun over Shobdon.  The clock is taken to show British time, with summer time from the last Sunday in March to the last in October.
+int gameSkyNow(void)
+{
+    time_t t = time(NULL);
+    const struct tm *c = localtime(&t);
+    int sunday = c->tm_mday - c->tm_wday;                   // the date of the last one
+    bool summer = c->tm_mon > 2 && c->tm_mon < 9 ? true : c->tm_mon == 2 ? sunday >= 25 : c->tm_mon == 9 && sunday < 25;
+    float year = (c->tm_yday - 81) * (6.2831853f / 365), late = (9.87f * fSin(2 * year) - 7.53f * fCos(year) - 1.5f * fSin(year)) / 60 - 2.88f / 15;      // the sun against the clock, hours
+    float decl = 0.4091f * fSin(year), hour = (c->tm_hour - summer + c->tm_min / 60.0f + late - 12) * (3.1415927f / 12);
+    float up = 0.7906f * fSin(decl) + 0.6123f * fCos(decl) * fCos(hour);        // the sine of its height; 52.24 degrees north
+    return up > 0.1045f ? 1 : up < -0.1045f ? 3 : hour < 0 ? 0 : 2;     // six degrees up or down: the sun is low, or has just set
+}
+
+// Somewhere from which the runway can be reached without an engine: well within its glide, with no hill in the way.
+static void glideFrom(const Airfield *a, const Aircraft *ac, float *x, float *y, float *z, float *h)
+{
+    float high = ac->jets ? 1300 : 600, d = high * glideRatio(ac) * 0.4f;
+    if (!lot) lot = (u32)time(NULL) * 2654435761u | 1;
+    u32 r = lot;                                            // the same place while the player looks through the flight plan, or tries again from the pause menu
+    for (int i = 0; i < 16; i++) {
+        r = r * 1664525u + 1013904223u;
+        float b = (r >> 16) * (6.2831853f / 65536), sn = fSin(b), cs = fCos(b);
+        *x = a->x + sn * d; *y = a->p0 + high; *z = a->z - cs * d;
+        *h = b + 3.1415927f + ((r >> 8 & 255) - 128) * 0.007f;      // more or less towards it
+        bool clear = fabsf(*x) < WORLD_HALF - 3000 && fabsf(*z) < WORLD_HALF - 3000;
+        for (int k = 1; k <= 8 && clear; k++) clear = groundHeight(a->x + sn * d * k / 8, a->z - cs * d * k / 8, NULL) + 90 < a->p0 + high * (0.6f + 0.05f * k);
+        if (clear) return;
+    }
+}
+
+static void failStart(void)                                 // when, if at all
+{
+    failT = 0;
+    if (setup.mission == M_ENGINE) failT = 4;
+    else if (optFail && !mpOn && !combatOn() && setup.mission != M_FINAL && !fl.ac->glider) failT = 30 + chance() * 870;
+}
+
+static void engineFails(void)
+{
+    fl.dead = true;
+    failT = 0;
+    audioPlay(SND_THUD, 100);
+    gameSay(fl.ac->jets > 1 || fl.ac->propX > 0 ? "The engines have stopped!" : "The engine has stopped!", 3, 3);
+    trafficMayday();
+}
+
 void gameStart(void)
 {
     if (!gameAcOk(setup.ac) && combatOn()) setup.ac = AC_SPITFIRE;
@@ -168,7 +221,7 @@ void gameStart(void)
     // a solid cloud layer must leave room for the mission
     float along, across;                                    // flying together: not all in the same place
     bool turn;
-    weatherInit(setup.wx, h, setup.mission == M_TOUR || setup.mission == M_PHOTO ? 660 : combatOn() ? 1500 : 0);
+    weatherInit(setup.wx, h, setup.mission == M_TOUR || setup.mission == M_PHOTO ? 660 : combatOn() ? 1500 : setup.mission == M_ENGINE ? ac->jets ? 1500 : 800 : 0);
     mpPlace(&along, &across, &turn);
     memset(&ct, 0, sizeof ct);
     memset(&result, 0, sizeof result);
@@ -194,6 +247,17 @@ void gameStart(void)
         if (!setup.assist) flightTrimFor(&fl, v);
         g_started = true;
         gameSay("You are in the air and lined up to land.", 4, 2);
+    } else if (setup.mission == M_ENGINE) {
+        float y, v = glideSpeed(ac) * 1.1f;
+        if (v < ac->vapp * 1.1f) v = ac->vapp * 1.1f;
+        glideFrom(a, ac, &x, &y, &z, &h);
+        flightInit(&fl, ac, x, y, z, h, v, false);
+        fl.v.x += wx.vx; fl.v.z += wx.vz;
+        ct.throttle = 0.6f;
+        fl.rpm = ac->rpmIdle + (ac->rpmMax - ac->rpmIdle) * (ac->jets ? 0.6f : 0.8f);
+        if (ac->retract) ct.gearDown = false, fl.gearPos = 0;
+        if (!setup.assist) flightTrimFor(&fl, v);
+        g_started = true;
     } else if (combatOn()) {                                // on patrol above the airfield, wheels up
         float cx = a->x, cz = a->z, high = 820, g;
         if (setup.mission == M_ESCORT) {                    // twelve miles out, behind and above the Dakota
@@ -236,6 +300,7 @@ void gameStart(void)
     combatStart();
     photoStart();
     coachStart();
+    failStart();
 }
 
 void gameContinue(void)
@@ -246,6 +311,8 @@ void gameContinue(void)
     ct.brake = true;
     ct.throttle = 0;
     coachStart();
+    if (fl.dead) { fl.dead = false; gameSay("The engine has been mended. Off you go again!", 5, 2); }
+    failStart();
 }
 
 static const char *crashText(int c)
@@ -253,6 +320,14 @@ static const char *crashText(int c)
     static const char *const t[] = {"", "Hit the ground too hard", "Wing tip caught the ground", "Nose struck the ground",
                                     "Flew into the ground", "Ditched", "Hit an obstacle", "Airframe overstressed", "Shot down", "Hit another aircraft"};
     return t[c];
+}
+
+static int touchPoints(const Result *r)                     // the landing itself, out of 100
+{
+    if (!tdRunway) return fl.dead ? CLAMP(60 - r->sinkFpm / 16, 40, 60) : CLAMP(30 - r->sinkFpm / 20, 5, 30);      // (without an engine a field is as good a place as any)
+    return CLAMP(50 - (r->sinkFpm - 90) / 8, 0, 50)         // smoothness
+         + CLAMP(30 - r->offCentre * 4, 0, 30)              // centreline
+         + (tdDist > 0 && tdDist < TOUCH_ZONE ? 20 : 8);    // touchdown zone
 }
 
 static void finish(bool landed)
@@ -269,6 +344,10 @@ static void finish(bool landed)
     r->sinkFpm = (int)(tdSink * 196.85f);
     r->offCentre = (int)(tdOff + 0.5f);
     r->fromThreshold = (int)tdDist;
+    lot = 0;
+    int p = touchPoints(r) - bounces * 6;
+    bool first = landed && fl.onGround && logLanding(tdRunway ? nearField : NULL, CLAMP(p, 0, r->gearUp ? 39 : 100));      // (a fight can be won in the air)
+    r->stamp = first ? nearField : NULL;
     if ((r->fight = combatOn())) {
         r->points = combatPoints();
         int k = setup.mission == M_RAIDS ? 40 : 1;          // 1000, 2200 and 3200 points
@@ -279,26 +358,20 @@ static void finish(bool landed)
     }
     if (!landed) { r->line = crashText(fl.crash); return; }
     if (photoOn()) {
-        int p = 0, n = 0;
+        int n = 0;
+        p = 0;
         for (int i = 0; i < NUM_SIGHT; i++) p += r->shot[i], n += r->shot[i] > 0;
         r->points = p;
         r->stars = p >= 80 ? 3 : p >= 40 ? 2 : p > 0 ? 1 : 0;
         r->line = photoCount() == NUM_SIGHT ? "The album is full!" : n > 1 ? "Home with the pictures" : n ? "Home with a picture" : "No pictures this time";
         return;
     }
-    int p = 0;
-    if (tdRunway) {
-        p += CLAMP(50 - (r->sinkFpm - 90) / 8, 0, 50);              // smoothness
-        p += CLAMP(30 - r->offCentre * 4, 0, 30);                   // centreline
-        p += tdDist > 0 && tdDist < TOUCH_ZONE ? 20 : 8;                   // touchdown zone
-    } else p = CLAMP(30 - r->sinkFpm / 20, 5, 30);
-    p -= bounces * 6;
     if (ngates) p = p / 2 + 50 * r->gates / ngates;
     if (setup.mission == M_SOAR) p = p / 2 + (goalDone ? 50 : (int)CLAMP((maxAlt - startAlt) * 0.055f, 0, 45));
     p = CLAMP(p, 0, r->gearUp ? 39 : 100);
     r->points = p;
     r->stars = p >= 85 ? 3 : p >= 65 ? 2 : p >= 40 ? 1 : 0;
-    r->line = r->gearUp ? "Landed with the gear up" : !tdRunway ? "Down safely, but off the runway" : p >= 85 ? "A beautiful landing!" : p >= 65 ? "Nice landing" : p >= 40 ? "Safely down" : "Down in one piece";
+    r->line = r->gearUp ? "Landed with the gear up" : !tdRunway && fl.dead ? "Safely down in a field" : !tdRunway ? "Down safely, but off the runway" : p >= 85 ? "A beautiful landing!" : p >= 65 ? "Nice landing" : p >= 40 ? "Safely down" : "Down in one piece";
 }
 
 // Flying together nobody waits for anybody: after a landing or a crash we simply go on.
@@ -312,6 +385,8 @@ static void over(bool landed)
     if (combatOn()) { fight.hurt = 0; snprintf(b, sizeof b, "Patched up and rearmed. Off you go again!"); }
     else { snprintf(b, sizeof b, "%s: %d out of 100", result.line, result.points); mpLanded(nearField, result.points); }
     if (fl.ac->glider) mpAgain();                           // back on the cable
+    if (result.stamp) snprintf(b + strlen(b), sizeof b - strlen(b), ". Your first landing here!");
+    if (landed) saveSoon();
     gameContinue();
     gameSay(b, 5, 2);
 }
@@ -441,6 +516,10 @@ void gameStep(int vb)
         return;
     }
     if (!g_started && fl.agl > 6) { g_started = true; scoredTouch = false; }
+    if (g_started && !fl.onGround) {
+        logFly(dt);
+        if (failT > 0 && (setup.mission == M_ENGINE || (optFail && fl.agl > 120)) && (failT -= dt) <= 0) engineFails();
+    }
     if (fl.y > maxAlt) maxAlt = (float)fl.y;
     if (fl.touched) {
         fl.touched = false;

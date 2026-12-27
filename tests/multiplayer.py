@@ -94,6 +94,10 @@ CASES["hands_off"] = [                                      # a menu does not st
 CASES["pages"] = [                                          # hangar and airfield pages out of the lobby; the others see what was chosen
     host(2) + "press DOWN\nwait 5\nshot row\npress A\nwait 60\nshot field\npress DOWN\npress A\nwait 200\nshot chosen\npeek setup+8 4 field\nsync field\npress UP\npress UP\npress UP\nwait 5\npress A\nwait 60\nshot hangar\npress RIGHT\npress A\nwait 60\npeek setup+4 4 ac\nshot room\nsync end\n",
     join() + "sync field\nwait 60\npeek setup+8 4 field\nshot room\npress A\nwait 60\nshot hangar\npress RIGHT\npress A\nwait 60\npeek setup+4 4 ac\nsync end\n"]
+CASES["clocks"] = [                                         # two clocks that disagree: it is as light as the host's says, and the other gets its own plan back
+    "clock 2026 12 27 16 10\n" + host(2, "poke setup+32 4 1\nwait 70\nuntil setup+16 4 == 2 1\n") + "shot room\n" + START + "wait 60\nuntil setup+16 4 == 2 1\nsync end\n",
+    "clock 2026 12 27 23 0\nwait 60\npoke setup+32 4 1\n" + join() + "until setup+16 4 == 2 200\nshot room\n" + FLYING + "wait 60\nuntil setup+16 4 == 2 1\nsync end\n"
+    f"until g_state 4 == {MENU} 1500\nuntil netState 4 == {OFF} 60\nuntil setup+16 4 == 3 200\nuntil setup+32 4 == 1 1\n"]
 
 RADIO = "press SELECT\nwait 90\npress SELECT\nwait 60\n"      # instruments, map, radio
 CASES["signals"] = [                                        # a phrase, a flare, smoke and a place to meet: each arrives at the other

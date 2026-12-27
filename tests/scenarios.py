@@ -158,6 +158,7 @@ press B
 until page 4 == 0 5
 press RIGHT
 press RIGHT
+press RIGHT
 press A
 until page 4 == 2 5
 press A
@@ -171,6 +172,9 @@ until optRadio 1 == 0 5
 press DOWN
 press A
 until setup+28 4 == 1 5
+press DOWN
+press RIGHT
+until optFail 1 == 1 5
 shot options
 press X
 until page 4 == 6 5
@@ -193,12 +197,14 @@ touch 215 180
 until page 4 == 2 5
 touch 200 40
 until optMusic 1 == 1 5
-touch 200 90
+touch 200 65
 until optTips 1 == 1 5
-touch 200 110
+touch 200 95
 until optRadio 1 == 1 5
-touch 200 150
+touch 200 123
 until setup+28 4 == 0 5
+touch 200 152
+until optFail 1 == 0 5
 touch 128 180
 until page 4 == 0 5
 touch 30 60
@@ -224,6 +230,9 @@ until setup+8 4 == 0 1
 shot fixed
 touch 70 30
 touch 70 30
+until setup 4 == 10 5
+until setup+4 4 == 1 1
+touch 70 30
 until setup 4 == 9 5
 until setup+4 4 == 1 1
 shot sightseeing
@@ -241,6 +250,7 @@ touch 245 30
 until setup 4 == 5 5
 until setup+4 4 == 6 1
 until setup+20 4 == 1 1
+touch 245 30
 touch 245 30
 touch 245 30
 touch 245 30
@@ -268,6 +278,56 @@ wait 5
 until g_state 4 == 3 1
 touch 128 55
 until g_state 4 == 2 60
+"""
+# the logbook and the passport, with buttons and with the stylus; the clock is the fifth choice for the time of day
+SCEN["logbook"] = """clock 2026 12 27 15 42
+wait 60
+press A
+until g_state 4 == 1 900
+press X
+until page 4 == 7 5
+shot empty
+press A
+until page 4 == 8 5
+press DOWN
+until ssel 4 == 7 5
+press LEFT
+until ssel 4 == 6 5
+press UP
+until ssel 4 == 6 5
+touch 250 120
+until ssel 4 == 27 5
+press RIGHT
+until ssel 4 == 27 5
+shot passport
+press B
+until page 4 == 7 5
+press B
+until page 4 == 0 5
+touch 178 180
+until page 4 == 7 5
+touch 220 180
+until page 4 == 8 5
+touch 128 180
+until page 4 == 7 5
+touch 128 180
+until page 4 == 0 5
+press UP
+press UP
+press UP
+press LEFT
+press LEFT
+until setup+32 4 == 1 5
+until setup+16 4 == 2 1
+shot clock
+press RIGHT
+until setup+32 4 == 0 5
+until setup+16 4 == 0 1
+press LEFT
+until setup+32 4 == 1 5
+press LEFT
+until setup+32 4 == 0 5
+until setup+16 4 == 3 1
 """
 # the hangar: buttons and stylus, an airliner moves to an airfield that is long enough, Back and other missions give the old choice back
 SCEN["hangar"] = """wait 60
@@ -473,6 +533,75 @@ SCEN["y_menu_fight"] = start(5, 6, 0, 1) + "wait 700\nhold Y+UP\n" + SHOWN(20) +
     "press START\nuntil g_state 4 == 3 30\npoke fight+16 4 0\npress A 20\nuntil g_state 4 == 2 30\nuntil fight+16 4 == 0 1\nhold A\nuntil fight+16 4 > 0 60\nrel\n"
 
 
+# ---- the engine stops: fl+245 is Flight.dead
+DEAD = "fl+245 1"
+SCEN["engine"] = start(10, 1, 0, 1).replace("press START\n", "poke lot 4 7\npress START\n", 1) + f"until {DEAD} == 1 900\nuntil g_started 1 == 1 1\nwait 100\nshot mayday\nuntil fl+168 f < 60 14000\nshot low\n" \
+    "until g_state 4 == 4 6000\nuntil lot 4 == 0 1\nwait 60\nshot over\n"
+SCEN["engine_jet"] = start(10, 9, 8, 1) + f"until {DEAD} == 1 900\nwait 500\nshot glide\nuntil fl+200 4 == 0 1\npeek fl+168 f agl\n"
+CLOSE = f"poke fl+8 d 1320\npoke fl+24 d -210\npoke fl+16 d {el0 + 105:.0f}\npoke {DEAD} 1\n"            # high on the approach to 26, near enough to glide in
+SCEN["engine_runway"] = start(2, 1, 0, 1) + "wait 60\n" + CLOSE + "wait 60\nshot glide\n" + land(1, 0, 1) + RESULT + "until result+32 1 == 1 1\nuntil logbook+12 2 == 1 1\nuntil logbook+194 2 == 1 1\npeek logbook+14 1 best\n"
+SCEN["engine_mended"] = start(0, 1, 0, 1) + "takeoff 28 262.7 3000\n" + CLOSE + land(1, 0, 1) + RESULT + f"until {DEAD} == 1 1\nwait 30\npress A\nuntil g_state 4 == 2 60\nuntil {DEAD} == 0 1\nwait 30\nshot mended\nhold A\nuntil fl+140 f > 10 900\nrel\n"
+SCEN["engine_option"] = "wait 60\npoke optFail 1 1\n" + start(0, 1, 0, 1) + f"until failT f > 29 1\nuntil failT f < 901 1\npoke failT f 1\ntakeoff 28 262.7 3000\nuntil {DEAD} == 0 1\nuntil {DEAD} == 1 3000\nuntil fl+168 f > 119 1\n"
+SCEN["engine_never"] = start(0, 1, 0, 1) + f"until failT f == 0 1\npoke failT f 1\ntakeoff 28 262.7 3000\nnever {DEAD} == 1 2600\nuntil fl+168 f > 125 1\n"        # (off: even one that was due does not come)
+
+
+# ---- the card: a list is one console switched off and on again, always with the same card.  A function is something that happens to the card in between.
+def slots(card):
+    """Where the two copies are in the image of the card, the later one first."""
+    import mmap
+    with open(card, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
+        at, out = -1, []
+        while (at := m.find(b"SHB1", at + 1)) >= 0:
+            seq, seal, h = *struct.unpack_from("<2I", m, at + 4), 2166136261
+            for w in struct.unpack_from("<253I", m, at + 12):
+                h = (h ^ w) * 16777619 & 0xFFFFFFFF
+            if seal == h ^ (seq * 2654435761 & 0xFFFFFFFF):         # (the program is on the card as well, and knows the word)
+                out.append((seq, at))
+    return sorted(out, reverse=True)
+
+
+def spoil(n):
+    def f(card):
+        s = slots(card)
+        if len(s) != 2:
+            return f"{len(s)} copies on the card"
+        with open(card, "r+b") as c:
+            for _, at in s[:n]:
+                c.seek(at + 300)
+                c.write(b"\x55\xAA" * 20)
+    return f
+
+
+def has(**k):
+    where = dict(ac="setup+4 4", sky="setup+16 4", invert="setup+28 4", now="setup+32 4", radio="optRadio 1", tips="optTips 1", fail="optFail 1", look="view 4", album3="album+3 1", album7="album+7 1",
+                 raids="fight+64 4", landings="logbook+12 2", there="logbook+194 2", mission="setup 4", field="setup+8 4")
+    return "wait 100\nuntil saveFile 4 != 0 1\n" + "".join(f"until {where[n]} == {v} 1\n" for n, v in k.items())
+
+
+ALL = dict(invert=1, radio=0, tips=0, fail=1, album3=2, album7=3, raids=1234, landings=1, there=1, look=2)
+SAVED = "wait 100\nuntil saveJob 1 == 0 60\nuntil failed 1 == 0 1\n"
+MENU_ = "press A\nuntil g_state 4 == 1 900\n"
+SCEN["save"] = [
+    final(1) + "poke optRadio 1 0\npoke optTips 1 0\npoke optFail 1 1\npoke setup+28 4 1\npoke album+3 1 2\npoke album+7 1 3\npoke fight+64 4 1234\n" + SAVED,       # on the result page
+    has(ac=1, mission=2, **ALL) + MENU_ + "wait 60\npress DOWN\npress DOWN\npress RIGHT\nuntil setup+4 4 == 2 5\npress B\nuntil g_state 4 == 0 200\nwait 40\n",        # changed, and straight back to the title
+    has(ac=2, mission=2, **ALL) + "wait 1200\n" + MENU_ + "until setup+4 4 == 2 1\n" + SAVED,          # (the scenes on the title screen have their own aircraft)
+    spoil(1), has(ac=1, **ALL) + MENU_ + "poke setup+4 4 3\n" + SAVED,                                     # the later copy is damaged: back to the one before
+    has(ac=3, **ALL) + MENU_ + "poke setup+4 4 4\n" + SAVED,
+    spoil(2), has(ac=1, invert=0, radio=1, tips=1, fail=0, album3=0, raids=0, landings=0, there=0, look=0) + MENU_ + "poke setup+4 4 5\n" + SAVED,          # both: as new, and it goes on from there
+    has(ac=5, radio=1)]
+SCEN["save_flight"] = [                                     # a picture counts at once, even if the console is switched off in the middle of the flight
+    start(9, 1, 0, 1, wx=0) + "press X\npress X\n" + pose(4949, -4300, 420, 0, 40) + "wait 60\nhold Y\nwait 40\nhold Y+A\nwait 6\nrel\nuntil album 1 > 0 60\n" + "wait 60\nuntil saveJob 1 != 1 60\n",
+    "wait 100\nuntil album 1 > 0 1\nuntil setup 4 == 9 1\n"]
+SCEN["save_nonsense"] = [                                   # whatever is in the file, the plan has to be one that can be flown
+    "wait 60\n" + MENU_ + "poke setup+4 4 9\npoke setup+8 4 3\npoke setup+12 4 5\npoke setup 4 4\n" + SAVED,
+    "wait 100\nuntil setup+4 4 == 3 1\n" + MENU_ + "wait 30\nshot plan\npress START\nuntil g_state 4 == 2 900\nwait 60\nuntil fl+200 4 == 0 1\n"]
+SCEN["no_card"] = "wait 60\nuntil saveFile 4 == 0 1\n" + MENU_ + "press X\nuntil page 4 == 7 5\nshot logbook\npress B\npress RIGHT\npress RIGHT\npress A\nuntil page 4 == 2 5\nshot options\npress B\npress B\nuntil g_state 4 == 0 200\nwait 60\n" + MENU_
+# how light it is, by the sun over Shobdon and the clocks in Britain: 0 dawn, 1 day, 2 dusk, 3 night
+for i, (when, light) in enumerate({"2026 12 27 6 0": 3, "2026 12 27 8 20": 0, "2026 12 27 12 0": 1, "2026 12 27 16 10": 2, "2026 12 27 17 30": 3, "2026 6 21 4 55": 0, "2026 6 21 20 30": 1, "2026 6 21 21 30": 2,
+                                   "2026 6 21 0 30": 3, "2026 3 28 18 30": 2, "2026 3 29 18 30": 1, "2026 10 24 16 30": 1, "2026 10 25 16 30": 2, "2028 2 29 12 0": 1}.items()):
+    SCEN[f"clock_{i}"] = f"clock {when}\nwait 60\npoke setup+32 4 1\n{MENU_}wait 70\nuntil setup+16 4 == {light} 1\n"
+
+
 def hud_boxes():
     """Text boxes that are on screen together must not share a character cell, or one hides part of the other."""
     import re
@@ -501,22 +630,34 @@ def run(name):
     os.makedirs(d, exist_ok=True)
     for f in os.listdir(d):
         os.remove(f"{d}/{f}")
-    open(d + "/script.txt", "w").write(SCEN[name])
-    p = emulator.run([ROOT + "/build/dsrun", ROOT + "/ShobdonAirfieldDS.nds", d + "/script.txt", d, "--elf", ROOT + "/build/ShobdonAirfieldDS.elf", "--jit", "--fast"], 400)
-    log = [x for x in p.stdout.splitlines() if x.startswith("[")]
-    open(d + "/log.txt", "w").write(p.stdout + p.stderr)
-    bad = [x for x in log if "FAILED" in x or "TIMEOUT" in x] + [x for x in (p.stdout + p.stderr).splitlines() if "undefined" in x]
-    vals = {x.split()[1]: x.split("= ")[1] for x in log if " = " in x}
+    steps, card, bad, vals = SCEN[name], [], [], {}
+    if isinstance(steps, list):
+        card = ["--sd", d + "/card.img"]
+    else:
+        steps = [steps]
+    for i, script in enumerate(steps):
+        if callable(script):
+            bad += [x for x in [script(card[1])] if x]
+            continue
+        n = i or ""
+        open(f"{d}/script{n}.txt", "w").write(script)
+        p = emulator.run([ROOT + "/build/dsrun", ROOT + "/ShobdonAirfieldDS.nds", f"{d}/script{n}.txt", d, "--elf", ROOT + "/build/ShobdonAirfieldDS.elf", "--jit", "--fast", *card], 400)
+        log = [x for x in p.stdout.splitlines() if x.startswith("[")]
+        open(f"{d}/log{n}.txt", "w").write(p.stdout + p.stderr)
+        bad += [f"{n} {x}".strip() for x in log if "FAILED" in x or "TIMEOUT" in x] + [x for x in (p.stdout + p.stderr).splitlines() if "undefined" in x]
+        vals |= {x.split()[1]: x.split("= ")[1] for x in log if " = " in x}
+        if p.returncode:
+            bad.append(f"exit {p.returncode}")
     if "landed" in vals and vals["landed"] != "1":
         bad.append("not landed")
-    if p.returncode:
-        bad.append(f"exit {p.returncode}")
+    if card and not bad:
+        os.remove(card[1])                                  # (it has the whole game on it)
     return name, bad, vals
 
 
 if __name__ == "__main__":
     want = [n for n in SCEN if len(sys.argv) < 2 or any(a in n for a in sys.argv[1:])]
-    want.sort(key=lambda n: -len(SCEN[n]))
+    want.sort(key=lambda n: -len(str(SCEN[n])))
     fails = 0
     n, bad = hud_boxes()
     fails += bool(bad)

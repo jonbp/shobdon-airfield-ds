@@ -1,13 +1,14 @@
 #pragma once
 #include "scene.h"
 
-enum { M_FREE, M_CIRCUIT, M_FINAL, M_TOUR, M_SOAR, M_FIGHT, M_DEFEND, M_ESCORT, M_RAIDS, M_PHOTO, NUM_MISSION };
+enum { M_FREE, M_CIRCUIT, M_FINAL, M_TOUR, M_SOAR, M_FIGHT, M_DEFEND, M_ESCORT, M_RAIDS, M_PHOTO, M_ENGINE, NUM_MISSION };
 typedef struct { const char *name, *brief; } Mission;
 extern const Mission missions[NUM_MISSION];
 
 typedef struct {
     int mission, ac, field, end;        // end = runway * 2 + (0: lo, 1: hi)
     int sky, wx, assist, invert;
+    int now;                            // the time of day goes by the console's clock: `sky` follows it
 } Setup;
 extern Setup setup;
 
@@ -22,6 +23,7 @@ typedef struct {
     bool fight;                         // a dogfight: the score is in `fight` (combat.h)
     int photos;                         // sightseeing: pictures taken, and the best of each place this time (10 per star)
     u8 shot[12];
+    const Airfield *stamp;              // an airfield we have never landed at before
 } Result;
 
 extern Flight fl;
@@ -34,6 +36,8 @@ typedef struct { float x, z, ft; const char *name; } Gate;      // height above 
 #define NUM_CIRCUIT 6
 extern const Gate circuit[NUM_CIRCUIT]; // the circuit at Shobdon, for runway 26
 
+extern bool optFail;                    // the engine may stop at any time
+int gameSkyNow(void);                   // the time of day at Shobdon, going by the console's clock
 void gameStart(void);                   // place the aircraft for the current setup
 void gameStep(int vblanks);             // advance the simulation
 void gameFly(int vblanks);              // only the flight in it: no mission and no sounds
@@ -75,6 +79,19 @@ int coachRunway(const Airfield *a);     // the end to land on (runway * 2 + 1 fo
 bool coachFinal(int *end, float *distance);    // coming in to land, lined up
 int coachSpeedTone(void);               // colour cue for the airspeed
 
+// what lasts from one flight to the next (logbook.c)
+#define LOG_CRAFT 24
+#define LOG_FIELD 48
+typedef struct { u32 secs; u16 landings; u8 best, spare; } LogCraft;        // best: marks out of 100 for the landing itself
+typedef struct { u16 id, landings; u8 best, spare; } LogField;              // id: made from its name, so that the list of airfields can change
+typedef struct { LogCraft craft[LOG_CRAFT]; LogField field[LOG_FIELD]; } Logbook;       // part of the file on the card: see save.c
+extern Logbook logbook;
+u16 fieldId(const Airfield *a);
+const LogField *logAt(const Airfield *a);                   // NULL: never landed there
+int logStamps(void);                                        // how many of the airfields we have landed at
+void logFly(float dt);
+bool logLanding(const Airfield *a, int points);             // a: NULL if it was not on a runway.  True: the first time there
+
 // top-screen text (hud.c)
 void hudFlight(bool marker);
 void hudMenu(void);
@@ -88,6 +105,9 @@ extern const char buildDate[], buildId[], buildTools[], buildCompiler[];     // 
 bool menuFrame(u32 down, u32 rep, const touchPosition *t);  // true when FLY is chosen
 extern bool menuBack;                                       // the player has asked for the title screen
 void menuEnter(void);
+void planCheck(void);                                       // make sense of a setup that comes from the card
+const char *planTime(char *b, int n);                       // "Dusk", or "Now (dusk)"
+void planClock(void);                                       // often, while there is a plan on show: keeps up with the clock
 void pauseEnter(void);
 int pauseFrame(u32 down, u32 rep, const touchPosition *t);  // 0 nothing, 1 resume, 2 restart, 3 menu
 void resultEnter(void);

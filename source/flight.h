@@ -98,7 +98,10 @@ typedef struct {
     float neutral;              // angle of attack it settles at with the stick let go: the trim
     float rig;                  // propeller pull that the fixed tabs take out in the cruise
     uint8_t stunt;              // Easy: rolling or looping, or on the way back to level flight
+    bool dead;                  // the engine has failed, or all of them have
 } Flight;
+
+static inline bool engineOff(const Flight *f) { return !f->ac->glider && (f->dead || f->fuel <= 0); }      // no longer any help, whatever the lever says
 
 void flightInit(Flight *f, const Aircraft *ac, double x, double y, double z, float heading, float speed, bool ground);
 void flightStep(Flight *f, const Controls *c, float dt);
@@ -113,6 +116,8 @@ bool flightTrim(Flight *f, float secs);         // turn the wheel for so long, +
 float flightTrimSpeed(const Flight *f);         // the speed it is trimmed for
 void easyStunt(Flight *f, const Controls *c, float hi, float qS, float dt, float *pit, float *rol, float *yaw);     // Easy: rolls and loops
 float easyRoom(const Aircraft *a);              // and the height above the ground they take, m
+float glideRatio(const Aircraft *a);     // the best it does with the engine off, wheels and flaps up
+float glideSpeed(const Aircraft *a);     // and the speed for it, m/s
 float flightHeading(const Flight *f);   // radians 0..2pi
 float flightPitch(const Flight *f);
 float flightBank(const Flight *f);      // + = right wing down
