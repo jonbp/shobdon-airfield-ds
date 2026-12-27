@@ -68,7 +68,6 @@ static float planeY(const Airfield *a, float x, float z) { return a->p0 + a->p1 
 
 bool gameFieldOk(int f)
 {
-    if (mpOn && mpGame.limit) return f == 0;
     if (setup.mission == M_CIRCUIT || setup.mission == M_TOUR || setup.mission == M_DEFEND || setup.mission == M_ESCORT) return f == 0;
     return true;
 }
@@ -81,20 +80,10 @@ bool gameFits(int ac, int f)
     for (int i = 0; i < a->nrw; i++) if (gameLong(ac, &a->rw[i])) return true;
     return false;
 }
-float gameEdge(void)                                        // m from the middle of the map: the small version has less of it, and so have those who fly with it
-{
-#ifdef LITE
-    return 10000;
-#else
-    return mpOn && mpGame.limit ? 10000 : WORLD_HALF;
-#endif
-}
-
 bool gameAcOk(int ac)
 {
-    if (!craftThere(ac)) return false;
     if (combatOn()) return aircraft[ac].guns > 0;
-    if (mpOn && (!mpHost() || mpGame.limit)) return gameFits(ac, mpGame.limit ? 0 : mpGame.field);        // the airfield is not ours to choose
+    if (mpOn && !mpHost()) return gameFits(ac, mpGame.field);       // the airfield is not ours to choose
     if (setup.mission == M_SOAR) return aircraft[ac].glider;
     if (aircraft[ac].glider) return setup.mission != M_CIRCUIT && setup.mission != M_TOUR && setup.mission != M_PHOTO;
     return gameFieldOk(1) || gameFits(ac, 0);               // tied to Shobdon: nothing that needs more runway than there is
@@ -469,7 +458,7 @@ void gameStep(int vb)
     float gs = fSqrt(fl.v.x * fl.v.x + fl.v.z * fl.v.z);
     stopT = g_started && fl.onGround && gs < 1.2f ? stopT + dt : 0;
     if (stopT > 1.0f && !g_over) { over(true); audioPlay(SND_CHIME, 100); }
-    const float lim = gameEdge() - 1500, hard = gameEdge() - 200;       // edge of the scenery
+    const float lim = WORLD_HALF - 1500, hard = WORLD_HALF - 200;       // edge of the scenery
     if (fabsf(x) > lim || fabsf(z) > lim) gameSay("Edge of the map. Turn back.", 1, 3);
     fl.x = CLAMP(fl.x, -hard, hard); fl.z = CLAMP(fl.z, -hard, hard);
 }

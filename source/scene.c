@@ -3,7 +3,6 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
-#include "asset.h"
 #include "scene.h"
 #include "textures.h"
 #include "world.h"
@@ -57,16 +56,14 @@ u16 mulColour(u16 a, u16 b)
 
 static void *loadFile(const char *path, u32 *size)
 {
-    const void *here = assetData(path, NULL);
-    if (here) return (void *)here;
-    FILE *f = assetOpen(path);
+    FILE *f = fopen(path, "rb");
     if (!f) return NULL;
     fseek(f, 0, SEEK_END);
     u32 n = ftell(f);
     rewind(f);
     void *p = memalign(32, (n + 31) & ~31);
     if (p && fread(p, 1, n, f) != n) { free(p); p = NULL; }
-    assetClose(f);
+    fclose(f);
     if (p) DC_FlushRange(p, n);
     if (size) *size = n;
     return p;
@@ -126,10 +123,10 @@ bool sceneInit(void)
     modelData = loadFile("nitro:/models.bin", NULL);
     if (!modelData) return false;
     models = (const ModelHdr *)(modelData + 1);
-    FILE *f = assetOpen("nitro:/craft.bin");               // from the Citation on they come from the card when they are chosen; room for the largest, wheels up and down
+    FILE *f = fopen("nitro:/craft.bin", "rb");               // from the Citation on they come from the card when they are chosen; room for the largest, wheels up and down
     u32 n, big = 0;
     if (!f || fread(&n, 4, 1, f) != 1 || n != NUM_CRAFT * 2 || fread(craftHdr, sizeof *craftHdr, n, f) != n) return false;
-    assetClose(f);
+    fclose(f);
     for (int i = 0; i < NUM_CRAFT * 2; i += 2) if (craftHdr[i].len + craftHdr[i + 1].len > big) big = craftHdr[i].len + craftHdr[i + 1].len;
     craftData = memalign(32, (big + 31) & ~31);
     if (!craftData) return false;
@@ -1212,15 +1209,14 @@ static void callModel(int i)
     polyCount += models[i].faces * 6 / 10;
 }
 
-bool craftThere(int ac) { return ac < AC_CITATION || craftHdr[(ac - AC_CITATION) * 2].len; }      // (the small version has no jets)
 static void callCraft(int n, bool up)
 {
     const ModelHdr *h = &craftHdr[n * 2];
     if (craftIn != n) {
-        FILE *f = assetOpen("nitro:/craft.bin");
+        FILE *f = fopen("nitro:/craft.bin", "rb");
         u32 size = h[0].len + h[1].len;
         craftIn = f && !fseek(f, h[0].ofs, SEEK_SET) && fread(craftData, 1, size, f) == size ? n : -1;
-        if (f) assetClose(f);
+        if (f) fclose(f);
         DC_FlushRange(craftData, size);
         if (craftIn < 0) return;
     }
@@ -1283,16 +1279,15 @@ static struct { u8 *data; u8 ac; bool failed; } heldCraft[4];
 bool craftHold(int slot, int ac)
 {
     if (ac < AC_CITATION) return true;
-    if (!craftThere(ac)) return false;
     if (heldCraft[slot].ac == ac) return !heldCraft[slot].failed;
     const ModelHdr *h = &craftHdr[(ac - AC_CITATION) * 2];
     u32 size = h[0].len + h[1].len;
     free(heldCraft[slot].data);
     heldCraft[slot].ac = ac;
     heldCraft[slot].data = memalign(32, (size + 31) & ~31);
-    FILE *f = heldCraft[slot].data ? assetOpen("nitro:/craft.bin") : NULL;
+    FILE *f = heldCraft[slot].data ? fopen("nitro:/craft.bin", "rb") : NULL;
     heldCraft[slot].failed = !f || fseek(f, h[0].ofs, SEEK_SET) || fread(heldCraft[slot].data, 1, size, f) != size;
-    if (f) assetClose(f);
+    if (f) fclose(f);
     if (!heldCraft[slot].failed) DC_FlushRange(heldCraft[slot].data, size);
     return !heldCraft[slot].failed;
 }

@@ -46,7 +46,6 @@ bool gameFieldOk(int field);            // usable by the selected mission
 bool gameLong(int ac, const Runway *r); // it can use this runway
 bool gameFits(int ac, int field);       // there is a runway long enough for it, and hard enough
 bool gameAcOk(int ac);                  // usable by the selected mission
-float gameEdge(void);                   // how far the scenery goes, m from the middle
 int gameBase(int ac);                   // the airfield it flies from when the chosen one will not do
 void gameSay(const char *s, float secs, int pal);
 void gameToast(const char *s);          // one-second answer to a button press; messages wait for it

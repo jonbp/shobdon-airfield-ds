@@ -1,7 +1,6 @@
 #include <malloc.h>
 #include <stdio.h>
 #include <string.h>
-#include "asset.h"
 #include "mp.h"
 #include "ui.h"
 
@@ -31,10 +30,10 @@ void uiHudPalette(void)                                     // bank 15: the titl
 bool uiInit(void)
 {
     sub = memalign(32, 256 * 192);
-    FILE *f = assetOpen("nitro:/gfx/fonts.bin");
+    FILE *f = fopen("nitro:/gfx/fonts.bin", "rb");
     if (!sub || !f) return false;
     bool ok = fread(font8, 1, sizeof font8, f) == sizeof font8 && fread(font16, 1, sizeof font16, f) == sizeof font16;
-    assetClose(f);
+    fclose(f);
     for (int i = 0; i < 96; i++) { w8[i] = glyphWidth(font8[i], 8); w16[i] = glyphWidth(font16[i], 16); }
     w8['*' - 32] = w16['*' - 32] = 0;                       // stars are markup
 
@@ -65,11 +64,11 @@ void uiSubPalette(void)
 
 bool uiLoadSub(const char *file)
 {
-    FILE *f = assetOpen(file);
+    FILE *f = fopen(file, "rb");
     if (!f) return false;
     u16 pal[256];
     bool ok = fread(pal, 2, 256, f) == 256 && fread(sub, 1, 256 * 192, f) == 256 * 192;
-    assetClose(f);
+    fclose(f);
     for (int i = 0; i < 224; i++) BG_PALETTE_SUB[i] = pal[i];
     uiSubPalette();
     return ok;
@@ -77,7 +76,7 @@ bool uiLoadSub(const char *file)
 
 bool uiLoadTop(const char *file)
 {
-    FILE *f = assetOpen(file);
+    FILE *f = fopen(file, "rb");
     if (!f) return false;
     static u16 buf[256] ALIGN(32);
     bool ok = fread(buf, 2, 256, f) == 256;
@@ -89,7 +88,7 @@ bool uiLoadTop(const char *file)
         ok &= fread(buf, 1, 256, f) == 256;
         for (int x = 0; x < 128; x++) TOPBMP[y * 128 + x] = buf[x];
     }
-    assetClose(f);
+    fclose(f);
     return ok;
 }
 

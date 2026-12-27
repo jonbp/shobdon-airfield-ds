@@ -1,6 +1,6 @@
 // Headless melonDS frontend used for automated testing.
 //
-//   dsrun game.nds script.txt outdir [--elf game.elf] [--jit] [--fast] [--link script2.txt]... [--link-rom other.nds other.elf script.txt]...
+//   dsrun game.nds script.txt outdir [--elf game.elf] [--jit] [--fast] [--link script2.txt]...
 //
 // Every --link adds another console within wireless range, with its own script (at most four in all).  Each runs in its own thread;
 // their output lines start with the console's letter, and their pictures and recordings get it as a suffix (NAME-b.ppm).
@@ -552,7 +552,7 @@ static void apilot(const std::string& cmd, std::stringstream& ss)
            s.agl, s.ias * 1.944f, s.crash);
 }
 
-// The ROM, padded once to the size melonDS wants, is shared by every console that runs it: none of them writes to it.
+// The ROM, padded once to the size melonDS wants, is shared by every console: none of them writes to it.
 struct Rom { u8* data; u32 len; };
 static Rom loadRom(const char* path)
 {
@@ -603,8 +603,7 @@ static void console(int id, Rom rom, const char* elf, std::string script, bool j
         std::stringstream ss(line.substr(0, line.find('#')));
         std::string cmd, a, b, c, d, e;
         if (!(ss >> cmd)) continue;
-        if (cmd == "eject") nds->EjectCart().release();     // (the consoles share the image)  As after DS Download Play: the program is in memory, and there is no card
-        else if (cmd == "wait") { int n = 1; ss >> n; while (n-- > 0) frame(); }
+        if (cmd == "wait") { int n = 1; ss >> n; while (n-- > 0) frame(); }
         else if (cmd == "hold") { ss >> a; nds->SetKeyMask(keymask(a)); }
         else if (cmd == "rel") nds->SetKeyMask(0xFFF);
         else if (cmd == "press") {
@@ -744,28 +743,23 @@ static void console(int id, Rom rom, const char* elf, std::string script, bool j
 
 int main(int argc, char** argv)
 {
-    if (argc < 4) { fprintf(stderr, "usage: dsrun rom script outdir [--elf f] [--jit] [--fast] [--link script]... [--link-rom rom elf script]...\n"); return 2; }
+    if (argc < 4) { fprintf(stderr, "usage: dsrun rom script outdir [--elf f] [--jit] [--fast] [--link script]...\n"); return 2; }
     outdir = argv[3];
     bool jit = false;
-    struct Part { const char *rom, *elf, *script; };
-    std::vector<Part> part = {{argv[1], nullptr, argv[2]}};
+    const char* elf = nullptr;
+    std::vector<std::string> scripts = {argv[2]};
     for (int i = 4; i < argc; i++) {
         if (!strcmp(argv[i], "--jit")) jit = true;
         else if (!strcmp(argv[i], "--fast")) fast = true;
-        else if (!strcmp(argv[i], "--elf") && i + 1 < argc) part[0].elf = argv[++i];
-        else if (!strcmp(argv[i], "--link") && i + 1 < argc) part.push_back({nullptr, nullptr, argv[++i]});
-        else if (!strcmp(argv[i], "--link-rom") && i + 3 < argc) { part.push_back({argv[i + 1], argv[i + 2], argv[i + 3]}); i += 3; }
+        else if (!strcmp(argv[i], "--elf") && i + 1 < argc) elf = argv[++i];
+        else if (!strcmp(argv[i], "--link") && i + 1 < argc) scripts.push_back(argv[++i]);
     }
-    consoles = (int)part.size();
+    consoles = (int)scripts.size();
     if (consoles > 4) { fprintf(stderr, "four consoles at most\n"); return 2; }
     linkSetup(consoles);
-    std::map<std::string, Rom> roms;
+    const Rom rom = loadRom(argv[1]);
     std::vector<std::thread> run;
-    for (int i = 0; i < consoles; i++) {
-        const char *path = part[i].rom ? part[i].rom : argv[1], *elf = part[i].rom ? part[i].elf : part[0].elf;
-        if (!roms.count(path)) roms[path] = loadRom(path);
-        run.emplace_back(console, i, roms[path], elf, std::string(part[i].script), jit);
-    }
+    for (int i = 0; i < consoles; i++) run.emplace_back(console, i, rom, elf, scripts[i], jit);
     for (auto& t : run) t.join();
     fflush(stdout);
     _Exit(0);   // skip static destructors: melonDS threads may outlive our globals

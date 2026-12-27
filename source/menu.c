@@ -4,7 +4,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "asset.h"
 #include "audio.h"
 #include "combat.h"
 #include "traffic.h"
@@ -284,7 +283,7 @@ static void fieldCursor(void)
 
 static void fieldOpen(void)
 {
-    FILE *f = assetOpen("nitro:/gfx/overview.bin");
+    FILE *f = fopen("nitro:/gfx/overview.bin", "rb");
     static u16 pal[256];
     page = PAGE_FIELD;
     fsel = setup.field;
@@ -295,7 +294,7 @@ static void fieldOpen(void)
         for (int y = 0; y < 192; y++) if (fread(sub + y * 256, 1, 192, f) != 192) break;
         for (int i = 0; i < 224; i++) BG_PALETTE_SUB[i] = pal[i];
     }
-    if (f) assetClose(f);
+    if (f) fclose(f);
     for (int i = numAirfields - 1; i >= 0; i--) {
         uiRect(fieldX(i) - 2, fieldY(i) - 2, 5, 5, K_BLACK);
         uiRect(fieldX(i) - 1, fieldY(i) - 1, 3, 3, !fieldFits(i) ? K_SHADE : i ? K_WHITE : K_RED);
@@ -418,7 +417,7 @@ static void hangarClose(void) { free(icons); icons = NULL; page = PAGE_NONE; red
 static void hangarOpen(void)
 {
     static u16 pal[256];
-    FILE *f = assetOpen("nitro:/gfx/hangar.bin");
+    FILE *f = fopen("nitro:/gfx/hangar.bin", "rb");
     page = PAGE_HANGAR;
     hwas = setup.ac;
     hangarNo = NULL;
@@ -428,7 +427,7 @@ static void hangarOpen(void)
     icons = malloc(NUM_AIRCRAFT * ICON_W * ICON_H);
     if (!f || !icons || fread(pal, 2, 256, f) != 256 || fread(icons, ICON_W * ICON_H, NUM_AIRCRAFT, f) != NUM_AIRCRAFT) { free(icons); icons = NULL; }      // (names alone will do)
     else for (int i = 0; i < 224; i++) BG_PALETTE_SUB[i] = pal[i];
-    if (f) assetClose(f);
+    if (f) fclose(f);
     for (int i = 0; i < NUM_AIRCRAFT; i++) hangarCell(i);
     hangarFacts();
     uiFlush(0, 0, 256, 192);

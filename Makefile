@@ -1,26 +1,15 @@
 # Shobdon Airfield DS.  Built with BlocksDS (see build.sh for the Docker wrapper).
 BLOCKSDS	?= /opt/wonderful/thirdparty/blocksds/core
 
-# make LITE=1: the small version, a program without any files (tools/lite/build.py; see build_lite.sh)
-ifdef LITE
-NAME		:= ShobdonLite
-else
 NAME		:= ShobdonAirfieldDS
-endif
 GAME_TITLE	:= Shobdon Airfield DS
 GAME_SUBTITLE	:= Flight simulator
 GAME_AUTHOR	:= Marches map edition
 GAME_ICON	:= assets/icon.png
 
-ifdef LITE
-SOURCEDIRS	:= source build/lite
-DEFINES		:= -DLITE
-NDSTOOL_ARGS	:= -uc 0
-else
 SOURCEDIRS	:= source
-NITROFSDIR	:= nitrofs
-endif
 INCLUDEDIRS	:= source
+NITROFSDIR	:= nitrofs
 
 # local wireless, without the internet part; the ARM7 has a program of our own (see arm7/main.c)
 ARM7ELF		:= build/arm7.elf

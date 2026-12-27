@@ -3,7 +3,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "asset.h"
 #include "combat.h"
 #include "traffic.h"
 #include "game.h"
@@ -35,14 +34,14 @@ bool panelInit(void)
     u8 *face = malloc(4096);                            // one at a time: the faces stay on the card
     cell = memalign(32, 8 * 4096);
     clean = memalign(32, 256 * 192);
-    FILE *f = assetOpen("nitro:/gfx/gauges.bin");
+    FILE *f = fopen("nitro:/gfx/gauges.bin", "rb");
     if (!face || !cell || !clean || !f) return false;
     bool ok = loadFace(f, F_AI, face);
     aiCount = diCount = 0;
     for (int i = 0; i < 4096; i++) if (face[i] && aiCount < 512) { aiOver[aiCount].at = i; aiOver[aiCount++].c = face[i]; }
     ok = ok && loadFace(f, F_DI, face);
     for (int i = 0; i < 4096; i++) if (face[i] && diCount < 512) { diOver[diCount].at = i; diOver[diCount++].c = face[i]; }
-    assetClose(f);
+    fclose(f);
     free(face);
     mtile = memalign(32, MSLOT * 8192);
     for (int i = 0; i < MSLOT; i++) mt[i].lvl = 0xFF;
@@ -227,14 +226,14 @@ void panelEnter(const Flight *f, const Controls *c)
         uiLoadSub("nitro:/gfx/panel.bin");
         for (int i = 0; i < 224; i++) cleanPal[i] = BG_PALETTE_SUB[i];
         const int ov[8] = {F_ASI120 + a->asi, -1, F_ALT, a->jets ? F_N1 : F_RPM, F_TC, F_DI, a->jets ? F_VSI6 : F_VSI, F_G};
-        FILE *fp = assetOpen("nitro:/gfx/gauges.bin");
+        FILE *fp = fopen("nitro:/gfx/gauges.bin", "rb");
         for (int g = 0; g < 8; g++) {
             int x = (g & 3) * 64, y = (g >> 2) * 64;
             u8 *c = cell + g * 4096;
             if (ov[g] < 0 || ov[g] == F_DI || !loadFace(fp, ov[g], c)) memset(c, 0, 4096);
             for (int j = 0; j < 64; j++) for (int i = 0; i < 64; i++) if (!c[j * 64 + i]) c[j * 64 + i] = sub[(y + j) * 256 + x + i];       // (see-through where it is 0)
         }
-        if (fp) assetClose(fp);
+        if (fp) fclose(fp);
         memcpy(clean, sub, 256 * 192);
     }
     memcpy(sub, clean, 256 * 192);
@@ -323,11 +322,7 @@ static bool fetchTiles(const Flight *f)
             if (mt[k].lvl != 0xFF && mt[k].used == g_frame) continue;
             if (b < 0 || (mt[b].lvl != 0xFF && (mt[k].lvl == 0xFF || mt[k].used < mt[b].used))) b = k;
         }
-        if (b >= 0) {
-            u8 was = mt[b].lvl;
-            mt[b].busy = true; mt[b].lvl = 0xFF;            // (before the call: it may be done at once)
-            if (!worldMapTile(b, mapZoom, bi, bj, mtile + b * 8192)) { mt[b].busy = false; mt[b].lvl = was; }
-        }
+        if (b >= 0 && worldMapTile(b, mapZoom, bi, bj, mtile + b * 8192)) { mt[b].busy = true; mt[b].lvl = 0xFF; }
         return a;
     }
     return true;

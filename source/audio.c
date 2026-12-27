@@ -2,7 +2,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "asset.h"
 #include "common.h"
 #include "audio.h"
 #include "scene.h"
@@ -20,18 +19,14 @@ static int sounding;                                        // music channels in
 bool audioInit(void)
 {
     musicLoad();
-    unsigned n;
-    if (!(data = (u8 *)assetData("nitro:/sounds.bin", &n))) {
-        FILE *f = assetOpen("nitro:/sounds.bin");
-        if (!f) return false;
-        fseek(f, 0, SEEK_END);
-        n = ftell(f);
-        rewind(f);
-        data = memalign(32, n + 32);
-        bool ok = data && fread(data, 1, n, f) == n;
-        assetClose(f);
-        if (!ok) return false;
-    }
+    FILE *f = fopen("nitro:/sounds.bin", "rb");
+    if (!f) return false;
+    fseek(f, 0, SEEK_END);
+    u32 n = ftell(f);
+    rewind(f);
+    data = memalign(32, n + 32);
+    if (!data || fread(data, 1, n, f) != n) { fclose(f); return false; }
+    fclose(f);
     DC_FlushRange(data, n);
     if (*(u32 *)data != SND_COUNT) return false;
     tab = (void *)(data + 4);
@@ -131,7 +126,7 @@ int dbgMusic[2];                                            // read by the test 
 
 static void musicLoad(void)
 {
-    FILE *f = assetOpen("nitro:/music.bin");
+    FILE *f = fopen("nitro:/music.bin", "rb");
     if (!f) return;
     struct { char id[4]; u16 nSmp, nTrk; u32 size; } h;
     if (fread(&h, sizeof h, 1, f) == 1 && !memcmp(h.id, "MUS1", 4) && h.nTrk == MUS_COUNT && (mus = memalign(32, h.size + 32))) {
@@ -141,7 +136,7 @@ static void musicLoad(void)
         mSmp = (void *)(mus + sizeof h);
         mTrk = (void *)(mSmp + h.nSmp);
     }
-    assetClose(f);
+    fclose(f);
 }
 
 static void release(int ticks)                              // let everything that is sounding die away

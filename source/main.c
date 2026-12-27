@@ -490,9 +490,7 @@ int main(void)
     defaultExceptionHandler();
     irqSet(IRQ_VBLANK, onVBlank);
     if (isDSiMode()) setCpuClock(true);                     // twice the speed
-#ifndef LITE
     if (!nitroFSInit(NULL)) fatal("NitroFS could not be opened.");
-#endif
     if (!uiInit()) fatal("Fonts missing.");
     setBrightness(3, -16);
     glInit();
@@ -558,18 +556,10 @@ int main(void)
                 uiHudPalette();
                 setView(-1);
                 uiTopLayer(false, true);
-#ifdef LITE                                                 // nothing but flying together
-                menuTogether = true;
-                lobbyEnter();
-                gameStart();
-                toMenu = true;
-                lobbyFrame(0, 0, &t);
-#else
                 menuEnter();
                 gameStart();
                 toMenu = true;
                 menuFrame(0, 0, &t);
-#endif
                 cameraMenu(0, false);
                 loadScenery(160);
                 fade(-16, 0);

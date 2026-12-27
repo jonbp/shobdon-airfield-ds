@@ -324,7 +324,7 @@ static void spawn(int type, float skill, int n)
     if (!e) return;
     memset(e, 0, sizeof *e);
     float h = flightHeading(&fl) + (nextWave < 0 ? 0.35f : 0.8f) * rand1(), d = 2300 + n * 120;     // somewhere ahead
-    const float lim = gameEdge() - 4000;
+    const float lim = WORLD_HALF - 4000;
     e->on = true;
     e->type = type;
     e->skill = skill * (setup.assist == 2 ? 0.6f : setup.assist == 1 ? 0.9f : 1.2f);
@@ -491,7 +491,7 @@ static void think(Foe *e, int i, float dt)
     }
     if (e->y < e->floor) pit = pit > 0.35f ? pit : 0.35f;   // never into a hill
     else if (e->y > 2300 && pit > 0) pit = -0.1f;
-    const float lim = gameEdge() - 2500;
+    const float lim = WORLD_HALF - 2500;
     if (fabsf(e->x) > lim || fabsf(e->z) > lim) h = fAtan2(-e->x, e->z);
     steer(e, h, pit, rate, dt);
     want -= e->pit * 32;
