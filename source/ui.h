@@ -9,6 +9,9 @@ enum { K_WHITE = 224, K_DIM, K_BAR, K_AMBER, K_SKY, K_GROUND, K_LINE, K_GREEN, K
 bool uiInit(void);
 bool uiLoadSub(const char *file);               // full-screen picture + palette into `sub`
 bool uiLoadTop(const char *file);               // picture into the top overlay layer
+void uiPictureFade(int dark);            // the title picture without the name of the game: 0 .. 16 = gone
+#define LOGO_STEPS 10                   // STEPS in tools/gfx/make_title.py
+void uiLogo(int k);                     // the name over the 3D picture: 0 = as on the title picture (which must be dark) .. LOGO_STEPS, one after the other; -1 = none
 void uiTopLayer(bool overlay, bool show3d);
 void uiHudPalette(void);
 void uiSubPalette(void);                        // (re)install the engine's reserved colours

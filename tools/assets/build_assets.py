@@ -30,6 +30,37 @@ def write(name, data):
 
 
 # ---------------------------------------------------------------- 2D graphics
+def title_logo():
+    """The name of the game in its sizes, packed: where each begins (u16), then row by row
+    0nnnnnnn: n + 1 pixels as in the row above; 10nnnnnn c: n + 1 of colour c; 11cccccc: one of colour c."""
+    im = Image.open(GFX + "title_logo.png")
+    a = np.array(im)
+    assert im.mode == "P" and a.shape[1] == 256 and a.shape[0] % 64 == 0 and a.max() < 64
+    size = a.shape[0] // 64
+    where, body = [], b""
+    for k in range(size):
+        where.append(size * 2 + len(body))
+        above = np.zeros(256, np.uint8)
+        for row in a[k * 64:k * 64 + 64]:
+            best, step = [0] * 257, [None] * 256             # the fewest bytes from here to the end of the row
+            same = run = 0
+            for x in range(255, -1, -1):
+                same = same + 1 if row[x] == above[x] else 0
+                run = run + 1 if x < 255 and row[x] == row[x + 1] else 1
+                best[x], step[x] = min([(best[x + 1] + 1, (1, bytes([0xC0 | row[x]])))]
+                                       + [(best[x + n] + 1, (n, bytes([n - 1]))) for n in {min(same, 128), min(same, 128) // 2} if n]
+                                       + [(best[x + n] + 2, (n, bytes([0x80 | n - 1, row[x]]))) for n in {min(run, 64)}], key=lambda c: c[0])
+            x = 0
+            while x < 256:
+                n, code = step[x]
+                body += code
+                x += n
+            above = row
+    data = struct.pack(f"<{size}H", *where) + body
+    assert len(data) < 1 << 16
+    return data
+
+
 def graphics():
     # full-screen 8bpp images: 512-byte palette + pixels
     for n in ("title_top", "title_bottom", "panel", "cockpit_highwing", "cockpit_canopy", "cockpit_biplane",
@@ -37,6 +68,7 @@ def graphics():
         im = Image.open(GFX + n + ".png")
         assert im.size == (256, 192) and im.mode == "P"
         write(f"gfx/{n}.bin", pal555(im, 256) + im.tobytes())
+    write("gfx/title_logo.bin", title_logo())
     im = Image.open(GFX + "hangar.png")                         # small pictures of the flyable aircraft, one below the other
     assert im.width == 48 and im.height % 27 == 0 and im.mode == "P"
     write("gfx/hangar.bin", pal555(im, 256) + im.tobytes())

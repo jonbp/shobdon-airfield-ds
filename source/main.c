@@ -7,6 +7,7 @@
 #include "audio.h"
 #include "bail.h"
 #include "combat.h"
+#include "demo.h"
 #include "game.h"
 #include "mp.h"
 #include "photo.h"
@@ -47,7 +48,7 @@ static void camAxes(fvec r, fvec u, fvec b)
     cam.u[0] = u.x * 4096; cam.u[1] = u.y * 4096; cam.u[2] = u.z * 4096;
     cam.b[0] = b.x * 4096; cam.b[1] = b.y * 4096; cam.b[2] = b.z * 4096;
 }
-static void camLook(fvec p, fvec t)
+void camLook(fvec p, fvec t)
 {
     float dx = t.x - p.x, dy = t.y - p.y, dz = t.z - p.z, h = fSqrt(dx * dx + dz * dz);
     if (h < 0.05f) h = 0.05f;
@@ -173,6 +174,7 @@ static void render(bool own)
     if (own && !lens && !fight.wreck) aircraftDraw(&fl, setup.ac, true);
     if (fl.winch) winchDraw(&fl);
     if (g_state >= S_FLY) { gameDrawGates(); trafficDraw(); mpDraw(); combatDraw(); if (lens) photoFrame(); if (!looking && view != V_TOWER) combatSight(view != V_COCKPIT); if (!looking && view == V_COCKPIT && !outside()) headupDraw(&fl); }
+    else if (g_state == S_TITLE) combatDraw();
     if (g_state >= S_FLY && view != V_TOWER) rainDraw(fl.v.x, fl.v.y, fl.v.z); else rainDraw(0, 0, 0);
     mark(T_AIRCRAFT);
     skyDraw();
@@ -235,6 +237,65 @@ static void fade(int from, int to)
     int s = to > from ? 2 : -2;
     for (int i = from; i != to + s; i += s) { setBrightness(3, i); nextVBlank(); musicTick(); }
     setBrightness(3, to);
+}
+
+// The title: its picture for a while, then two of the scenes of demo.c, and round again.  The name of the game never goes: the picture and
+// the scenes fade behind it, and while there is something to see it is smaller.  The touch screen has no part in this.
+#define PICTURE (3 * 60)                                        // vblanks
+enum { T_SHOW, T_OUT, T_LOAD, T_FILL, T_IN };
+static int titleAt, titleT, dark, small;                        // dark: 0..16, what is behind the name; small: 0..LOGO_STEPS, the name
+static bool titleScene;                                         // the picture has gone: from now on it is one scene after the other
+static bool titleFrame(int vb, float dt)                        // true: this frame has been dealt with
+{
+    titleT += vb;
+    bool more = true;
+    if (titleScene && titleAt != T_LOAD && titleAt != T_FILL) more = demoStep(vb);
+    else if (!titleScene) cameraMenu(dt, true);
+    switch (titleAt) {
+    case T_SHOW:
+        if (titleScene ? !more : titleT > PICTURE) titleAt = T_OUT;
+        else if (titleScene && small < LOGO_STEPS && titleT > 45 + small * 3) uiLogo(++small);      // the name makes room, once, and stays like that
+        break;
+    case T_OUT:
+        dark = CLAMP(dark + vb, 0, 16);
+        if (dark < 16) break;
+        if (!titleScene) {
+            uiPictureFade(16);
+            uiLogo(0);
+            REG_BLDCNT = BLEND_FADE_BLACK | BLEND_SRC_BG0 | BLEND_SRC_BG1;
+            REG_BLDY = 16;
+            uiTopLayer(true, true);
+            titleScene = true;
+        }
+        REG_BLDY = 16;
+        demoNext();
+        titleAt = T_LOAD;
+        titleT = 0;
+        break;
+    case T_LOAD:                                                // (gives up after 3 s)
+        cameraBegin();
+        if (streamHidden() || titleT > 180) { titleAt = T_FILL; titleT = 0; }
+        return true;
+    case T_FILL:                                                // a full picture in both buffers
+        render(true);
+        present(true);
+        if (titleT > 2) titleAt = T_IN;
+        return true;
+    case T_IN:
+        dark = CLAMP(dark - vb, 0, 16);
+        if (!dark) { titleAt = T_SHOW; titleT = 0; }
+        break;
+    }
+    if (titleScene) REG_BLDY = dark;
+    else uiPictureFade(dark);
+    return false;
+}
+static void titleLeave(void)                                    // with the screen dark
+{
+    demoEnd();
+    uiLogo(-1);
+    uiPictureFade(0);
+    REG_BLDCNT = 0;
 }
 
 // ---------------------------------------------------------------- flying controls
@@ -563,11 +624,11 @@ int main(void)
         }
         switch (told && act ? -1 : g_state) {
         case S_TITLE:
-            cameraMenu(dt, true);
             if (down & (KEY_START | KEY_A | KEY_TOUCH)) {
                 audioPlay(SND_CHIME, 80);
                 musicPlay(MUS_MENU);
                 fade(0, -16);
+                titleLeave();
                 uiHudPalette();
                 setView(-1);
                 uiTopLayer(false, true);
@@ -582,6 +643,7 @@ int main(void)
                 last = g_vblanks;
                 continue;
             }
+            if (titleFrame(vb, dt)) continue;
             break;
         case S_MENU: {
             Setup old = setup;
@@ -705,8 +767,8 @@ int main(void)
             present(veil == 2 || veil == 3);
             continue;
         }
-        if (g_state == S_TITLE) { cameraBegin(); terrainDraw(); }   // warm the scenery up behind the title
-        else render(g_state == S_MENU || outside() || looking || view >= V_CHASE);
+        if (g_state == S_TITLE && !titleScene) { cameraBegin(); terrainDraw(); }   // warm the scenery up behind the title
+        else render(g_state <= S_MENU || outside() || looking || view >= V_CHASE);
         if (g_state == S_FLY) {
             if (showMap) { mapDraw(&fl, mapDz); mapDz = 0; }
             else { if (showRadio) radioDraw(); else panelDraw(&fl, &ct); mapKeep(&fl); }

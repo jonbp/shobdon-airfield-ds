@@ -152,6 +152,10 @@ static void surfaceUnder(bool first)
         }
     }
 }
+void gameFly(int vb)
+{
+    for (int i = 0; i < vb * 2 && !fl.crash; i++) { surfaceUnder(i == 0); flightStep(&fl, &ct, 1.0f / 120); }
+}
 
 void gameStart(void)
 {
@@ -383,7 +387,7 @@ static void shotDown(float dt, int vb)
     fight.dying += dt;
     if (!fight.wreck) {
         ct.pitch = -1; ct.roll = 0.5f; ct.yaw = 0; ct.throttle = 0; ct.assist = 0; ct.fight = false;
-        for (int i = 0; i < vb * 2 && !fl.crash; i++) { surfaceUnder(i == 0); flightStep(&fl, &ct, 1.0f / 120); }
+        gameFly(vb);
         if (fl.crash || fl.agl < 2) {
             fl.crash = CRASH_NONE;
             fl.v = (fvec){0, 0, 0}; fl.ias = 14; fl.fuel = 0;       // from here on only the wind is heard
@@ -420,10 +424,7 @@ void gameStep(int vb)
     g_time += dt;
     weatherStep(&fl, dt);
     if (fight.dying > 0) { shotDown(dt, vb); return; }
-    for (int i = 0; i < vb * 2 && !fl.crash; i++) {
-        surfaceUnder(i == 0);
-        flightStep(&fl, &ct, 1.0f / 120);
-    }
+    gameFly(vb);
     float x = (float)fl.x, z = (float)fl.z;
     if (fl.agl < 45 && !fl.crash && obstacleHit(x, (float)fl.y, z, fl.ac->span * 0.22f)) fl.crash = CRASH_OBSTACLE;
     if (fl.agl < 90 && !fl.crash && sightHit(x, (float)fl.y, z)) fl.crash = CRASH_OBSTACLE;

@@ -404,6 +404,19 @@ for n, ac, alt, speed in (("c152", 1, 700, 45), ("ask21", 3, 800, 28), ("spitfir
 SCEN["stunts_low"] = start(0, 1, 0, 1) + "takeoff 28 262.7 3000\nhold L+R+RIGHT\nwait 30\nuntil ct+29 1 == 0 1\nshot too_low\nnever fl+60 f < 0.5 240\nrel\nuntil fl+200 4 == 0 1\n"
 
 
+# The title screen left alone: the picture for three seconds, then scene after scene, that nobody crashes in, and the picture never comes back;
+# and START works at any moment, with the plan as it was.  (In parts, each beginning at another scene, so that they can run side by side.)
+SCENES = 6
+def demo(i):
+    return f"until scene 4 == {i} 1500\nuntil titleAt 4 == 0 400\n"
+PLAN = "press START\nuntil g_state 4 == 1 900\nuntil landDark 4 == 0 1\nuntil scene 4 == -1 1\nuntil setup+4 4 == 1 1\nuntil setup+16 4 == 1 1\nuntil fl+200 4 == 0 1\n"
+for part in range(2):
+    SCEN[f"title_demo{part + 1}"] = f"wait 60\npoke turn 4 {part * 3}\n" + "".join(
+        demo(i % SCENES) + f"until titleScene 1 == 1 1\nnever fl+200 4 != 0 240\nuntil dbgFps 4 > 57 1\nshot scene{i % SCENES}\nuntil small 4 == 10 1\nnever fl+200 4 != 0 240\nuntil dbgFps 4 > 57 1\n"
+        for i in range(part * 3, part * 3 + 4)) + PLAN
+SCEN["title_start"] = "wait 60\nuntil titleAt 4 == 1 200\npoke turn 4 4\n" + demo(4) + "wait 200\n" + PLAN + "wait 30\nshot menu\npress START\nuntil g_state 4 == 2 900\ntakeoff 28 262.7 3000\nuntil fl+200 4 == 0 1\npeek dbgFps 4 fps\n"
+SCEN["title_loading"] = "wait 60\nuntil titleAt 4 == 2 1500\n" + PLAN
+
 # Poor weather: the test pilot lands in mist, under low cloud and in rain; and up through the solid layer into the sunshine
 for n, wx in (("mist", 5), ("low_cloud", 6), ("rain", 7)):
     SCEN[f"weather_{n}"] = final(1, wx=wx) + "until result+4 4 > 0 1\n"

@@ -1,4 +1,4 @@
-"""title_top.png and title_bottom.png."""
+"""title_top.png, title_logo.png and title_bottom.png."""
 import re
 
 import numpy as np
@@ -6,7 +6,7 @@ from PIL import Image, ImageDraw
 
 from aircraft3d import TONES, render, rot, trainer, trainer_mat
 from make_fonts import FONT8, FONT16
-from gfxlib import C, Canvas, bayer, bez, draw_text, index_image, parse_glyph, snap, text_width
+from gfxlib import C, Canvas, bayer, bez, draw_text, index_image, parse_glyph, reduce_colours, save_indexed, snap, text_width
 from scene import Scene
 from wordmark import wordmark
 
@@ -59,6 +59,35 @@ BRIGHT = dict(TONES, red=[(152, 32, 32), (192, 40, 32), (216, 56, 32), (240, 112
               green=[(16, 56, 48), (24, 72, 56), (32, 96, 64), (88, 144, 88)])
 
 
+INKS = 64
+LOGO = (22, 9, 212)                                          # x, y, width on the title picture
+STEPS = 10                                                   # and as many sizes more, down to 128 wide
+ROWS = slice(5, 69)                                          # the part of the screen that it needs
+
+
+def logo(k):
+    """The name of the game at size k: colours, and how much of each pixel it covers."""
+    t = k / STEPS
+    t = t * t * (3 - 2 * t)
+    mid = lambda a, b: a + (b - a) * t
+    w = mid(212, 128)
+    cv = Canvas(256, 192, 6)
+    wordmark(cv.im, 128 - w / 2, mid(9, 7), w, 6, outline=mid(1.5, 1.1), drop=mid(2.4, 1.6), ds_gap=mid(4, 2.5))
+    return cv.down()
+
+
+WEIGHT = np.array([1.0, 1.35, .8])
+
+
+def reduce(px, n):
+    cols, cnt = np.unique(px.reshape(-1, 3), axis=0, return_counts=True)
+    return cols if len(cols) <= n else reduce_colours(cols, cnt.astype(float), n)
+
+
+def nearest(px, pal):
+    return (((px[:, None].astype(float) - pal[None]) * WEIGHT) ** 2).sum(2).argmin(1)
+
+
 def build_top():
     cv = Canvas(256, 192, 6)
     s = landscape(cv)
@@ -78,10 +107,28 @@ def build_top():
     from wordmark import dilate
     cv.masked(np.asarray(dilate(m, 5)) > 0, (24, 40, 48))
     cv.masked(mask, rgb)
-    # propeller arc
-    wordmark(cv.im, 22, 9, 212, 6, outline=1.5, drop=2.4, ds_gap=4)
+    wordmark(cv.im, *LOGO, 6, outline=1.5, drop=2.4, ds_gap=4)
     out, _ = cv.down()
-    index_image(out, "title_top.png")
+    # The name of the game stays on the screen when the picture goes, so it has colours of its own: 1 to INKS - 1.  It gets smaller in STEPS
+    # drawings, title_logo, one below the other: scaled by the hardware, its thin lines came and went.  See uiLogo() in source/ui.c.
+    q = snap(out)
+    sizes = [logo(k) for k in range(STEPS + 1)]
+    solid = sizes[0][1] > .999                               # (at its edge there is some sky in the colours: that goes with the picture)
+    drawn = [(snap(rgb), cover >= .5) for rgb, cover in sizes]
+    ink = reduce(np.vstack([q[solid]] + [c[a] for c, a in drawn]), INKS - 1)
+    land = reduce(q[~solid], 224 - INKS)
+    pal = [tuple(c) for c in ink] + [(0, 0, 0)] * (INKS - 1 - len(ink)) + [tuple(c) for c in land]
+    top = np.zeros(solid.shape, np.uint8)
+    top[solid] = nearest(q[solid], ink) + 1
+    top[~solid] = nearest(q[~solid], land) + INKS
+    save_indexed(top, [(0, 0, 0)] + pal, "title_top.png")
+    sheet = []
+    for c, a in drawn:
+        i = np.zeros(a.shape, np.uint8)
+        i[a] = nearest(c[a], ink) + 1
+        assert not i[:ROWS.start].any() and not i[ROWS.stop:].any()
+        sheet.append(i[ROWS])
+    save_indexed(np.vstack(sheet), [(255, 0, 255)] + pal[:INKS - 1], "title_logo.png")
 
 
 def wings(cv, cx, cy, s, c1, c2, c3):
