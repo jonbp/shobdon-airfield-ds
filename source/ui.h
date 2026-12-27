@@ -33,7 +33,7 @@ void hudHide(int box);
 void hudClear(void);
 void hudRect(int x, int y, int w, int h, int ink);          // screen pixels, clipped to the box
 int hudStr(int x, int y, const char *s, int ink, bool big, bool outline);
-enum { I_GEAR_DOWN, I_GEAR_UP, I_FLAPS_DOWN, I_FLAPS_UP, I_BRAKE, I_AIRBRAKE, I_HOT, I_DAMAGE, I_DOWN, I_HANGAR, I_DAKOTA, I_SCORE, I_CAMERA, I_HOOP, NICON };
+enum { I_GEAR_DOWN, I_GEAR_UP, I_FLAPS_DOWN, I_FLAPS_UP, I_BRAKE, I_AIRBRAKE, I_HOT, I_HEALTH, I_DOWN, I_HANGAR, I_DAKOTA, I_SCORE, I_CAMERA, I_HOOP, NICON };
 void hudIcon(int x, int y, int icon, int ink);              // 8 high, up to 11 wide
 void uiIcon(int x, int y, int icon, int c);                 // the same on the touch screen
 int iconWidth(int icon);

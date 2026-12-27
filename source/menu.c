@@ -186,8 +186,8 @@ static void iconsDraw(void)                                 // the key to the ba
     static const struct { u8 icon, c; const char *is; } key[14] = {
         {I_GEAR_DOWN, K_GREEN, "Gear down"}, {I_GEAR_UP, K_DIM, "Gear up"}, {I_FLAPS_DOWN, K_GREEN, "Flaps, and how far"}, {I_FLAPS_UP, K_DIM, "Flaps up"},
         {I_BRAKE, K_AMBER, "Brakes on"}, {I_AIRBRAKE, K_AMBER, "Airbrakes open"}, {I_HOT, K_RED, "Guns too hot"},
-        {I_CAMERA, K_WHITE, "Places pictured"}, {I_HOOP, K_WHITE, "Hoops flown"}, {I_DAMAGE, K_AMBER, "Damage to you"}, {I_DOWN, K_WHITE, "Raiders down"},
-        {I_HANGAR, K_WHITE, "Hangars standing"}, {I_DAKOTA, K_WHITE, "The Dakota"}, {I_SCORE, K_WHITE, "Score"}};
+        {I_CAMERA, K_WHITE, "Places pictured"}, {I_HOOP, K_WHITE, "Hoops flown"}, {I_HEALTH, K_GREEN, "Your health"}, {I_DOWN, K_WHITE, "Raiders down"},
+        {I_HANGAR, K_WHITE, "Hangars standing"}, {I_DAKOTA, K_GREEN, "Dakota's health"}, {I_SCORE, K_WHITE, "Score"}};
     backdrop("Icons", "in the bar at the top");
     for (int i = 0; i < 14; i++) {
         int x = 10 + i / 7 * 128, y = 27 + i % 7 * 17;

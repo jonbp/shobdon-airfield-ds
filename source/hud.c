@@ -19,10 +19,20 @@ static void strip(int x, int w)
     hudRect(x, 19, w, 1, H_GOLD);
 }
 
+// A bar with a frame, 6 high.  Its key is the pixels filled: never none while there is something left, and full only when it is.
+static int meterFill(float part, int w) { return part <= 0 ? 0 : part >= 1 ? w - 2 : 1 + (int)(part * (w - 3)); }
+static void meter(int x, int y, int w, int fill, int ink)
+{
+    hudRect(x, y, w, 6, H_DIM);
+    hudRect(x + 1, y + 1, w - 2, 4, H_EDGE);
+    hudRect(x + 1, y + 1, fill, 4, ink);
+}
+
+#define POWER_W 24
 static void speedBox(void)
 {
     char k[32], b[16];
-    int v = kt(fl.ias), tone = coachSpeedTone(), p = (int)(ct.throttle * 100 + 0.5f);
+    int v = kt(fl.ias), tone = coachSpeedTone(), p = meterFill(ct.throttle, POWER_W);
     snprintf(k, sizeof k, "%d %d %d", v, tone, p);
     if (!hudBegin(HB_SPEED, k)) return;
     strip(0, 72);
@@ -30,8 +40,8 @@ static void speedBox(void)
     hudStr(25 - uiWidthBig(b), 1, b, tone, true, false);
     hudStr(27, 1, "kt", H_DIM, false, false);
     if (fl.ac->glider) return;
-    snprintf(b, sizeof b, "Pwr %d%%", p);
-    hudStr(27, 10, b, H_DIM, false, false);
+    hudStr(27, 10, "Pwr", H_DIM, false, false);
+    meter(70 - POWER_W, 11, POWER_W, p, H_WHITE);
 }
 
 static void altBox(void)
@@ -109,7 +119,7 @@ static void stateBox(void)
     if (ct.flaps) { snprintf(b, sizeof b, "%d", ct.flaps); hudStr(88, 10, b, fighting ? H_AMBER : H_GREEN, false, false); }
 }
 
-// On the right the mission: damage and raiders, hangars or the Dakota; pictures taken; hoops.
+// On the right the mission: your health and raiders, hangars or the Dakota; pictures taken; hoops.
 static void tallyRow(int y, int icon, int ink, const char *f, ...)
 {
     char b[16];
@@ -120,21 +130,29 @@ static void tallyRow(int y, int icon, int ink, const char *f, ...)
     hudIcon(145 + (9 - iconWidth(icon)) / 2, y, icon, ink);
     hudStr(156, y, b, ink, false, false);
 }
+#define HEALTH_W 26
+static int healthInk(int left) { return left <= 40 ? H_RED : left <= 70 ? H_AMBER : H_GREEN; }
+static void healthRow(int y, int icon, int left)            // green, amber, then red as it runs down
+{
+    int ink = healthInk(left);
+    hudIcon(145 + (9 - iconWidth(icon)) / 2, y, icon, ink);
+    meter(156, y + 1, HEALTH_W, meterFill(left * 0.01f, HEALTH_W), ink);
+}
 static void tallyBox(void)
 {
     char k[48];
-    int through = 0, hoops = gameHoops(&through), hurt = (int)(fight.hurt + 0.5f), pal = 100 - (int)(fight.pal + 0.5f);
+    int through = 0, hoops = gameHoops(&through), well = 100 - (int)(fight.hurt + 0.5f), pal = 100 - (int)(fight.pal + 0.5f);
     int side = mpTeam(netMe < 0 ? 0 : netMe);               // flying together: our side's score and theirs
-    if (mpOn) snprintf(k, sizeof k, "m%d %d %d", hurt, mpGame.score[side], combatOn() ? mpGame.score[!side] : -1);
-    else if (combatOn()) snprintf(k, sizeof k, "c%d %d %d %d %d", hurt, fight.standing, pal, fight.score, fight.down * 100 + fight.total);
+    if (mpOn) snprintf(k, sizeof k, "m%d %d %d", well, mpGame.score[side], combatOn() ? mpGame.score[!side] : -1);
+    else if (combatOn()) snprintf(k, sizeof k, "c%d %d %d %d %d", well, fight.standing, pal, fight.score, fight.down * 100 + fight.total);
     else if (photoOn()) snprintf(k, sizeof k, "p%d", photoCount());
     else snprintf(k, sizeof k, "h%d %d", hoops, through);
     if (!hudBegin(HB_TALLY, k)) return;
     strip(144, 40);
     if (combatOn()) {
-        tallyRow(1, I_DAMAGE, hurt >= 60 ? H_RED : hurt ? H_AMBER : H_DIM, "%d%%", hurt);
+        healthRow(1, I_HEALTH, well);
         if (setup.mission == M_DEFEND) tallyRow(10, I_HANGAR, fight.standing < 2 ? H_RED : fight.standing < NUM_HANGAR ? H_AMBER : H_WHITE, "%d/%d", fight.standing, NUM_HANGAR);
-        else if (setup.mission == M_ESCORT) tallyRow(10, I_DAKOTA, pal <= 40 ? H_RED : pal < 100 ? H_AMBER : H_WHITE, "%d%%", pal);
+        else if (setup.mission == M_ESCORT) healthRow(10, I_DAKOTA, pal);
         else if (setup.mission == M_RAIDS) tallyRow(10, I_SCORE, H_WHITE, "%d", fight.score);
         else if (mpOn) tallyRow(10, I_DOWN, mpGame.score[side] < mpGame.score[!side] ? H_AMBER : H_WHITE, "%d-%d", mpGame.score[side], mpGame.score[!side]);
         else tallyRow(10, I_DOWN, H_WHITE, "%d/%d", fight.down, fight.total);
