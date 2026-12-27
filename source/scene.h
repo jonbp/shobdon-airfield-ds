@@ -57,6 +57,9 @@ void nightLights(void);                 // towns and villages after dark
 void aircraftDraw(const Flight *f, int type, bool shadow);
 void landmarkDraw(int model, float x, float y, float z, float heading);        // buildings: four times the scale of the aircraft
 void foeDraw(int model, float x, float y, float z, fvec r, fvec u, fvec f, bool props);      // a raider
+bool craftHold(int slot, int ac);        // flying together: keeps the model of another player's aircraft in memory; slot 0..3
+void craftDrop(void);
+void shipDraw(int slot, int ac, bool up, float x, float y, float z, fvec r, fvec u, fvec f, bool props, float ground);        // ground: its height below, or 1e9 when that is far down
 void airmanDraw(int part, float x, float y, float z, fvec r, fvec u, fvec f, float wide, float tall);      // 0 tumbling, 1 in the harness, 2 the parachute
 void modelDraw(int model, float x, float y, float z, float heading);
 void gateDraw(float x, float y, float z, float heading, float radius, bool active);

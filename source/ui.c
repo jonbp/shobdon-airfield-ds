@@ -1,6 +1,7 @@
 #include <malloc.h>
 #include <stdio.h>
 #include <string.h>
+#include "mp.h"
 #include "ui.h"
 
 u8 *sub;
@@ -58,6 +59,7 @@ void uiSubPalette(void)
         RGB15(31, 31, 30), RGB15(17, 20, 20), RGB15(4, 13, 11), RGB15(31, 24, 5), RGB15(8, 18, 28), RGB15(17, 11, 5), RGB15(31, 31, 31), RGB15(10, 28, 12),
         RGB15(29, 6, 4), RGB15(0, 0, 0), RGB15(3, 6, 7), RGB15(31, 8, 2), RGB15(28, 22, 11), RGB15(30, 6, 24), RGB15(7, 13, 18), RGB15(8, 9, 10)};
     for (int i = 0; i < 16; i++) BG_PALETTE_SUB[224 + i] = c[i];
+    for (int i = 0; i < NET_PLAYERS; i++) BG_PALETTE_SUB[K_PLAYER + i] = mpColour[i];
 }
 
 bool uiLoadSub(const char *file)

@@ -6,6 +6,7 @@
 #include "combat.h"
 #include "traffic.h"
 #include "game.h"
+#include "mp.h"
 #include "photo.h"
 #include "panel.h"
 #include "ui.h"
@@ -356,8 +357,71 @@ ARM_CODE static void mapBand(int ya, int yb)
     }
 }
 
+bool mapPoint(int px, int py, float *x, float *z)           // the place under the stylus
+{
+    int sh = mapZoom + 2;
+    *x = (float)CLAMP(((x0 + px) << sh) - WORLD_HALF, -WORLD_HALF, WORLD_HALF); *z = (float)CLAMP(((y0 + py) << sh) - WORLD_HALF, -WORLD_HALF, WORLD_HALF);
+    return py >= 12 && py < 170;
+}
+
+// ---------------------------------------------------------------- flying together: the radio
+static int pick;
+static bool radioStale;
+void radioEnter(void)
+{
+    mapOn = false;
+    radioStale = true;
+}
+void radioPick(int d) { pick = (pick + d + MP_PHRASES) % MP_PHRASES; radioStale = true; }
+int radioChosen(void) { return pick; }
+int radioTouch(int px, int py)                              // the phrase under the stylus, or -1
+{
+    if (py < 16 || py >= 166) return -1;
+    pick = CLAMP((py - 16) / 30, 0, 4) + (px >= 128 ? 5 : 0);
+    lit = 32 + pick; litT = 12;
+    radioStale = true;
+    return pick;
+}
+void radioDraw(void)
+{
+    static u32 was;
+    static char arrow[24];
+    u32 now = netMask | mpSmoke << 4 | (litT > 0 ? lit + 1 : 0) << 8;
+    if (litT) litT--;
+    if (!radioStale && was == now && !strcmp(arrow, mpFollowed())) return;
+    if (radioStale) uiSubPalette();
+    radioStale = false;
+    was = now;
+    snprintf(arrow, sizeof arrow, "%s", mpFollowed());
+    char b[64];
+    int n = 0, c = K_WHITE;
+    memset(sub, K_DARK, 256 * 192);
+    uiRect(0, 0, 256, 13, K_BAR); uiRect(0, 13, 256, 1, K_GOLD);
+    b[0] = 0;
+    for (int i = 0; i < NET_PLAYERS; i++) if (i != netMe && (netMask >> i & 1)) n += snprintf(b + n, sizeof b - n, "%s%s", n ? ", " : "", mpName(i));
+    uiText(6, 3, n ? "To" : "Nobody else is here yet", K_DIM);
+    if (n) uiText(22, 3, b, K_WHITE);
+    snprintf(b, sizeof b, "Arrow: %s", arrow);
+    if (n < 24) uiText(250 - uiWidth(b), 3, b, K_AMBER);
+    for (int i = 0; i < MP_PHRASES; i++) {
+        int x = 4 + (i / 5) * 126, y = 17 + (i % 5) * 30;
+        bool on = i == pick, now_ = litT && lit == 32 + i;
+        c = now_ ? K_BLACK : K_WHITE;
+        uiRect(x, y, 122, 27, now_ ? K_GOLD : on ? K_BAR : K_SHADE);
+        uiFrame(x, y, 122, 27, on ? K_GOLD : K_BAR);
+        uiText(x + 61 - uiWidth(mpPhrase(i)) / 2, y + 10, mpPhrase(i), c);
+    }
+    const char *const bt[4] = {"PANEL", "FLARE", "SMOKE", "ARROW"};
+    for (int i = 0; i < 4; i++) {
+        bool on = (litT && lit == 8 + i) || (i == 2 && mpSmoke);
+        uiRect(3 + i * 63, 170, 60, 20, on ? K_GOLD : K_BAR); uiFrame(3 + i * 63, 170, 60, 20, on ? K_WHITE : K_GOLD);
+        uiText(33 + i * 63 - uiWidth(bt[i]) / 2, 176, bt[i], on ? K_BLACK : K_WHITE);
+    }
+    uiFlush(0, 0, 256, 192);
+}
+
 // Redraws the map in ten slices so that it never costs a frame.
-enum { MP_NAMES = 4, MP_OVER = 5, MP_SHOW = 6, MP_END = 10 };
+enum { MAP_NAMES = 4, MAP_OVER = 5, MAP_SHOW = 6, MAP_END = 10 };
 void mapDraw(const Flight *f, int dz)
 {
     if (dz) {
@@ -372,17 +436,17 @@ void mapDraw(const Flight *f, int dz)
         x0 = (((int)f->x + WORLD_HALF) >> sh) - 128;
         y0 = (((int)f->z + WORLD_HALF) >> sh) - 92;
     }
-    if (phase < MP_NAMES) { mapBand(12 + phase * 40, 52 + phase * 40); phase++; return; }
-    if (phase >= MP_SHOW) {
+    if (phase < MAP_NAMES) { mapBand(12 + phase * 40, 52 + phase * 40); phase++; return; }
+    if (phase >= MAP_SHOW) {
         static const u8 cut[5] = {0, 60, 110, 150, 192};    // the aircraft in the middle is never split
-        int k = phase - MP_SHOW;
+        int k = phase - MAP_SHOW;
         uiFlush(0, cut[k], 256, cut[k + 1] - cut[k]);
-        phase = (phase + 1) % MP_END;
+        phase = (phase + 1) % MAP_END;
         return;
     }
     #define SX(wx_) ((((int)(wx_) + WORLD_HALF) >> sh) - x0)
     #define SY(wz_) ((((int)(wz_) + WORLD_HALF) >> sh) - y0)
-    if (phase == MP_NAMES) {
+    if (phase == MAP_NAMES) {
     // place names: fewer as we zoom out
     int shown = 0;
     for (int i = 0; i < numPlaces && shown < 14; i++) {
@@ -393,7 +457,7 @@ void mapDraw(const Flight *f, int dz)
         label(x, y, p->name, p->rank == 3 ? K_AMBER : K_WHITE);
         shown++;
     }
-    phase = MP_OVER;
+    phase = MAP_OVER;
     return;
     }
     for (int i = 0; i < numAirfields; i++) {
@@ -443,6 +507,23 @@ void mapDraw(const Flight *f, int dz)
         uiRect(bx_ - 3, by_ - 3, 7, 7, K_BLACK); uiRect(bx_ - 2, by_ - 2, 5, 5, K_SKY);
         if (mapZoom < 3) label(bx_, by_ + 5, who, K_WHITE);
     }
+    bool lit_;
+    for (int i = 0; mpOn && mpBlip(i, &ex, &ez, &eh, &who, &lit_); i++) {     // flying together: friends, each in their own colour
+        if (ex > 1e8f) continue;
+        int bx_ = SX(ex), by_ = SY(ez), lx = bx_ + (int)(fSin(eh) * 11), ly = by_ - (int)(fCos(eh) * 11);
+        if (bx_ < 2 || bx_ > 253 || by_ < 14 || by_ > 165) continue;
+        uiLine(bx_ + 1, by_, lx + 1, ly, K_BLACK); uiLine(bx_, by_, lx, ly, K_WHITE);
+        uiRect(bx_ - 4, by_ - 4, 9, 9, lit_ ? K_AMBER : K_BLACK); uiRect(bx_ - 3, by_ - 3, 7, 7, i < NET_PLAYERS ? K_PLAYER + i : K_SKY);
+        if (*who) label(bx_, by_ + 6, who, lit_ ? K_AMBER : K_WHITE);
+    }
+    if (mpSpot(&ex, &ez)) {                                 // where to meet
+        int bx_ = SX(ex), by_ = SY(ez);
+        if (bx_ >= 6 && bx_ <= 249 && by_ >= 18 && by_ <= 160) {
+            static const u8 order[5] = {0, 4, 1, 2, 3};     // a thick cross with a dark edge
+            for (int q = 0; q < 5; q++) { int o = order[q] - 2, c = q < 2 ? K_BLACK : K_AMBER; uiLine(bx_ - 5 + o, by_ - 5, bx_ + 5 + o, by_ + 5, c); uiLine(bx_ + 5 + o, by_ - 5, bx_ - 5 + o, by_ + 5, c); }
+            label(bx_, by_ + 7, "Meet here", K_AMBER);
+        }
+    }
     float h = flightHeading(f);                             // own aircraft
     int s = (int)(fSin(h) * 256), k = (int)(fCos(h) * 256);
     #define RX(a, b) (128 + (((a) * k + (b) * s) >> 8))
@@ -484,5 +565,5 @@ void mapDraw(const Flight *f, int dz)
         uiText(33 + i * 63 - uiWidth(bt[i]) / 2, 178, bt[i], off ? K_DIM : on ? K_BLACK : K_WHITE);
     }
     litT = 0;
-    phase = MP_SHOW;
+    phase = MAP_SHOW;
 }

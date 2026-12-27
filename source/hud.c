@@ -6,6 +6,7 @@
 #include <string.h>
 #include "combat.h"
 #include "game.h"
+#include "mp.h"
 #include "photo.h"
 #include "traffic.h"
 #include "ui.h"
@@ -75,10 +76,10 @@ static void navBox(void)
         float up = tgt.y - (float)fl.y;
         if (d < 1800) n = snprintf(t, sizeof t, "%s  %d yd", tgt.name, (int)(d * 1.0936f) / 20 * 20);
         if (fabsf(up) > 60) snprintf(t + n, sizeof t - n, "  *%c%d ft*", up > 0 ? '^' : '~', (int)(FT(fabsf(up)) / 100 + 0.5f) * 100);
-    } else if (tgt.hoop) {
+    } else if (tgt.hoop || (tgt.mate && !fl.onGround)) {
         float up = tgt.y - (float)fl.y;
         tone = up > 30 ? 1 : up < -30 ? -1 : 0;
-        snprintf(t + n, sizeof t - n, tone ? "  *%c%d ft*" : "  at %d ft", tone ? (tone > 0 ? '^' : '~') : (int)(FT(tgt.y) / 10 + 0.5f) * 10, (int)(FT(tgt.y) / 10 + 0.5f) * 10);
+        snprintf(t + n, sizeof t - n, tone ? "  *%c%d ft*" : tgt.hoop ? "  at %d ft" : "", tone ? (tone > 0 ? '^' : '~') : (int)(FT(tgt.y) / 10 + 0.5f) * 10, (int)(FT(tgt.mate ? fabsf(up) : tgt.y) / 10 + 0.5f) * 10);
     } else if (setup.mission == M_SOAR && !gameGoalDone() && !fl.winch)
         snprintf(t + n, sizeof t - n, "  gained %d of 2500 ft", (int)CLAMP(FT(gameGain()), 0, 2500) / 10 * 10);
     snprintf(k, sizeof k, "%d%s", here ? 0 : dir, t);
@@ -122,7 +123,9 @@ static void tallyBox(void)
 {
     char k[48];
     int through = 0, hoops = gameHoops(&through), hurt = (int)(fight.hurt + 0.5f), pal = 100 - (int)(fight.pal + 0.5f);
-    if (combatOn()) snprintf(k, sizeof k, "c%d %d %d %d %d", hurt, fight.standing, pal, fight.score, fight.down * 100 + fight.total);
+    int side = mpTeam(netMe < 0 ? 0 : netMe);               // flying together: our side's score and theirs
+    if (mpOn) snprintf(k, sizeof k, "m%d %d %d", hurt, mpGame.score[side], combatOn() ? mpGame.score[!side] : -1);
+    else if (combatOn()) snprintf(k, sizeof k, "c%d %d %d %d %d", hurt, fight.standing, pal, fight.score, fight.down * 100 + fight.total);
     else if (photoOn()) snprintf(k, sizeof k, "p%d", photoCount());
     else snprintf(k, sizeof k, "h%d %d", hoops, through);
     if (!hudBegin(HB_TALLY, k)) return;
@@ -132,6 +135,7 @@ static void tallyBox(void)
         if (setup.mission == M_DEFEND) tallyRow(10, I_HANGAR, fight.standing < 2 ? H_RED : fight.standing < NUM_HANGAR ? H_AMBER : H_WHITE, "%d/%d", fight.standing, NUM_HANGAR);
         else if (setup.mission == M_ESCORT) tallyRow(10, I_DAKOTA, pal <= 40 ? H_RED : pal < 100 ? H_AMBER : H_WHITE, "%d%%", pal);
         else if (setup.mission == M_RAIDS) tallyRow(10, I_SCORE, H_WHITE, "%d", fight.score);
+        else if (mpOn) tallyRow(10, I_DOWN, mpGame.score[side] < mpGame.score[!side] ? H_AMBER : H_WHITE, "%d-%d", mpGame.score[side], mpGame.score[!side]);
         else tallyRow(10, I_DOWN, H_WHITE, "%d/%d", fight.down, fight.total);
     } else if (photoOn()) tallyRow(6, I_CAMERA, H_WHITE, "%d/%d", photoCount(), NUM_SIGHT);
     else if (hoops) tallyRow(6, I_HOOP, H_WHITE, "%d/%d", through, hoops);
@@ -225,10 +229,15 @@ static bool keysBox(void)
     else if (photoOn()) { what[RIGHT] = "Next place"; on[RIGHT] = true; }
     if (air) { what[LEFT] = l ? (airLever ? "Airbrakes open" : "Airbrakes shut") : airLever ? "Shut airbrakes" : "Open airbrakes"; on[LEFT] = true; }
     else if (!fighting) { what[LEFT] = fl.onGround && l ? (ct.brake ? "Brakes on" : "Brakes off") : fl.onGround && ct.brake ? "Release brakes" : "Set brakes"; on[LEFT] = fl.onGround; when[LEFT] = "once landed"; }
+    const char *onA = yHold.map ? "Zoom in" : !mpOn ? NULL : yHold.radio ? "Say it" : "Flare", *onB = yHold.map ? "Zoom out" : !mpOn ? NULL : yHold.radio ? "Flare" : mpSmoke ? "Smoke off" : "Smoke";
+    if (yHold.radio) {
+        what[UP] = "Line above"; what[DOWN] = "Line below"; what[LEFT] = mpSmoke ? "Smoke off" : "Smoke"; what[RIGHT] = "Next arrow";
+        on[UP] = on[DOWN] = on[LEFT] = on[RIGHT] = true;
+    }
     char k[64], b[24];
-    int n = snprintf(k, sizeof k, "%d%d%d%d%d%d", fighting, ct.flaps, ct.gearDown, airLever, yHold.map, fl.onGround && ct.brake);
+    int n = snprintf(k, sizeof k, "%d%d%d%d%d%d%d", fighting, ct.flaps, ct.gearDown, airLever, yHold.map + yHold.radio * 2 + mpOn * 4, fl.onGround && ct.brake, mpSmoke);
     for (int i = 0; i < 4; i++) k[n++] = 'a' + on[i] + ((asks & key[i]) ? 2 : 0) + ((hit & key[i]) ? 4 : 0);
-    k[n++] = '0' + (yHold.map ? (hit & KEY_A ? 1 : 0) + (hit & KEY_B ? 2 : 0) : 0);
+    k[n++] = '0' + (onA ? (hit & KEY_A ? 1 : 0) + (hit & KEY_B ? 2 : 0) : 0);
     k[n] = 0;
     hudHide(HB_MSG); hudHide(HB_RADIO);                     // it is drawn over their tiles
     if (!hudBegin(HB_KEYS, k)) return true;
@@ -254,19 +263,20 @@ static bool keysBox(void)
         hudStr(i == LEFT ? 111 - w : 147, why ? 154 : 159, what[i], ink, false, false);
         if (why) hudStr(i == LEFT ? 111 - uiWidth(why) : 147, 164, why, ink, false, false);
     }
-    if (yHold.map) {
+    if (onA) {
         badge(30, 175, "A", hit & KEY_A ? H_GREEN : H_GOLD);
-        hudStr(46, 178, "Zoom in", hit & KEY_A ? H_GREEN : H_WHITE, false, false);
-        int x = 228 - uiWidth("Zoom out");
+        hudStr(46, 178, onA, hit & KEY_A ? H_GREEN : H_WHITE, false, false);
+        int x = 228 - uiWidth(onB);
         badge(x - 16, 175, "B", hit & KEY_B ? H_GREEN : H_GOLD);
-        hudStr(x, 178, "Zoom out", hit & KEY_B ? H_GREEN : H_WHITE, false, false);
+        hudStr(x, 178, onB, hit & KEY_B ? H_GREEN : H_WHITE, false, false);
     }
     return true;
 }
 
 static void radioBox(void)
 {
-    const char *m = radioText();
+    const char *m = mpOn ? mpShown() : NULL;                // the others come before the airfield
+    if (!m) m = radioText();
     if (photoLens()) { lensBox(); return; }
     if (!m) { hudHide(HB_RADIO); return; }
     if (!hudBegin(HB_RADIO, m)) return;

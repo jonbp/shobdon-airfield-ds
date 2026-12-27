@@ -1,6 +1,9 @@
 // Headless melonDS frontend used for automated testing.
 //
-//   dsrun game.nds script.txt outdir [--elf game.elf] [--jit] [--fast]
+//   dsrun game.nds script.txt outdir [--elf game.elf] [--jit] [--fast] [--link script2.txt]...
+//
+// Every --link adds another console within wireless range, with its own script (at most four in all).  Each runs in its own thread;
+// their output lines start with the console's letter, and their pictures and recordings get it as a suffix (NAME-b.ppm).
 //
 // Script commands (one per line, '#' comments):
 //   wait N              run N frames
@@ -17,22 +20,29 @@
 //                        ground that is actually drawn?  Works on the polygons sent to the GPU, not on game variables.
 //   monkey SEED FRAMES   press random buttons and touch random places like an impatient player; fails if the game stops
 //   echo TEXT
+//   sync NAME            run on until every linked console has reached the sync of the same name (or its script has ended)
+//   off                  switch this console off for good: its players see it vanish from the air
 // Autopilot (presses real buttons; reads the game's Flight structure; expects Easy handling):
 //   takeoff VR HDG MAXFRAMES            VR in m/s, HDG in degrees
 //   goto X Z ALT RADIUS SPEED MAXFRAMES metres and m/s
 //   fight MAXFRAMES [LAG]               flies the Dogfight mission until it is over; LAG = frames between decisions (default 7)
 //   land AX AZ BX BZ ELEV VAPP MAXFRAMES  land on the runway starting at A, ending at B
+#include <chrono>
 #include <cmath>
+#include <condition_variable>
+#include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <random>
 #include <set>
 #include <sstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include <array>
@@ -50,13 +60,57 @@
 
 using namespace melonDS;
 
-static std::map<std::string, u32> syms;
-static std::unique_ptr<NDS> nds;
+// every console has its own thread, and so its own copy of all this
+static thread_local std::map<std::string, u32> syms;
+static thread_local std::unique_ptr<NDS> nds;
+static thread_local std::vector<s16> wav;
+static thread_local bool recording = false;
+static thread_local std::string wavName = "audio";
+static thread_local long frames = 0;
+static thread_local int me = 0;
 static std::string outdir;
-static std::vector<s16> wav;
-static bool recording = false;
-static std::string wavName = "audio";
-static long frames = 0;
+void linkSetup(int consoles);                               // in platform.cpp
+void linkLeave(int inst);
+bool linkHeard(int inst);                                    // has it listened for a host since the last call?
+
+// ---------------------------------------------------------------- several consoles at once
+static int consoles = 1;
+static std::mutex paceLock;
+static std::condition_variable paceMove;
+static long paceAt[4];
+static bool paceDone[4], paceFree[4];
+static std::map<std::string, u32> syncAt;                   // who has reached which rendezvous
+static std::string suffix() { return consoles > 1 ? std::string("-") + (char)('a' + me) : ""; }
+static void say(const char* fmt, ...)                       // whole lines, so that the consoles do not talk through each other
+{
+    char b[1024];
+    int n = consoles > 1 ? snprintf(b, sizeof b, "%c ", 'a' + me) : 0;
+    va_list a; va_start(a, fmt); vsnprintf(b + n, sizeof b - n, fmt, a); va_end(a);
+    fputs(b, stdout);
+    fflush(stdout);
+}
+// Nobody runs far ahead of the slowest.  A console that has joined another is left out: melonDS holds it to the clock of its host.
+static void pace()
+{
+    if (consoles == 1) return;
+    static thread_local int joined = 0;
+    static thread_local long shift = 0;
+    std::unique_lock l(paceLock);
+    if (linkHeard(me)) joined = 60;
+    else if (joined && !--joined) {                         // on its own again: carry on level with the others
+        long top = 0;
+        for (int i = 0; i < consoles; i++) if (i != me && !paceDone[i]) top = std::max(top, paceAt[i]);
+        shift = top - frames;
+    }
+    paceFree[me] = joined;
+    paceAt[me] = frames + shift;
+    paceMove.notify_all();
+    if (joined) return;
+    paceMove.wait_for(l, std::chrono::milliseconds(500), [&] {
+        for (int i = 0; i < consoles; i++) if (!paceDone[i] && !paceFree[i] && paceAt[me] > paceAt[i] + 6) return false;
+        return true;
+    });
+}
 
 static void loadSyms(const char* path)
 {
@@ -102,6 +156,18 @@ static double readMem(u32 a, const std::string& t)
     s32 v; memcpy(&v, p, 4); return v;
 }
 
+static bool holds(u32 a, const std::string& t, const std::string& op, const std::string& val)
+{
+    double x = readMem(a, t), v = atof(val.c_str());
+    if (op == "==") return x == v;
+    if (op == "!=") return x != v;
+    if (op == "<") return x < v;
+    if (op == ">") return x > v;
+    if (op == "&") return ((long)x & (long)v) != 0;         // any of these bits
+    if (op == "!&") return ((long)x & (long)v) == 0;        // none of them
+    fprintf(stderr, "unknown comparison %s\n", op.c_str()); exit(2);
+}
+
 static void writeMem(u32 a, const std::string& t, const char* val)
 {
     u8* p = nds->MainRAM + (a & nds->MainRAMMask);
@@ -120,17 +186,19 @@ struct Audit {
     long n = 0, hidden = 0, holes = 0, holeF = 0, maxPoly = 0, maxVtx = 0, full = 0;
     std::string label;
     bool on = false;
-} audit;
+};
+static thread_local Audit audit;
 
-static SoftRenderer* soft;
-static std::set<long> shotAt;                               // SHOTS=frame,frame,... photographs those frames as well
-static bool drawing = true, fast = false;
+static thread_local SoftRenderer* soft;
+static thread_local std::set<long> shotAt;                               // SHOTS=frame,frame,... photographs those frames as well
+static thread_local bool drawing = true;
+static bool fast = false;
 static void auditFrame()
 {
     auto& g = nds->GPU.GPU3D;
     auto& d2 = nds->GPU.GPU2D_A;
     if (!(d2.DispCnt & (1 << 8)) || ((d2.MasterBrightness >> 14) == 2 && (d2.MasterBrightness & 31) >= 16)) { audit.hidden++; return; }   // 3D layer off or faded to black
-    static u32 camA = addrOf("cam"), noTex = addrOf("statNoTex"), noTexD = addrOf("statNoTexNear");
+    static thread_local u32 camA = addrOf("cam"), noTex = addrOf("statNoTex"), noTexD = addrOf("statNoTexNear");
     double R[3], U[3], B[3];
     for (int i = 0; i < 3; i++) { R[i] = readMem(camA + 12 + i * 4, "4") / 4096; U[i] = readMem(camA + 24 + i * 4, "4") / 4096; B[i] = readMem(camA + 36 + i * 4, "4") / 4096; }
     double fov = readMem(camA + 60, "4") / 4096, kx = floor((floor(5851 * fov) + 32) / 64) / 64, ky = floor((floor(7802 * fov) + 32) / 64) / 64;
@@ -142,7 +210,7 @@ static void auditFrame()
         return P3{(R[0] * x + U[0] * y - B[0] * w) * 16, (R[1] * x + U[1] * y - B[1] * w) * 16, (R[2] * x + U[2] * y - B[2] * w) * 16};
     };
     struct Tri { P3 p[10]; int n; double x0, x1, z0, z1, a, b, c; };
-    static std::vector<Tri> ground;
+    static thread_local std::vector<Tri> ground;
     ground.clear();
     audit.n++;
     u32 np = g.RenderNumPolygons;
@@ -185,7 +253,7 @@ static void auditFrame()
     // sky seen where there must be ground: cracks between chunks, missing chunks, or a camera under the surface
     if (soft && drawing) {                                   // (a frame named in SHOTS also gets a map of what covers each pixel)
         // the game may already have set up its next camera, so a pixel only counts if this one and the last two all say "ground"
-        static double cams[3][12];
+        static thread_local double cams[3][12];
         memmove(cams[1], cams[0], 2 * sizeof cams[0]);
         double cur[12] = {R[1], U[1], B[1], kx, ky, -(atan(std::max(0.0, readMem(camA + 4, "4") / 4096) / 15000) + 0.02)};
         memcpy(cams[0], cur, sizeof cur);
@@ -246,7 +314,7 @@ static void auditFrame()
             }
             if (fabs(e) > tol) K.bad++;
             if (getenv("WHY") && id == atoi(getenv("WHY")) && fabs(e) > tol && shotAt.count(frames))
-                printf("  why: foot %.1f %.1f %.1f, ground %.1f, w %.0f, attr %08x, verts %d\n", p.x, p.y, p.z, h, w, q->Attr, q->NumVertices);
+                say("  why: foot %.1f %.1f %.1f, ground %.1f, w %.0f, attr %08x, verts %d\n", p.x, p.y, p.z, h, w, q->Attr, q->NumVertices);
             if (e > K.hi) K.hi = e, K.hiF = frames, K.hiD = d;
             if (e < K.lo) K.lo = e, K.loF = frames, K.loD = d;
         }
@@ -255,15 +323,15 @@ static void auditFrame()
 
 static void auditReport()
 {
-    printf("[%ld] audit %s: %ld frames, most polygons %ld, frames with missing ground %ld", frames, audit.label.c_str(), audit.n, audit.maxPoly, audit.holes);
-    if (audit.holesFar) printf(" (%ld at any distance, nearest %.0f m at %ld)", audit.holesFar, audit.holeD, audit.holeF);
-    if (audit.hidden) printf(", picture hidden in %ld", audit.hidden);
-    if (audit.full) printf(", OVER POLYGON LIMIT in %ld", audit.full);
-    if (audit.skyF) printf(", SKY THROUGH GROUND in %ld (worst %ld pixels at %ld)", audit.skyF, audit.skyMax, audit.skyAt);
-    if (audit.tornF) printf(", TORN RUNWAY in %ld (worst %ld pixels at %ld)", audit.tornF, audit.tornMax, audit.tornAt);
-    printf("\n");
+    say("[%ld] audit %s: %ld frames, most polygons %ld, frames with missing ground %ld", frames, audit.label.c_str(), audit.n, audit.maxPoly, audit.holes);
+    if (audit.holesFar) say(" (%ld at any distance, nearest %.0f m at %ld)", audit.holesFar, audit.holeD, audit.holeF);
+    if (audit.hidden) say(", picture hidden in %ld", audit.hidden);
+    if (audit.full) say(", OVER POLYGON LIMIT in %ld", audit.full);
+    if (audit.skyF) say(", SKY THROUGH GROUND in %ld (worst %ld pixels at %ld)", audit.skyF, audit.skyMax, audit.skyAt);
+    if (audit.tornF) say(", TORN RUNWAY in %ld (worst %ld pixels at %ld)", audit.tornF, audit.tornMax, audit.tornAt);
+    say("\n");
     for (auto& [id, K] : audit.k)
-        printf("[%ld]   %-10s highest above ground %6.1f m (frame %ld, %.0f m away), deepest below %6.1f m (frame %ld, %.0f m away), off by too much %.1f%%, nothing beneath %.1f%% (last %ld)\n", frames,
+        say("[%ld]   %-10s highest above ground %6.1f m (frame %ld, %.0f m away), deepest below %6.1f m (frame %ld, %.0f m away), off by too much %.1f%%, nothing beneath %.1f%% (last %ld)\n", frames,
                K.name, K.hi, K.hiF, K.hiD, K.lo, K.loF, K.loD, 100.0 * K.bad / std::max(1L, K.pts), 100.0 * K.noGround / std::max(1L, K.pts), K.ngF);
     audit = Audit();
 }
@@ -276,6 +344,7 @@ static void frame()
     else if (fast && !shotAt.empty()) drawing = shotAt.count(frames + 1) || shotAt.count(frames + 2) || shotAt.count(frames + 3);
     nds->RunFrame();
     frames++;
+    pace();
     if (shotAt.count(frames)) shot("frame" + std::to_string(frames));
     if (audit.on) auditFrame();
     s16 buf[4096];
@@ -308,7 +377,7 @@ static u32 keymask(const std::string& s)
 
 static void shot(const std::string& name)
 {
-    std::ofstream f(outdir + "/" + name + ".ppm", std::ios::binary);
+    std::ofstream f(outdir + "/" + name + suffix() + ".ppm", std::ios::binary);
     f << "P6 256 384 255\n";
     int fb = nds->GPU.FrontBuffer;
     for (int s = 0; s < 2; s++) {
@@ -322,7 +391,7 @@ static void shot(const std::string& name)
 
 static void saveWav(const std::string& name)
 {
-    std::ofstream f(outdir + "/" + name + ".wav", std::ios::binary);
+    std::ofstream f(outdir + "/" + name + suffix() + ".wav", std::ios::binary);
     u32 rate = 48000, n = wav.size() * 2;
     auto w32 = [&](u32 v) { f.write((char*)&v, 4); };
     auto w16 = [&](u16 v) { f.write((char*)&v, 2); };
@@ -334,7 +403,7 @@ static void saveWav(const std::string& name)
 struct State { double x, y, z; float fx, fy, fz, vx, vy, vz, ias, agl, bank, hdg, gs, hold, thr; bool ground; int crash, state; };
 static State readState()
 {
-    static u32 fl = addrOf("fl"), ct = addrOf("ct"), st = addrOf("g_state");
+    static thread_local u32 fl = addrOf("fl"), ct = addrOf("ct"), st = addrOf("g_state");
     auto F = [](u32 a) { return (float)readMem(a, "f"); };
     auto D = [](u32 a) { double d; memcpy(&d, nds->MainRAM + (a & nds->MainRAMMask), 8); return d; };
     State s;
@@ -379,14 +448,14 @@ static void fightPilot(std::stringstream& ss)
         if (s.crash || s.state != 2) break;
         if (I(0) != last || (n % 1800) == 0) {
             last = I(0);
-            printf("[%ld]   %3d s: down %d of %d, raid %d, damage %.0f%%, rounds %d, hits %d, range %.0f, agl %.0f, %.0f kt\n", frames, n / 60, I(0), I(4), I(8),
+            say("[%ld]   %3d s: down %d of %d, raid %d, damage %.0f%%, rounds %d, hits %d, range %.0f, agl %.0f, %.0f kt\n", frames, n / 60, I(0), I(4), I(8),
                    readMem(f + 24, "f"), I(16), I(20), A(3), s.agl, s.ias * 1.944f);
         }
         if (n % lag == 0) {
             float x = A(0), y = A(1), z = A(2), range = A(3);
             k = 0;
             float wx = s.fx * z, up;                        // the wanted direction back in world axes
-            static u32 fl = addrOf("fl");
+            static thread_local u32 fl = addrOf("fl");
             float rx = readMem(fl + 44, "f"), ry = readMem(fl + 48, "f"), rz = readMem(fl + 52, "f"), ux = readMem(fl + 56, "f"), uy = readMem(fl + 60, "f"), uz = readMem(fl + 64, "f");
             wx = s.fx * z + rx * x + ux * y; up = s.fy * z + ry * x + uy * y;
             float wz = s.fz * z + rz * x + uz * y;
@@ -404,7 +473,7 @@ static void fightPilot(std::stringstream& ss)
             }
             if (range > 0 && range < 620 && z > 0.9965f) k |= 1;
             if (getenv("TRACE") && n % (lag * 6) == 0)
-                printf("  %5.1f s range %5.0f aim %.2f %.2f %.2f err %4.0f bank %4.0f want %4.0f up %.2f nose %.2f hold %.2f agl %4.0f %3.0f kt keys %03x\n", n / 60.0, range, x, y, z, err, s.bank, want, up, s.fy, s.hold, s.agl, s.ias * 1.944f, k);
+                say("  %5.1f s range %5.0f aim %.2f %.2f %.2f err %4.0f bank %4.0f want %4.0f up %.2f nose %.2f hold %.2f agl %4.0f %3.0f kt keys %03x\n", n / 60.0, range, x, y, z, err, s.bank, want, up, s.fy, s.hold, s.agl, s.ias * 1.944f, k);
         }
         if (assist == 0 && n % 40 == 0) {                   // power lever on the touch screen
             float thr = std::max(0.0f, std::min(1.0f, 0.62f + (108 - s.ias) * 0.06f));
@@ -414,7 +483,7 @@ static void fightPilot(std::stringstream& ss)
         frame();
     }
     nds->SetKeyMask(0xFFF);
-    printf("[%ld] fight: %s after %d s, down %d of %d, damage %.0f%%, rounds %d, hits %d, crash %d\n", frames, s.state == 4 && !s.crash ? "WON" : s.state == 2 && !s.crash ? "UNFINISHED" : "LOST", n / 60, I(0), I(4),
+    say("[%ld] fight: %s after %d s, down %d of %d, damage %.0f%%, rounds %d, hits %d, crash %d\n", frames, s.state == 4 && !s.crash ? "WON" : s.state == 2 && !s.crash ? "UNFINISHED" : "LOST", n / 60, I(0), I(4),
            readMem(f + 24, "f"), I(16), I(20), s.crash);
     (void)shotAtMe;
 }
@@ -472,48 +541,63 @@ static void apilot(const std::string& cmd, std::stringstream& ss)
                 k = pilot(s, track, vs, s.agl < 7 ? 0 : va);
             }
             if (getenv("TRACE") && s.agl < 16 && n % 8 == 0)
-                printf("  t%.0f agl %.1f vs %.1f ias %.0fkt pitch %.1f hold %.1f thr %.2f keys %s%s%s%s\n", t, s.agl, s.vy, s.ias * 1.944f, asinf(s.fy) * 57.3f,
+                say("  t%.0f agl %.1f vs %.1f ias %.0fkt pitch %.1f hold %.1f thr %.2f keys %s%s%s%s\n", t, s.agl, s.vy, s.ias * 1.944f, asinf(s.fy) * 57.3f,
                        s.hold * 57.3f, s.thr, k & 128 ? "back " : "", k & 64 ? "fwd " : "", k & 1 ? "A" : "", k & 2 ? "B" : "");
             nds->SetKeyMask(0xFFF & ~k);
             frame();
         }
     }
     nds->SetKeyMask(0xFFF);
-    printf("[%ld] %s: %s after %d frames  pos %.0f,%.0f alt %.0f m agl %.0f ias %.0f kt crash %d\n", frames, cmd.c_str(), ok ? "OK" : "FAILED", n, s.x, s.z, s.y,
+    say("[%ld] %s: %s after %d frames  pos %.0f,%.0f alt %.0f m agl %.0f ias %.0f kt crash %d\n", frames, cmd.c_str(), ok ? "OK" : "FAILED", n, s.x, s.z, s.y,
            s.agl, s.ias * 1.944f, s.crash);
 }
 
-int main(int argc, char** argv)
+// The ROM, padded once to the size melonDS wants, is shared by every console: none of them writes to it.
+struct Rom { u8* data; u32 len; };
+static Rom loadRom(const char* path)
 {
-    if (argc < 4) { fprintf(stderr, "usage: dsrun rom script outdir [--elf f] [--jit]\n"); return 2; }
-    outdir = argv[3];
-    bool jit = false;
-    for (int i = 4; i < argc; i++) {
-        if (!strcmp(argv[i], "--jit")) jit = true;
-        else if (!strcmp(argv[i], "--fast")) fast = true;
-        else if (!strcmp(argv[i], "--elf") && i + 1 < argc) loadSyms(argv[++i]);
-    }
-    std::ifstream f(argv[1], std::ios::binary | std::ios::ate);
-    if (!f) { fprintf(stderr, "cannot open rom\n"); return 2; }
-    u32 len = f.tellg();
+    std::ifstream f(path, std::ios::binary | std::ios::ate);
+    if (!f) { fprintf(stderr, "cannot open %s\n", path); exit(2); }
+    u32 len = f.tellg(), size = 0x20000;
+    while (size < len) size *= 2;
+    u8* d = new u8[size]();
     f.seekg(0);
-    auto rom = std::make_unique<u8[]>(len);
-    f.read((char*)rom.get(), len);
+    f.read((char*)d, len);
+    return {d, size};
+}
 
+static void console(int id, Rom rom, const char* elf, std::string script, bool jit)
+{
+    me = id;
+    if (elf) loadSyms(elf);
     NDSArgs args;
     if (!jit) args.JIT = std::nullopt;
-    nds = std::make_unique<NDS>(std::move(args), nullptr);
-    auto cart = NDSCart::ParseROM(std::move(rom), len, nullptr, std::nullopt);
-    if (!cart) { fprintf(stderr, "bad rom\n"); return 2; }
+    if (consoles > 1) {                                     // its own wireless address, the way melonDS does it for a second window, and its own player
+        static const char16_t* const names[4] = {u"Ann", u"Ben", u"Cat", u"Dan"};
+        auto& h = args.Firmware.GetHeader();
+        MacAddress mac = h.MacAddr;
+        mac[3] += id; mac[4] += id * 0x44; mac[5] += id * 0x10; mac[0] &= 0xFC;
+        h.MacAddr = mac;
+        h.UpdateChecksum();
+        for (auto& u : args.Firmware.GetUserData()) { memset(u.Nickname, 0, sizeof u.Nickname); memcpy(u.Nickname, names[id], 6); u.NameLength = 3; }
+        args.Firmware.UpdateChecksums();
+    }
+    static std::mutex building;                             // one at a time: melonDS names its shared memory after the process
+    std::unique_lock own(building);
+    nds = std::make_unique<NDS>(std::move(args), (void*)(intptr_t)id);
+    auto cart = NDSCart::ParseROM(std::unique_ptr<u8[]>(rom.data), rom.len, nullptr, std::nullopt);
+    if (!cart) { fprintf(stderr, "bad rom\n"); exit(2); }
     nds->SetNDSCart(std::move(cart));
     nds->Reset();
     nds->SetupDirectBoot("game.nds");
     nds->Start();
+    own.unlock();
     nds->SetKeyMask(0xFFF);
     if (fast) { auto q = std::make_unique<LazyRenderer>(); soft = q.get(); nds->GPU.SetRenderer3D(std::move(q)); drawing = false; }
 
     if (const char* e = getenv("SHOTS")) { std::stringstream q(e); std::string t; while (std::getline(q, t, ',')) shotAt.insert(atol(t.c_str())); }
-    std::ifstream sc(argv[2]);
+    std::ifstream sc(script);
+    if (!sc) { fprintf(stderr, "cannot open %s\n", script.c_str()); exit(2); }
     std::string line;
     while (std::getline(sc, line)) {
         std::stringstream ss(line.substr(0, line.find('#')));
@@ -556,8 +640,8 @@ int main(int argc, char** argv)
                     if (tot >= mx[9]) at[j] = v;
                 }
             }
-            printf("[%ld] prof: %d frames drawn in %d vblanks\n", frames, k, n);
-            for (int j = 0; j < 10; j++) printf("[%ld]   %-9s mean %6.0f  worst %6.0f  in-worst-frame %6.0f us\n", frames, nm[j], sum[j] / (k ? k : 1), mx[j], at[j]);
+            say("[%ld] prof: %d frames drawn in %d vblanks\n", frames, k, n);
+            for (int j = 0; j < 10; j++) say("[%ld]   %-9s mean %6.0f  worst %6.0f  in-worst-frame %6.0f us\n", frames, nm[j], sum[j] / (k ? k : 1), mx[j], at[j]);
         }
         else if (cmd == "takeoff" || cmd == "goto" || cmd == "land") apilot(cmd, ss);
         else if (cmd == "fight") fightPilot(ss);
@@ -578,19 +662,21 @@ int main(int argc, char** argv)
                     if (!ch) break;
                     t += ch;
                 }
-                printf("[%ld] %s = \"%s\"\n", frames, c.c_str(), t.c_str());
-            } else if (b == "f") printf("[%ld] %s = %g\n", frames, c.c_str(), readMem(addrOf(a), b));
-            else printf("[%ld] %s = %ld\n", frames, c.c_str(), (long)readMem(addrOf(a), b));
+                say("[%ld] %s = \"%s\"\n", frames, c.c_str(), t.c_str());
+            } else if (b == "f") say("[%ld] %s = %g\n", frames, c.c_str(), readMem(addrOf(a), b));
+            else say("[%ld] %s = %ld\n", frames, c.c_str(), (long)readMem(addrOf(a), b));
         }
-        else if (cmd == "until") {
+        else if (cmd == "until" || cmd == "never") {        // never: it must not happen in that time
             int maxf; ss >> a >> b >> c >> d >> maxf;
-            u32 ad = addrOf(a); double v = atof(d.c_str()); int n = 0; bool ok = false;
-            for (; n < maxf && !ok; n++) {
-                double x = readMem(ad, b);
-                ok = c == "==" ? x == v : c == "!=" ? x != v : c == "<" ? x < v : x > v;
-                if (!ok) frame();
-            }
-            printf("[%ld] until %s %s %s: %s\n", frames, a.c_str(), c.c_str(), d.c_str(), ok ? "OK" : "TIMEOUT");
+            u32 ad = addrOf(a); int n = 0; bool ok = false;
+            for (; n < maxf && !ok; n++) if (!(ok = holds(ad, b, c, d))) frame();
+            say("[%ld] %s %s %s %s: %s\n", frames, cmd.c_str(), a.c_str(), c.c_str(), d.c_str(), cmd == "never" ? ok ? "FAILED" : "OK" : ok ? "OK" : "TIMEOUT");
+        }
+        else if (cmd == "either") {                         // one or the other: SYM SIZE OP VAL SYM SIZE OP VAL FRAMES
+            std::string a2, b2, c2, d2; int maxf; ss >> a >> b >> c >> d >> a2 >> b2 >> c2 >> d2 >> maxf;
+            u32 ad = addrOf(a), ad2 = addrOf(a2); int n = 0; bool ok = false;
+            for (; n < maxf && !ok; n++) if (!(ok = holds(ad, b, c, d) || holds(ad2, b2, c2, d2))) frame();
+            say("[%ld] either %s %s %s or %s %s %s: %s\n", frames, a.c_str(), c.c_str(), d.c_str(), a2.c_str(), c2.c_str(), d2.c_str(), ok ? "OK" : "TIMEOUT");
         }
         else if (cmd == "monkey") {
             unsigned seed; int n; ss >> seed >> n;
@@ -624,7 +710,7 @@ int main(int argc, char** argv)
                 if (still > 600) break;
             }
             nds->SetKeyMask(0xFFF); nds->ReleaseScreen();
-            printf("[%ld] monkey %u: %ld moves, longest standstill %ld frames%s; frames in title %ld menu %ld flight %ld pause %ld result %ld\n", frames, seed, moves, worst,
+            say("[%ld] monkey %u: %ld moves, longest standstill %ld frames%s; frames in title %ld menu %ld flight %ld pause %ld result %ld\n", frames, seed, moves, worst,
                    still > 600 ? " GAME STOPPED" : "", seen[0], seen[1], seen[2], seen[3], seen[4]);
         }
         else if (cmd == "audit") {
@@ -634,10 +720,47 @@ int main(int argc, char** argv)
         }
         else if (cmd == "wav") { ss >> wavName; recording = true; wav.clear(); }
         else if (cmd == "endwav") { saveWav(wavName); recording = false; }
-        else if (cmd == "echo") printf("[%ld]%s\n", frames, line.substr(4).c_str());
-        else { fprintf(stderr, "bad command %s\n", cmd.c_str()); return 2; }
-        fflush(stdout);
+        else if (cmd == "sync") {
+            ss >> a;
+            auto all = [&] {
+                std::lock_guard l(paceLock);
+                u32 in = syncAt[a] |= 1u << me;
+                for (int i = 0; i < consoles; i++) if (!(in >> i & 1) && !paceDone[i]) return false;
+                return true;
+            };
+            while (!all()) frame();
+        }
+        else if (cmd == "off") break;
+        else if (cmd == "echo") say("[%ld]%s\n", frames, line.substr(4).c_str());
+        else { fprintf(stderr, "bad command %s\n", cmd.c_str()); exit(2); }
     }
+    // out of commands: this console is off, unless the others are still busy with it and it did not ask to go
+    linkLeave(id);
+    { std::lock_guard l(paceLock); paceDone[id] = true; }
+    paceMove.notify_all();
+    nds.release();                                          // skip the destructor: melonDS threads may outlive us, and the ROM is shared
+}
+
+int main(int argc, char** argv)
+{
+    if (argc < 4) { fprintf(stderr, "usage: dsrun rom script outdir [--elf f] [--jit] [--fast] [--link script]...\n"); return 2; }
+    outdir = argv[3];
+    bool jit = false;
+    const char* elf = nullptr;
+    std::vector<std::string> scripts = {argv[2]};
+    for (int i = 4; i < argc; i++) {
+        if (!strcmp(argv[i], "--jit")) jit = true;
+        else if (!strcmp(argv[i], "--fast")) fast = true;
+        else if (!strcmp(argv[i], "--elf") && i + 1 < argc) elf = argv[++i];
+        else if (!strcmp(argv[i], "--link") && i + 1 < argc) scripts.push_back(argv[++i]);
+    }
+    consoles = (int)scripts.size();
+    if (consoles > 4) { fprintf(stderr, "four consoles at most\n"); return 2; }
+    linkSetup(consoles);
+    const Rom rom = loadRom(argv[1]);
+    std::vector<std::thread> run;
+    for (int i = 0; i < consoles; i++) run.emplace_back(console, i, rom, elf, scripts[i], jit);
+    for (auto& t : run) t.join();
     fflush(stdout);
     _Exit(0);   // skip static destructors: melonDS threads may outlive our globals
 }

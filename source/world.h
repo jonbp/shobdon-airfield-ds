@@ -70,6 +70,7 @@ void worldFrame(void);                  // start of frame: take in what the load
 void worldVBlank(bool hidden);          // upload finished pictures: right after the vblank, or any time if nothing is on show
 bool worldSettled(void);                // everything the last picture asked for is here
 void worldHurry(bool on);               // loading screen: let the loader have the processor first
+void worldShare(bool lend);             // give up half of the memory for scenery, for the wireless link and the others' aircraft; and take it back
 void worldRest(void);                   // give way to the loader for a moment (while hurrying)
 
 int regionSlot(int ri, int rj, int dist);       // loaded region slot or -1 (and asks for it)

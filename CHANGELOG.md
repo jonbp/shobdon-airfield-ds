@@ -10,6 +10,12 @@ All notable changes to Shobdon Airfield DS are listed here. The format is based 
 
 ## [Unreleased]
 
+### Added
+
+- Flying together: two to four players over local wireless, in free flight or in a fight
+- Fights against a squadron of up to eight CPU pilots, or Blue against Red with CPU pilots on both sides
+- Signals between players: ten phrases, flares, coloured smoke, a meeting point on the map and an arrow to a friend
+
 ## [1.0.0] - 2026-12-24
 
 The first release.

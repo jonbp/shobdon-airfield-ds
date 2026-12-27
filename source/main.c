@@ -8,6 +8,7 @@
 #include "bail.h"
 #include "combat.h"
 #include "game.h"
+#include "mp.h"
 #include "photo.h"
 #include "panel.h"
 #include "terrain.h"
@@ -21,7 +22,7 @@ enum { S_TITLE, S_MENU, S_FLY, S_PAUSE, S_RESULT };
 int g_state;
 enum { V_COCKPIT, V_NOSE, V_CHASE, V_TOWER, NVIEW };
 static int view = V_COCKPIT;
-static bool showMap;
+static bool showMap, showRadio;                             // on the touch screen, in place of the instruments
 static float stickP, stickR, rudder;
 int dbgPoly, dbgVtx, dbgMs, dbgFps;                         // read by the test harness
 volatile int dbgHold;                                       // set by it: stand still between two frames while it moves things about
@@ -166,12 +167,12 @@ static void render(bool own)
     tMark = cpuGetTiming();
     cameraBegin();
     static u32 last;
-    if (g_state != S_PAUSE) sceneClock += g_vblanks - last;
+    if (g_state != S_PAUSE || mpOn) sceneClock += g_vblanks - last;
     last = g_vblanks;
     bool lens = looking && photoOn();
     if (own && !lens && !fight.wreck) aircraftDraw(&fl, setup.ac, true);
     if (fl.winch) winchDraw(&fl);
-    if (g_state >= S_FLY) { gameDrawGates(); trafficDraw(); combatDraw(); if (lens) photoFrame(); if (!looking && view != V_TOWER) combatSight(view != V_COCKPIT); if (!looking && view == V_COCKPIT && !outside()) headupDraw(&fl); }
+    if (g_state >= S_FLY) { gameDrawGates(); trafficDraw(); mpDraw(); combatDraw(); if (lens) photoFrame(); if (!looking && view != V_TOWER) combatSight(view != V_COCKPIT); if (!looking && view == V_COCKPIT && !outside()) headupDraw(&fl); }
     if (g_state >= S_FLY && view != V_TOWER) rainDraw(fl.v.x, fl.v.y, fl.v.z); else rainDraw(0, 0, 0);
     mark(T_AIRCRAFT);
     skyDraw();
@@ -264,7 +265,7 @@ static void setView(int v)
     uiTopLayer(v == V_COCKPIT, true);
     towerAge = 1e9f;
 }
-static void enterSub(void) { if (showMap) mapEnter(); else panelEnter(&fl, &ct); }
+static void enterSub(void) { if (showMap) mapEnter(); else if (showRadio) radioEnter(); else panelEnter(&fl, &ct); }
 
 static int mapDz;
 bool airLever;                                              // airbrakes locked open from the panel or Y + Left
@@ -274,6 +275,15 @@ static void nextView(void)
     static const char *const name[NVIEW] = {"Cockpit view", "Nose view", "Chase view", "Tower view"};
     setView((view + 1) % NVIEW);
     gameToast(name[view]);
+}
+
+static void smoke(void) { mpSmoke ^= 1; gameToast(mpSmoke ? "Smoke on" : "Smoke off"); }
+static void nextArrow(void)
+{
+    char b[48];
+    mpFollow();
+    snprintf(b, sizeof b, "Arrow: %s", mpFollowed());
+    gameToast(b);
 }
 
 static void controls(float dt, u32 held, u32 down, const touchPosition *t)
@@ -286,7 +296,7 @@ static void controls(float dt, u32 held, u32 down, const touchPosition *t)
         if (up && (down & KEY_A)) photoShoot();
     }
     bool lens = photoOn() && looking;                       // the D-pad goes on flying the aircraft then
-    bool zoomKeys = y && (showMap || lens);                 // Y + A / B zoom the map while it is open
+    bool zoomKeys = y && (showMap || lens || mpOn);         // Y + A / B zoom the map while it is open; flying together they are signals
     // Y arrives a frame after the other keys (it is read by the ARM7), and fingers are no better:
     // a key pressed up to a tenth of a second before Y still counts as part of the combination.
     static u32 early;
@@ -304,9 +314,25 @@ static void controls(float dt, u32 held, u32 down, const touchPosition *t)
     else if (tapLit > 0) tapLit -= dt;
     yHold.t = y ? yHold.t + dt : 0;
     yHold.keys = (held & ~KEY_Y) | (tapLit > 0 ? tapped : 0);
-    yHold.map = showMap;
+    yHold.map = showMap; yHold.radio = showRadio;
     float tp = 0, tr = 0, ty = 0;
     bool tick0 = false;
+    if (mpOn && y && !showMap) {
+        if (showRadio) {
+            if (chord & KEY_A) mpSay(radioChosen());
+            if (chord & KEY_B) mpFlare();
+            if (chord & KEY_UP) radioPick(-1);
+            if (chord & KEY_DOWN) radioPick(1);
+            if (chord & KEY_LEFT) smoke();
+            if (chord & KEY_RIGHT) nextArrow();
+            tick0 = chord & (KEY_A | KEY_B | KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT);
+            chord = 0;
+        } else {
+            if (chord & KEY_A) { mpFlare(); tick0 = true; }
+            if (chord & KEY_B) { smoke(); tick0 = true; }
+        }
+    }
+    bool lever = y && !showRadio;                           // (there Up and Down choose what to say)
     if (!y || lens) {
         tp = (held & KEY_DOWN) ? 1 : (held & KEY_UP) ? -1 : 0;
         tr = (held & KEY_RIGHT) ? 1 : (held & KEY_LEFT) ? -1 : 0;
@@ -344,9 +370,9 @@ static void controls(float dt, u32 held, u32 down, const touchPosition *t)
             looking = b;
             uiTopLayer(view == V_COCKPIT && !looking, true);
         } else if (b) tapT += dt;
-        if (y && (held & KEY_UP)) ct.throttle += 0.55f * dt;
-        if (y && (held & KEY_DOWN)) ct.throttle -= 0.75f * dt;
-        if (y && (held & (KEY_UP | KEY_DOWN))) handT = 480;
+        if (lever && (held & KEY_UP)) ct.throttle += 0.55f * dt;
+        if (lever && (held & KEY_DOWN)) ct.throttle -= 0.75f * dt;
+        if (lever && (held & (KEY_UP | KEY_DOWN))) handT = 480;
         else if (handT > 0) handT -= (int)(dt * 60 + 0.5f);
         else if (setup.assist && fight.dying == 0) approach(&ct.throttle, combatPower(), 0.8f, 0.8f, dt);
         ct.throttle = was = CLAMP(ct.throttle, 0, 1);
@@ -363,8 +389,8 @@ static void controls(float dt, u32 held, u32 down, const touchPosition *t)
         if (fl.onGround || (held & KEY_A)) airLever = false;
         ct.airbrake = !fl.onGround && (airLever || (!combatOn() && !zoomKeys && (held & KEY_B) && ct.throttle <= 0 && fl.ias > a->vapp * 1.05f));
     }
-    if (zoomKeys && (chord & KEY_A)) mapDz = -1, panelPress(9), audioPlay(SND_TICK, 60);
-    if (zoomKeys && (chord & KEY_B)) mapDz = 1, panelPress(10), audioPlay(SND_TICK, 60);
+    if (y && showMap && (chord & KEY_A)) mapDz = -1, panelPress(9), audioPlay(SND_TICK, 60);
+    if (y && showMap && (chord & KEY_B)) mapDz = 1, panelPress(10), audioPlay(SND_TICK, 60);
     int flap = 0;
     bool fighting = combatOn() && !fl.onGround;
     if (y && !fighting && (chord & KEY_DOWN)) flap = 1;
@@ -374,7 +400,9 @@ static void controls(float dt, u32 held, u32 down, const touchPosition *t)
     if (gear && photoOn() && !a->retract) { gear = false; photoNext(); tick = true; }
     if (down & KEY_TOUCH) {
         if (showMap) {
+            float mx, mz;
             if (t->py < 16 && photoOn()) { photoNext(); tick = true; }
+            else if (mpOn && t->py >= 14 && t->py < 170 && mapPoint(t->px, t->py, &mx, &mz)) { mpMark(mx, mz); tick = true; }      // let us meet there
             if (t->py >= 170) {
                 int b = t->px / 64;
                 tick = true;
@@ -383,6 +411,17 @@ static void controls(float dt, u32 held, u32 down, const touchPosition *t)
                 else if (b == 1) mapDz = -1;
                 else if (b == 2) mapDz = 1;
                 else nextView();
+            }
+        } else if (showRadio) {
+            int b = t->px / 64, what = radioTouch(t->px, t->py);
+            tick = true;
+            if (what >= 0) mpSay(what);
+            else if (t->py >= 166) {
+                panelPress(8 + b);
+                if (b == 0) { showRadio = false; enterSub(); }
+                else if (b == 1) mpFlare();
+                else if (b == 2) smoke();
+                else nextArrow();
             }
         } else if (t->py >= 130 && t->px < 158) {           // the six keys, with no dead strips between them
             int key = CLAMP(t->px / 53, 0, 2) * 2 + (t->py >= 160);
@@ -397,7 +436,7 @@ static void controls(float dt, u32 held, u32 down, const touchPosition *t)
             else brk = true;
         }
     }
-    if ((held & KEY_TOUCH) && !showMap && in(t, 214, 126, 255, 191)) {
+    if ((held & KEY_TOUCH) && !showMap && !showRadio && in(t, 214, 126, 255, 191)) {
         if (a->glider) airLever = t->py > 160;              // the lever opens the airbrakes instead
         else {
             ct.throttle = CLAMP((181 - t->py) / 44.0f, 0, 1);
@@ -425,7 +464,11 @@ static void controls(float dt, u32 held, u32 down, const touchPosition *t)
         else gameToast("The brakes only work on the ground");
     }
     if (down & KEY_X) { nextView(); tick = true; }
-    if (down & KEY_SELECT) { showMap ^= 1; enterSub(); tick = true; }
+    if (down & KEY_SELECT) {
+        if (showMap) showMap = false, showRadio = mpOn; else if (showRadio) showRadio = false; else showMap = true;
+        enterSub();
+        tick = true;
+    }
     if (tick) audioPlay(SND_TICK, 60);
 }
 
@@ -436,7 +479,7 @@ static void startFlight(void)
     trafficStart();
     stickP = stickR = rudder = 0;
     chaseReset = true;
-    showMap = airLever = looking = false;
+    showMap = showRadio = airLever = looking = false;
     gameTrigger(false);
     setView(view);
     panelEnter(&fl, &ct);
@@ -493,7 +536,17 @@ int main(void)
         worldFrame();
         mark(T_STREAM);
 
-        switch (g_state) {
+        bool told = false;                                  // flying together: somebody else has decided what happens next
+        if (mpOn) {
+            mpFlags(g_state < S_FLY);
+            mpFrame(dt);
+            switch (mpWants()) {
+            case MP_GO: act = 2; told = true; break;
+            case MP_BACK: if (g_state >= S_FLY) act = 3; told = true; break;
+            case MP_GONE: mpClose(); if (g_state >= S_FLY) act = 3; else lobbyEnter(); told = true; break;
+            }
+        }
+        switch (told && act ? -1 : g_state) {
         case S_TITLE:
             cameraMenu(dt, true);
             if (down & (KEY_START | KEY_A | KEY_TOUCH)) {
@@ -517,7 +570,7 @@ int main(void)
             break;
         case S_MENU: {
             Setup old = setup;
-            bool go = menuFrame(down, rep, &t);
+            bool go = menuTogether ? lobbyFrame(down, rep, &t) : menuFrame(down, rep, &t);
             if (memcmp(&old, &setup, sizeof old)) {
                 double ox = fl.x, oz = fl.z;
                 skySelect(setup.sky, setup.wx);
@@ -529,6 +582,7 @@ int main(void)
             hudMenu();
             cameraMenu(dt, false);
             worldAhead(0, 0);
+            if (go && mpOn) { act = 2; break; }
             if (go) {
                 musicStop();
                 fade(0, -16);                               // (if the scenery was still loading, the 3D layer stays off until setView)
@@ -562,18 +616,35 @@ int main(void)
             if (g_over) { g_state = S_RESULT; audioStop(); hudClear(); resultEnter(); musicPlay(result.landed && result.stars ? MUS_GOOD : MUS_POOR); }
             else if (down & KEY_START) { g_state = S_PAUSE; audioStop(); hudHide(HB_KEYS); yHold.t = 0; pauseEnter(); }
             break;
-        case S_PAUSE: act = pauseFrame(down, rep, &t); break;
+        case S_PAUSE:
+            act = pauseFrame(down, rep, &t);
+            if (!mpOn) break;                               // the others do not stop: it flies on with nobody at the controls
+            ct.pitch = ct.roll = ct.yaw = 0;
+            gameTrigger(false);
+            gameStep(vb);
+            cameraFly(dt, 0);
+            worldAhead(fl.v.x, fl.v.z);
+            coachStep(dt);
+            if (g_over && !act) { g_state = S_RESULT; hudClear(); resultEnter(); }
+            break;
         case S_RESULT:
             act = resultFrame(down, rep, &t);
             cameraFly(dt, 0);
             break;
+        }
+        if (mpOn && !told) {                                // our own wish: tell the others, or go
+            if (act == 2 && mpHost() && g_state != S_PAUSE) mpStart();
+            else if (act == 2 && combatOn() && fight.dying <= 0 && !fl.crash) mpDown(netMe, MP_NONE);
+            if (act == 3) { if (mpHost()) mpLobby(); else mpClose(); }
         }
         if (act == 4) gameContinue();
         if (act == 1) stale = held & (KEY_A | KEY_B);       // the press that chose Resume is not for the throttle or the guns
         if (act == 1 || act == 4) { g_state = S_FLY; enterSub(); setView(view); }
         if (act == 2) {
             musicStop();
+            audioStop();
             fade(0, -16);
+            if (mpOn) { mpFlags(true); veil = 0; REG_BLDCNT = 0; hudClear(); g_state = S_FLY; }     // (it may be the lobby we come from)
             startFlight();
             cameraFly(0, 0);
             loadScenery(160);
@@ -588,9 +659,10 @@ int main(void)
             setView(-1);
             uiTopLayer(false, true);
             hudClear();
+            audioStop();
+            skySelect(setup.sky, setup.wx);
             gameStart();
-            menuEnter();
-            menuFrame(0, 0, &t);
+            if (menuTogether) { lobbyEnter(); lobbyFrame(0, 0, &t); } else { menuEnter(); menuFrame(0, 0, &t); }
             cameraMenu(0, false);
             g_state = S_MENU;
             toMenu = true;
@@ -622,7 +694,7 @@ int main(void)
         else render(g_state == S_MENU || outside() || looking || view >= V_CHASE);
         if (g_state == S_FLY) {
             if (showMap) { mapDraw(&fl, mapDz); mapDz = 0; }
-            else { panelDraw(&fl, &ct); mapKeep(&fl); }
+            else { if (showRadio) radioDraw(); else panelDraw(&fl, &ct); mapKeep(&fl); }
         }
         mark(T_SUB);
         dbgT[T_TOTAL] = (cpuGetTiming() - t0) >> 5;

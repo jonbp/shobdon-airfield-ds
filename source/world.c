@@ -232,10 +232,12 @@ static bool readAhead(void)                                 // one more tile alo
     return false;
 }
 
+static volatile u8 halt;                                    // 1: the loader is to stand still, 2: it does
 static int loaderMain(void *arg)
 {
     (void)arg;
     while (1) {
+        if (halt) { halt = 2; while (halt) cothread_yield_irq(IRQ_VBLANK); }
         Job *j = NULL;
         for (int i = 0; i < NJOB; i++) if (job[i].state == J_QUEUED && (!j || (s32)(job[i].seq - j->seq) < 0)) j = &job[i];
         if (j) { doJob(j); __asm__ volatile("" ::: "memory"); j->state = J_DONE; }
@@ -292,7 +294,7 @@ bool worldInit(void)
 bool worldStart(void)                                       // once everything else has its memory: the ring takes a share of the rest
 {
     for (ringSize = 4 << 20; ringSize >= 256 << 10; ringSize >>= 1) {
-        void *volatile spare = malloc(ringSize + (112 << 10));      // leave some for files, the hangar and the C library (volatile: or the compiler does away with the whole test)
+        void *volatile spare = malloc(ringSize + (56 << 10));       // leave some for files, the hangar and the C library (volatile: or the compiler does away with the whole test)
         if (!spare) continue;
         free(spare);
         ring = memalign(32, ringSize);
@@ -304,6 +306,22 @@ bool worldStart(void)                                       // once everything e
     ringHead = ringSize;                                    // so that no position counts as filled yet
     loader = cothread_create_priority(loaderMain, NULL, 8192, -1, COTHREAD_DETACHED);
     return loader > 0;
+}
+
+void worldShare(bool lend)
+{
+    static u32 whole;
+    if (!whole) whole = ringSize;
+    u32 want = lend && whole > 1 << 20 && whole <= 2 << 20 ? whole >> 1 : whole;    // (a DSi has plenty)
+    if (want == ringSize) return;
+    halt = 1;
+    cothread_send_signal(SIG_WORK);
+    while (halt != 2) cothread_yield_irq(IRQ_VBLANK);
+    free(ring);
+    while (!(ring = memalign(32, want))) want >>= 1;
+    ringSize = ringHead = want;
+    memset(tagTab, 0xFF, sizeof tagTab);
+    halt = 0;
 }
 
 static bool loading;                                        // behind a loading screen

@@ -402,7 +402,7 @@ SCEN["defend_lost"] = fight(6) + "poke fight+52 4 1\nuntil fight+48 1 == 1 12000
 SCEN["defend_won"] = fight(6) + "poke fight+8 4 4\npoke fight 4 10\nuntil fight+33 1 == 1 60\nuntil fight+48 1 == 0 1\n" + OVER + "until result+4 4 == 3 1\n"
 SCEN["escort"] = fight(7) + "fight 5000\nuntil fight 4 > 0 1\nuntil fight+56 f < 60 1\nuntil fl+200 4 == 0 1\npeek fight 4 down\npeek fight+56 f dakota\n"
 SCEN["escort_home"] = fight(7) + "poke pal+4 f 2600\npoke pal+12 f 0\nuntil fight+33 1 == 1 600\nuntil fight+48 1 == 0 1\n" + OVER + "until result+4 4 > 0 1\n"
-SCEN["escort_lost"] = fight(7) + "poke fight+56 f 98\nuntil fight+48 1 == 1 9000\nwait 200\nshot falling\n" + OVER + "until result+4 4 == 0 1\n"
+SCEN["escort_lost"] = fight(7) + "poke fight+56 f 98\nuntil foe 1 == 1 1200\n" + "poke foe+121 1 1\nwait 150\n" * 8 + "until fight+48 1 == 1 9000\nwait 200\nshot falling\n" + OVER + "until result+4 4 == 0 1\n"       # (+121: it is after the Dakota; left to itself it may choose us)
 # (put back at a height where the raiders can follow: left in a shallow dive it skims the ground, out of their reach, for ever.
 # And whoever is left goes home: a lone bomber would just fly on, and no more fighters would come)
 SCEN["raids"] = fight(8) + "fight 5000\nuntil fight+60 4 > 0 1\npoke fl+16 d 900\npoke fl+224 f 0\npoke fight+24 f 97\npoke fight+8 4 8\n" + "".join(f"poke foe+{i * 128} 1 0\n" for i in range(4)) + "until fight+36 f > 0 9000\nuntil fl+200 4 == 8 1500\n" + OVER + "peek fight+60 4 score\npeek fight+64 4 best\n"
