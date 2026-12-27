@@ -3,14 +3,17 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include "airship.h"
+#include "arms.h"
 #include "audio.h"
 #include "bail.h"
 #include "combat.h"
 #include "mp.h"
 #include "textures.h"
+#include "traffic.h"
 #include "world.h"
 
-enum { FIGHTER, BOMBER, TRANSPORT };
+enum { FIGHTER, BOMBER, TRANSPORT, CELL, BAY, ENGINE, TURRET };       // from CELL on: parts of the airship
 enum { HUNT, BREAK, EVADE, WAIT, HOME };                    // HOME: a bomber that has dropped its load
 typedef struct {
     bool on, dying;
@@ -27,6 +30,7 @@ typedef struct {
     bool pal;                           // a fighter after the Dakota, not us
     u8 goal, load;                      // a bomber's hangar, and bombs still to drop
     float stale;                        // how long it has been attacking without a break
+    float cold;                         // iced up for so long
 } Foe;
 #define MAXFOE MP_SLOTS
 static Foe foe[MAXFOE];
@@ -34,6 +38,7 @@ static int nfoe = 4;                                        // the raiders; flyi
 static struct { s8 prey; float think, wait, lit; bool out; } duo[MAXFOE];     // flying together: whom it is after, for how long; until it is back; its guns
 static int shooter;                                         // whose rounds shoot() fires
 static bool firing;
+static float brisk = 1;                                     // combatPace
 static bool staged;                                         // a scene on the title screen: combatStage()
 static Foe pal;                                             // the Dakota we escort
 static fvec palAt;
@@ -48,7 +53,10 @@ static const Wave duel[] = {{0, 1, 0.0f}, {1, 0, 0.1f}, {1, 2, 0.3f}, {2, 0, 0.5
     endless[] = {{0, 1, 0}, {1, 0, 0}, {1, 1, 0}, {2, 0, 0}, {1, 2, 0}, {3, 0, 0}, {2, 2, 0}, {3, 1, 0}, {4, 0, 0}};      // the last three over and over, ever more skilled
 static const Wave *wave;
 static float nextWave;
-static const char *const foeName[2] = {"Bf 109", "Heinkel"};
+static const char *const foeName[] = {"Bf 109", "Heinkel", "Dakota", "Gas cell", "Hangar", "Engine", "Gun"};
+#define PART0 4                                             // the airship's parts come after its fighters
+_Static_assert(PART0 + SHIP_PARTS <= MAXFOE, "places for the airship");
+static void partGone(int part);
 
 static struct { fvec at; bool hit; } hangar[NUM_HANGAR];
 typedef struct { fvec p, v; bool on; } Bomb;
@@ -56,17 +64,20 @@ typedef struct { fvec p, v; bool on; } Bomb;
 static Bomb bomb[MAXBOMB];
 static int bestBefore;                                      // endless raids: the score to beat
 
-typedef struct { s32 x, y, z; s16 vx, vy, vz; u8 life, kind; bool heard, live; u8 by; } Round;      // 1/256 m, per sixtieth of a second; live: it is for us to say whom it hits
+typedef struct { s32 x, y, z; s16 vx, vy, vz; u8 life, kind; bool heard, live; u8 by, punch; } Round;      // 1/256 m, per sixtieth of a second; live: it is for us to say whom it hits
 enum { OURS = 1, THEIRS, GUNNER };
 #define MAXROUND 110
-static Round rnd[MAXROUND];
 static int nrnd;
 
 typedef struct { s32 x, y, z; s16 vx, vy, vz; u8 age, life, size, kind; } Puff;     // 1/256 m; size in 1/4 m
-enum { SMOKE, FIRE, SPARK, DYE };                           // DYE + 0..3: smoke in a player's colour
+enum { SMOKE, FIRE, SPARK, DYE, DUST = DYE + NET_PLAYERS };      // DYE + 0..3: smoke in a player's colour
 #define MAXPUFF 110
-static Puff puff[MAXPUFF];
 static int npuff;
+static struct { Round r[MAXROUND]; Puff p[MAXPUFF]; } store;        // neither is needed when nobody has guns, flares or smoke: see combatRoom
+#define rnd store.r
+#define puff store.p
+_Static_assert(sizeof store >= COMBAT_ROOM && sizeof store.r >= ROUND_ROOM, "traffic.c and race.c count on that");
+void *combatRoom(void) { nrnd = npuff = 0; return &store; }
 
 static u32 seed = 77;
 static float rand1(void) { seed = seed * 1664525u + 1013904223u; return (float)(s32)(seed >> 8 & 0xFFFF) * (1.0f / 32768) - 1; }     // -1..1
@@ -111,12 +122,12 @@ static void boom(fvec p, float size)
 
 // ---------------------------------------------------------------- guns
 #define SPEED 800.0f                                        // m/s
-static void shoot(fvec p, fvec dir, fvec carrier, float spread, int kind)
+static void shoot(fvec p, fvec dir, fvec carrier, float spread, int kind, int punch)
 {
     if (nrnd >= MAXROUND) return;
     dir.x += rand1() * spread; dir.y += rand1() * spread; dir.z += rand1() * spread;
     fvec v = along(carrier, dir, SPEED);
-    rnd[nrnd++] = (Round){(s32)(p.x * 256), (s32)(p.y * 256), (s32)(p.z * 256), (s16)(v.x * 4.2667f), (s16)(v.y * 4.2667f), (s16)(v.z * 4.2667f), 54, kind, false, !mpOn || shooter == netMe || (mpHost() && shooter >= MP_CPU), shooter};
+    rnd[nrnd++] = (Round){(s32)(p.x * 256), (s32)(p.y * 256), (s32)(p.z * 256), (s16)(v.x * 4.2667f), (s16)(v.y * 4.2667f), (s16)(v.z * 4.2667f), 54, kind, false, !mpOn || shooter == netMe || (mpHost() && shooter >= MP_CPU), shooter, punch};
 }
 
 static int side(fvec p)                                     // from which side it is heard
@@ -126,16 +137,18 @@ static int side(fvec p)                                     // from which side i
 }
 
 // Direction in which to point the guns so that the rounds and the target arrive together
-static fvec lead(fvec from, fvec vel, fvec at, fvec v, float *range)
+static fvec leadBy(fvec from, fvec vel, fvec at, fvec v, float *range, float slow)       // slow: 1 / the speed of what is fired
 {
     fvec r = sub3(at, from), w = sub3(v, vel);
     float d = len(r);
     *range = d;
-    r = along(r, w, d * (1 / SPEED));
-    r = along(sub3(at, from), w, len(r) * (1 / SPEED));
+    r = along(r, w, d * slow);
+    r = along(sub3(at, from), w, len(r) * slow);
     d = 1 / (len(r) + 0.01f);
     return (fvec){r.x * d, r.y * d, r.z * d};
 }
+
+static fvec lead(fvec from, fvec vel, fvec at, fvec v, float *range) { return leadBy(from, vel, at, v, range, 1 / SPEED); }
 
 static fvec aimDir;
 static float aimRange;
@@ -145,19 +158,18 @@ int dbgAim[4];                                              // for the test pilo
 
 static void damageFoe(Foe *e, float n, fvec at)
 {
-    fight.hits++;
-    addPuff(at, e->v, SPARK, 0.8f, 0.25f);
     if (!e->on || e->dying) return;
     static u32 last;                                        // not every one of them, and no two alike
     if (g_vblanks - last > 3) { last = g_vblanks; audioPlayAt(SND_STRIKE, 92 - (int)(aimRange * 0.09f), 100 + (int)(rand1() * 14), side(at)); }
     e->hp -= n;
     if (e->mode == HUNT && e->type == FIGHTER) e->fear += 0.25f;
     if (e->hp > 0) return;
+    if (e->type >= CELL) { partGone(e - foe - PART0); return; }
     e->dying = true;
     e->t = 12;
     e->crew = e->type == BOMBER ? 3 : 1;
     e->turn = rand1() > 0 ? 1 : -1;
-    fight.down++;
+    if (setup.mission == M_SHIP) fight.score++; else fight.down++;
     explode((fvec){e->x, e->y, e->z}, e->v, e->type == BOMBER ? 1.0f : 0.7f);
     audioPlay(SND_BOOM, (int)CLAMP(110 - aimRange * 0.06f, 30, 110));
     char b[64];
@@ -166,7 +178,8 @@ static void damageFoe(Foe *e, float n, fvec at)
         fight.score += n;
         if (fight.score > fight.best) { fight.record = bestBefore > 0; fight.best = fight.score; }
         snprintf(b, sizeof b, "%s shot down! *%d points*", foeName[e->type], n);
-    } else snprintf(b, sizeof b, "%s shot down! *%d of %d*", foeName[e->type], fight.down, fight.total);
+    } else if (setup.mission == M_SHIP) snprintf(b, sizeof b, "%s shot down!", foeName[e->type]);
+    else snprintf(b, sizeof b, "%s shot down! *%d of %d*", foeName[e->type], fight.down, fight.total);
     gameSay(b, 3, 2);
 }
 
@@ -175,7 +188,7 @@ static void damageUs(float n, bool gunner)
     static const float scale[3] = {6.0f, 4.0f, 2.4f};
     if (staged || fight.dying > 0 || fight.won || fl.crash) return;
     bool first = fight.hurt == 0;
-    fight.hurt += n * scale[setup.assist];
+    fight.hurt += n * scale[setup.assist] / (fl.ac->guns > 0 ? 1 : 1 + fl.ac->mass * (1 / 30000.0f));      // (it takes more to bring down an airliner)
     audioPlayAt(SND_THUD, 100, 100 + (int)(rand1() * 13), 64 + (int)(rand1() * 30));
     if (fight.hurt >= 100) {
         fight.hurt = 100;
@@ -185,7 +198,7 @@ static void damageUs(float n, bool gunner)
         audioPlay(SND_BOOM, 115);
         gameSay("That was one hit too many. Bail out!", 4, 3);
         if (mpOn) mpDown(netMe, MP_NONE);
-    } else if (first) gameSay(gunner ? "The rear gunner is hitting you! Come at it from below or from the side." : "You are being hit! Turn hard to shake it off.", 3, 3);
+    } else if (first) gameSay(gunner && setup.mission == M_SHIP ? "Its guns are hitting you! Come in from the side, or knock them out." : gunner ? "The rear gunner is hitting you! Come at it from below or from the side." : "You are being hit! Turn hard to shake it off.", 3, 3);
 }
 
 static void damagePal(float n)
@@ -212,6 +225,7 @@ static void stepRounds(int vb)
     for (int k = 0; k < nfoe; k++) { fx[k] = (s32)(foe[k].x * 256); fy[k] = (s32)(foe[k].y * 256); fz[k] = (s32)(foe[k].z * 256); }
     s32 px = (s32)(fl.x * 256), py = (s32)(fl.y * 256), pz = (s32)(fl.z * 256);
     int ease = setup.assist * 180;                          // a little generosity: 0.7 m per step of help
+    int big = fl.ac->span > 20 ? (int)(fl.ac->span * 60) : 900;
     for (int i = 0; i < nrnd; i++) {
         Round *b = &rnd[i];
         bool gone = b->life <= vb;
@@ -219,20 +233,28 @@ static void stepRounds(int vb)
             b->x += b->vx; b->y += b->vy; b->z += b->vz;
             b->life--;
             for (int k = 0; k < nfoe && !gone; k++) {     // theirs may hit us (0) or the Dakota (1)
-                if (b->kind == OURS ? !foe[k].on : k > pal.on) continue;
+                if (b->kind == OURS ? !foe[k].on || foe[k].type >= CELL : k > pal.on) continue;
                 int dx = b->x - (b->kind == OURS ? fx[k] : k ? tx : px), dy = b->y - (b->kind == OURS ? fy[k] : k ? ty : py), dz = b->z - (b->kind == OURS ? fz[k] : k ? tz : pz);
                 if (dx > 6400 || dx < -6400 || dy > 6400 || dy < -6400 || dz > 6400 || dz < -6400) continue;
-                int R = b->kind != OURS ? (k ? 1900 : 900) : (foe[k].type == BOMBER ? 1750 : 950) + ease;
+                int R = b->kind != OURS ? (k ? 1900 : big) : (foe[k].type == BOMBER ? 1750 : 950) + ease;
                 for (int q = 0; q < 4; q++) {               // four points along the way it came since the last picture
                     int ex = dx - b->vx * q / 4, ey = dy - b->vy * q / 4, ez = dz - b->vz * q / 4;
                     if ((ex >> 2) * (ex >> 2) + (ey >> 2) * (ey >> 2) + (ez >> 2) * (ez >> 2) > (R >> 2) * (R >> 2)) continue;
                     gone = true;
                     fvec at = {(b->x - dx + ex) / 256.0f, (b->y - dy + ey) / 256.0f, (b->z - dz + ez) / 256.0f};
-                    if (b->kind == OURS) damageFoe(&foe[k], fl.ac->punch, at);
+                    if (b->kind == OURS) { fight.hits++; addPuff(at, foe[k].v, SPARK, 0.8f, 0.25f); damageFoe(&foe[k], b->punch, at); }
                     else if (k) { addPuff(at, pal.v, SPARK, 0.8f, 0.25f); damagePal(1); }
                     else { addPuff(at, fl.v, SPARK, 0.5f, 0.2f); damageUs(b->kind == GUNNER ? 0.5f : 1, b->kind == GUNNER); }
                     break;
                 }
+            }
+        }
+        if (!gone && b->kind == OURS && giant.on) {          // the airship
+            const int reach = 130 * 256;
+            if (abs(b->x - (int)(giant.x * 256)) < reach && abs(b->y - (int)(giant.y * 256)) < reach && abs(b->z - (int)(giant.z * 256)) < reach) {
+                fvec at = {b->x / 256.0f, b->y / 256.0f, b->z / 256.0f};
+                int k = giantHit(at);
+                if (k >= 0) { gone = true; fight.hits++; addPuff(at, giant.v, SPARK, 1.0f, 0.25f); damageFoe(&foe[PART0 + k], b->punch, at); }
             }
         }
         if (!gone && b->kind != OURS && !b->heard) {        // a near miss
@@ -353,7 +375,7 @@ static void spawn(int type, float skill, int n)
     if (setup.mission == M_DEFEND) e->y = airfields[0].p0 + (type == BOMBER ? 480 : 640) + n * 25;
     if (pal.on) e->y = pal.y + 180 + n * 40;
     e->hdg = type == BOMBER && !e->load ? h + 1.9f : h + 3.1415927f;    // bombers cross in front, fighters come straight on
-    e->speed = type == BOMBER ? 66 : 88;
+    e->speed = (type == BOMBER ? 66 : 88) * brisk;
     e->hp = type == BOMBER ? (e->load && setup.assist ? 25 : 32) : 15;
     e->turn = n & 1 ? 1 : -1;
     e->rest = 2;
@@ -428,7 +450,7 @@ static float chasedBy(const Foe *e, int i)                  // anybody of the ot
 static void think(Foe *e, int i, float dt)
 {
     fvec p, pv, pf, at = {e->x, e->y, e->z};
-    bool any = quarry(i, dt, &p, &pv, &pf);
+    bool any = quarry(i, dt, &p, &pv, &pf) && !fight.won;
     fvec r = sub3(p, at);
     float near = len(r) + 0.1f, threat = -dot(r, pf) / near, from = dot(r, e->f) / near;       // 1 = it is dead ahead of us / we are dead ahead of it
     if (e->pal) {                                           // the Dakota is what it wants
@@ -447,7 +469,7 @@ static void think(Foe *e, int i, float dt)
         else if (e->hp < 14) h = e->hdg + e->turn * 0.12f;
         if (e->load) ;
         else if (e->y < e->floor + 150) pit = 0.1f; else if (e->hp < 14) pit = -0.05f;
-        rate = 0.12f; want = e->hp < 14 ? 60 : 66;
+        rate = 0.12f; want = (e->hp < 14 ? 60 : 66) * brisk;
         if (e->rest <= 0 && d < 520 && (ahead < 0.35f || e->u.x * r.x + e->u.y * r.y + e->u.z * r.z > d * 0.3f)) { e->burst = 0.8f; e->rest = 3.6f - e->skill; audioPlayAt(SND_FOEGUNS, 88 - (int)(d * 0.1f), 122, side((fvec){e->x, e->y, e->z})); }
     } else if (staged) {                                    // does as it is told
         h = e->base + e->turn * fSin(e->stale * 1.3f); pit = 0.12f * e->turn * fSin(e->stale * 0.9f);
@@ -456,7 +478,7 @@ static void think(Foe *e, int i, float dt)
         if (e->pal && e->rest <= 0 && d < 420 && ahead > 0.96f) { e->burst = 0.9f; e->rest = 1.4f; }
     } else {
         rate = 0.17f + 0.10f * e->skill;
-        want = 88 + 9 * e->skill;
+        want = (88 + 9 * e->skill) * brisk;
         if ((e->mode == HUNT || e->mode == WAIT) && ahead > 0.5f) {              // as fast as a Spitfire when it has to be: nobody gets away in a straight line
             float chase = len(pv) + CLAMP((d - 230) * 0.06f, -8, 40);
             if (chase > want) want = chase < 155 ? chase : 155;
@@ -502,6 +524,11 @@ static void think(Foe *e, int i, float dt)
     else if (e->y > 2300 && pit > 0) pit = -0.1f;
     const float lim = WORLD_HALF - 2500;
     if (fabsf(e->x) > lim || fabsf(e->z) > lim) h = fAtan2(-e->x, e->z);
+    if (e->cold > 0) {                                      // iced up
+        e->cold -= dt; e->burst = 0; e->rest = 1.5f;
+        rate *= 0.15f; want *= 0.45f;
+        if (!(g_frame & 7)) addPuff(at, (fvec){0, -1, 0}, SMOKE, 1.4f, 0.8f);
+    }
     steer(e, h, pit, rate, dt);
     want -= e->pit * 32;
     e->speed += (want - e->speed) * CLAMP(dt * 0.5f, 0, 1);
@@ -513,7 +540,7 @@ static void think(Foe *e, int i, float dt)
             fvec dir = lead(at, e->v, p, pv, &range);
             shooter = i;
             shoot(along(at, e->type == BOMBER ? e->u : e->f, 2.5f), dir, e->v, (e->type == BOMBER ? 1.5f : mpOn && duo[i].prey >= MP_CPU ? 0.6f : 1.15f) * wild[setup.assist] * (1.2f - e->skill * 0.4f),
-                  e->type == BOMBER ? GUNNER : THEIRS);
+                  e->type == BOMBER ? GUNNER : THEIRS, 1);
             if (e->type == FIGHTER) addPuff(along(at, e->f, 3), e->v, SPARK, 0.7f, 0.08f);
         }
     }
@@ -548,6 +575,149 @@ static void fall(Foe *e, float dt)                          // burning, on the w
     if (e->y < e->floor - 215 || e->t <= 0) { boom(at, 1.6f); e->on = false; }
 }
 
+// ---------------------------------------------------------------- the airship
+// It comes slowly towards the airfield, then circles it, and lets fighters go as long as it has a hangar.  Three gas cells keep it up.
+static float launch, blaze;
+static int launched;
+static bool looming;                                        // we are about to fly into it
+static void giantBegin(void)
+{
+    static const struct { u8 type, hp; } part[SHIP_PARTS] = {{CELL, 90}, {CELL, 90}, {CELL, 90}, {BAY, 45}, {ENGINE, 22}, {ENGINE, 22}, {TURRET, 16}, {TURRET, 16}};
+    const Airfield *a = &airfields[setup.field];
+    const float lim = WORLD_HALF - 4000;
+    float h = flightHeading(&fl) + 0.12f, d = 3000 + 1300 * brisk;
+    memset(&giant, 0, sizeof giant);
+    looming = false;
+    giant.on = true;
+    giant.x = CLAMP((float)fl.x + fSin(h) * d, -lim, lim); giant.z = CLAMP((float)fl.z - fCos(h) * d, -lim, lim);
+    giant.y = groundHeight(giant.x, giant.z, NULL) + 450;
+    if (giant.y < fl.y + 20) giant.y = fl.y + 20;
+    giant.hdg = fAtan2(a->x - giant.x, giant.z - a->z) + 0.6f;
+    giant.speed = 24;
+    nfoe = PART0 + SHIP_PARTS;
+    for (int i = 0; i < SHIP_PARTS; i++) foe[PART0 + i] = (Foe){.on = true, .type = part[i].type, .hp = part[i].hp, .rest = 2 + i * 0.3f};
+    giantAxes();
+    fight.wave = 1; fight.total = 3;
+    launch = 7; launched = 0;
+    sel = PART0 + SHIP_MID;
+}
+
+static void partGone(int i)
+{
+    static const char *const say[SHIP_PARTS] = {[SHIP_BAY] = "The hangar is wrecked. *No more fighters!*", [SHIP_LEFT] = "One engine out. It is slowing down.", [SHIP_RIGHT] = "One engine out. It is slowing down.",
+                                                [SHIP_TOP] = "The gun on top is silent.", [SHIP_BELLY] = "The gun below is silent."};
+    fvec at = giantPart(i);
+    char b[64];
+    foe[PART0 + i].on = false;
+    giant.gone |= 1 << i;
+    explode(at, giant.v, i <= SHIP_FORE ? 3.5f : 1.2f);
+    audioPlay(SND_BOOM, (int)CLAMP(118 - aimRange * 0.04f, 50, 118));
+    if (i > SHIP_FORE) { gameSay((giant.gone >> SHIP_LEFT & 3) == 3 && (i == SHIP_LEFT || i == SHIP_RIGHT) ? "Both engines out. It can only drift now." : say[i], 3, 2); return; }
+    if (++fight.down < fight.total) { snprintf(b, sizeof b, "A gas cell is on fire! *%d to go*", fight.total - fight.down); gameSay(b, 3, 2); return; }
+    giant.falling = true;                                    // that was the last thing that kept it up
+    for (int k = 0; k < SHIP_PARTS; k++) foe[PART0 + k].on = false;
+    fight.won = true; fight.left = 60;                       // (until it has come down)
+    gameSay("The airship is going down! Well flown!", 6, 2);
+    audioPlay(SND_CHIME, 100);
+}
+
+static void letGo(void)                                     // a fighter drops off its hook
+{
+    Foe *e = NULL;
+    int out = 0;
+    for (int i = 0; i < PART0; i++) if (foe[i].on) out += !foe[i].dying; else if (!e) e = &foe[i];
+    if (!e || out >= (setup.assist ? 2 : 3)) { launch = 2; return; }
+    fvec at = giantAt(0, -26, -4);
+    memset(e, 0, sizeof *e);
+    e->on = true;
+    e->type = FIGHTER;
+    e->skill = CLAMP(launched * 0.13f, 0, 1) * (setup.assist == 2 ? 0.6f : setup.assist == 1 ? 0.9f : 1.2f);
+    e->x = at.x; e->y = at.y; e->z = at.z;
+    e->hdg = giant.hdg; e->pit = -0.3f; e->speed = 45;
+    e->hp = 15;
+    e->floor = groundHeight(at.x, at.z, NULL) + 220;
+    e->mode = BREAK; e->t = 3.5f; e->turn = launched & 1 ? 0.35f : -0.35f; e->dive = -0.22f;
+    axes(e);
+    launch = setup.assist == 2 ? 24 : setup.assist ? 18 : 12;
+    if (!launched++) gameSay("It is letting go of a *fighter*! Shoot up the hangar to stop them.", 4, 1);
+    else gameSay("Another *fighter* is on its way.", 3, 1);
+    audioPlay(SND_MOTOR, 70);
+}
+
+bool combatLooming(void) { return giant.on && looming && !fl.crash && fight.dying <= 0; }
+
+static void giantStep(float dt)
+{
+    if (!giant.on) return;
+    static const float wild[3] = {0.013f, 0.019f, 0.029f};
+    const Airfield *a = &airfields[setup.field];
+    int engines = !(giant.gone >> SHIP_LEFT & 1) + !(giant.gone >> SHIP_RIGHT & 1);
+    float dx = a->x - giant.x, dz = a->z - giant.z, g = groundHeight(giant.x, giant.z, NULL), turn = 0;
+    giant.t += dt;
+    if (giant.down) giant.speed = 0;
+    else if (giant.falling) {                                // nose down, slowly at first
+        giant.sink += (30 - giant.sink) * CLAMP(dt * 0.2f, 0, 1);
+        giant.pit += (-0.4f - giant.pit) * CLAMP(dt * 0.16f, 0, 1);
+        giant.speed += (14 - giant.speed) * CLAMP(dt * 0.1f, 0, 1);
+        if (giant.y - 22 < g) {
+            giant.down = true; giant.sink = 0;
+            for (int k = -1; k <= 1; k++) boom(giantAt(0, 0, k * 60), 5);
+            fight.left = 6;
+        }
+    } else {
+        float want = dx * dx + dz * dz > 2600.0f * 2600.0f ? fAtan2(dx, -dz) : giant.hdg + 0.5f, up = CLAMP((g + 420 - giant.y) * 0.05f, 0, 4);
+        turn = CLAMP(wrap(want - giant.hdg) * 0.2f, -0.02f, 0.02f) * engines;
+        giant.speed += ((engines == 2 ? 24 : engines ? 15 : 5) - giant.speed) * CLAMP(dt * 0.15f, 0, 1);
+        giant.sink += (fight.down * 0.4f - up - giant.sink) * CLAMP(dt * 0.3f, 0, 1);
+    }
+    giant.hdg = wrap(giant.hdg + turn * dt);
+    if (giant.down) giant.pit *= 1 - CLAMP(dt, 0, 1);
+    giantAxes();
+    giant.v = (fvec){giant.f.x * giant.speed, -giant.sink, giant.f.z * giant.speed};
+    giant.x += giant.v.x * dt; giant.y += giant.v.y * dt; giant.z += giant.v.z * dt;
+    // --- what is burning
+    if ((giant.gone & 7) && (blaze -= dt) <= 0) {
+        blaze = giant.falling ? 0.05f : 0.11f;
+        int c = (int)(rand1() * 1.5f + 1.5f);
+        if (giant.falling || (giant.gone >> CLAMP(c, 0, 2) & 1)) {
+            float z = (CLAMP(c, 0, 2) - 1) * 66 + rand1() * 34, w = rand1() * 2, r = 21 * fSqrt(1 - z * z * (1 / 13225.0f));       // on the skin, more of it above than below
+            fvec at = giantAt(fSin(w) * r, fCos(w) * r, z);
+            bool fire = rand1() > -0.2f;
+            float big = giant.falling ? 1.9f : 1;
+            addPuff(at, (fvec){giant.v.x * 0.6f, giant.falling && !giant.down ? -giant.sink * 0.5f : 5, giant.v.z * 0.6f}, fire ? FIRE : SMOKE, (fire ? 6 : 7) * big, fire ? 0.9f : 2.6f);
+            if (giant.falling && !giant.down && rand1() > 0.93f) boom(at, 2.2f);
+        }
+    }
+    if (giant.falling && !giant.down && launched < 100 && giant.t > 0) {       // the crew leave by the cabin
+        static float next;
+        if (launched >= 0) launched = -1, next = 1.5f;
+        if (launched > -6 && (next -= dt) <= 0) { next = 0.8f; launched--; bailJump(giantAt(0, -24, 50 + launched * 9), giant.v, (fvec){0, -1, 0}, 0.8f, false); }
+    }
+    // --- flying into it
+    fvec p = me();
+    if (!fl.crash && fight.dying <= 0 && giantGap(p) < 1.5f + fl.ac->span * 0.12f) { fl.crash = CRASH_TRAFFIC; return; }
+    looming = false;                                        // two and a half seconds away
+    for (int k = 1; k <= 3 && !looming; k++) looming = giantGap(along(p, fl.v, 0.85f * k)) < 6 + fl.ac->span * 0.3f;
+    if (giant.falling) return;
+    // --- its parts, and what they do
+    for (int i = 0; i < SHIP_PARTS; i++) {
+        Foe *e = &foe[PART0 + i];
+        fvec at = giantPart(i), r = sub3(p, at);
+        e->x = at.x; e->y = at.y; e->z = at.z; e->v = giant.v; e->hdg = giant.hdg; e->speed = giant.speed;
+        if (!e->on || e->type != TURRET) continue;
+        if (e->cold > 0) { e->cold -= dt; e->burst = 0; continue; }
+        float d = len(r), above = dot(r, giant.u) * (i == SHIP_TOP ? 1 : -1), range;
+        if ((e->rest -= dt) <= 0 && d < 620 && above > -0.05f * d && fight.dying <= 0) {
+            e->burst = 0.8f; e->rest = 3.4f + rand1() * 0.6f;
+            audioPlayAt(SND_FOEGUNS, 92 - (int)(d * 0.09f), 118, side(at));
+        }
+        if (e->burst <= 0) continue;
+        e->burst -= dt;
+        if (g_frame % 6 == (u32)(i & 3)) shoot(along(at, r, 6 / (d + 1)), lead(at, giant.v, p, fl.v, &range), giant.v, wild[setup.assist], GUNNER, 1);
+    }
+    if (!(giant.gone >> SHIP_BAY & 1) && (launch -= dt) <= 0) letGo();
+}
+
 // ---------------------------------------------------------------- the mission
 void combatStart(void)
 {
@@ -560,12 +730,16 @@ void combatStart(void)
     memset(hangar, 0, sizeof hangar);
     memset(duo, 0, sizeof duo);
     nrnd = npuff = 0;
+    if (combatOn() || mpOn) trafficForget();
+    brisk = mpOn ? 1 : combatPace(fl.ac);
+    armsStart(combatOn() && !mpOn);
     nfoe = mpOn ? MAXFOE : 4;
     shooter = netMe;
     firing = staged = false;
     bailClear();
     sel = 0;
     aimOk = aimIn = false;
+    giant.on = false;
     if (!combatOn()) return;
     if (mpOn) {
         for (int i = MP_CPU; i < MAXFOE; i++) duo[i].wait = 0.5f + 0.4f * (i - MP_CPU), duo[i].prey = -1;
@@ -585,11 +759,12 @@ void combatStart(void)
         USE(escort);
         pal.on = true;
         pal.type = TRANSPORT;
-        pal.x = palAt.x; pal.y = palAt.y; pal.z = palAt.z; pal.hdg = palHdg; pal.speed = 70;
+        pal.x = palAt.x; pal.y = palAt.y; pal.z = palAt.z; pal.hdg = palHdg; pal.speed = 70 * brisk;
         pal.floor = groundHeight(pal.x, pal.z, NULL) + 220;
         axes(&pal);
         break;
     case M_RAIDS: USE(endless); break;
+    case M_SHIP: giantBegin(); return;
     default: USE(duel);
     }
     if (setup.mission != M_RAIDS) for (int i = 0; i < fight.waves; i++) fight.total += wave[i].fighters + wave[i].bombers;
@@ -602,6 +777,7 @@ void combatStage(const Cast *c, int n)
 {
     float h = flightHeading(&fl), s = fSin(h), k = fCos(h);
     staged = true;
+    armsStart(false);
     seed = 77;                                              // the same every time
     for (int i = 0, slot = 0; i < n; i++, c++) {
         Foe *e = c->who == CAST_DAKOTA ? &pal : &foe[slot++];
@@ -707,12 +883,16 @@ static void choose(bool other)
     for (int i = 0; i < nfoe; i++) {
         if (!enemy(i) || (other && i == sel)) continue;
         fvec r = sub3((fvec){foe[i].x, foe[i].y, foe[i].z}, p);
-        float d = len(r), s = d * (1.6f - dot(r, fl.fwd) / (d + 1)) * (i == sel ? 0.6f : 1) * (foe[i].load ? 0.5f : 1);      // near, ahead, bombs on board, and no hopping about
+        float d = len(r), s = d * (1.6f - dot(r, fl.fwd) / (d + 1)) * (i == sel ? 0.6f : 1) * (foe[i].load ? 0.5f : foe[i].type > CELL ? 3 : 1);      // near, ahead, bombs on board, and no hopping about
         if (s < bs) bs = s, best = i;
     }
     if (best >= 0) sel = best;
 }
-void combatNext(void) { choose(true); }
+void combatNext(void)
+{
+    if (setup.mission != M_SHIP || mpOn) { choose(true); return; }
+    for (int k = 1; k < nfoe; k++) if (enemy((sel + k) % nfoe)) { sel = (sel + k) % nfoe; return; }      // one part after the other
+}
 
 // ---------------------------------------------------------------- flying together
 static float redHdg(int team) { return team ? palHdg + 3.1415927f : palHdg; }       // the way each side faces at the start
@@ -771,7 +951,7 @@ static void follow(int i, float dt)                         // somebody else's a
     if ((int)(was * 14) == (int)(duo[i].lit * 14)) return;
     float g = i < MP_CPU ? aircraft[s->ac].guns * ((int)(was * 14) & 1 ? 1 : -1) : 0;
     shooter = i;
-    shoot(along(along(at, e->r, g), e->f, 2.5f), e->f, e->v, 0.004f, mpFriend(i) ? OURS : THEIRS);
+    shoot(along(along(at, e->r, g), e->f, 2.5f), e->f, e->v, 0.004f, mpFriend(i) ? OURS : THEIRS, 1);
 }
 
 static void duelStep(float dt)
@@ -832,6 +1012,31 @@ void combatOver(bool won)
 }
 bool combatFiring(void) { return firing; }
 
+// ---------------------------------------------------------------- for the weapons
+int combatFoes(void) { return nfoe; }
+int combatChosen(void) { return sel; }
+bool foeAt(int i, fvec *at, fvec *v) { const Foe *e = &foe[i]; *at = (fvec){e->x, e->y, e->z}; *v = e->v; return enemy(i); }
+bool foeBig(int i) { return foe[i].type >= CELL; }
+float foeGap(int i, fvec p) { return foe[i].type >= CELL ? giantPartGap(i - PART0, p) : len(sub3((fvec){foe[i].x, foe[i].y, foe[i].z}, p)) - (foe[i].type == BOMBER ? 6.8f : 3.7f); }
+void foeHit(int i, float n, fvec at, bool counts)
+{
+    fight.hits += counts;
+    if (counts || !(g_frame & 3)) addPuff(at, foe[i].v, SPARK, 0.8f, 0.25f);
+    damageFoe(&foe[i], n, at);
+}
+void foeCold(int i, float secs) { if (foe[i].cold < secs) foe[i].cold = secs; }
+void foePull(int i, fvec to, float step)
+{
+    Foe *e = &foe[i];
+    if (e->type >= CELL) return;                            // (too heavy)
+    fvec d = sub3(to, (fvec){e->x, e->y, e->z});
+    float l = len(d) + 0.1f, k = step < l ? step / l : 1;
+    e->x += d.x * k; e->y += d.y * k; e->z += d.z * k;
+}
+void combatShoot(fvec from, fvec dir, int punch) { shooter = netMe; shoot(from, dir, fl.v, 0.003f, OURS, punch); fight.shots++; }
+void combatBlast(fvec p, float size) { boom(p, size); }
+void combatPuff(fvec p, fvec v, bool fire, float size, float life) { addPuff(p, v, fire ? FIRE : SMOKE, size, life); }
+
 static struct { fvec p; float t, vy; } flare[NET_PLAYERS];
 void combatFlare(fvec at, int player) { flare[player].p = at; flare[player].t = 10; flare[player].vy = 45; }
 void combatTrail(int slot, fvec at, int player, float dt)
@@ -859,14 +1064,103 @@ static void puffStep(int vb)
     }
 }
 
+// ---------------------------------------------------------------- our own wreck
+#define SHARDS 10
+static struct { fvec p, v; s16 turn, rate; int size; } shard[SHARDS];       // pieces that fly off; size in 1/16 m
+static struct { float big, due, trail; int blasts; bool falls; } pyre;
+static fvec anyway(float s, float up) { return (fvec){rand1() * s, up, rand1() * s}; }
+static fvec aboard(fvec p) { return along(along(p, fl.fwd, rand1() * fl.ac->len * 0.3f), fl.right, rand1() * fl.ac->span * 0.22f); }
+static void burst(fvec p, float size, int smoke)            // like explode, but there is ground below: everything goes up
+{
+    for (int i = 0; i < 24; i++) {
+        bool dark = i < smoke, hot = i > 14;
+        fvec v = hot ? anyway(32, 16 + rand1() * 13) : anyway(10 * size, (dark ? 8 : 5) * size * (1 + 0.8f * rand1()));
+        addPuff(along(p, v, 0.08f), v, dark ? SMOKE : hot ? SPARK : FIRE, hot ? 0.7f : 5 * size, (dark ? 2.6f : 0.8f) + rand1() * 0.25f);
+    }
+}
+
+void combatWreck(fvec v)
+{
+    const Aircraft *a = fl.ac;
+    float V = len(v), size = pyre.big = 0.7f + (a->jets ? a->len : a->span) * 0.055f;
+    bool slow = V < 9;
+    if (!combatOn() && !mpOn) trafficForget();              // the smoke goes where the recorded circuit was (the racers are in the other half)
+    fight.wreck = slow || (a->glider && !combatOn()) ? WRECK_DUST : WRECK_FIRE;
+    fl.rpm = 0;
+    pyre.trail = 0;
+    fl.v = (fvec){0, 0, 0};
+    pyre.falls = fl.agl > 1.5f;
+    if (pyre.falls) { if (!slow) fl.v = (fvec){v.x * -7 / V, 0, v.z * -7 / V}; }     // off the wall and down, not into it
+    else if (!slow) {                                       // the wheels are gone, and it lies on one wing
+        fl.gearPos = 0;
+        fl.y += a->gear[1].z * 0.7f;
+        fvec r = fl.right;
+        fl.right = along(r, fl.up, -0.16f); fl.up = along(fl.up, r, 0.16f);
+    }
+    fvec p = me();
+    for (int i = 0; i < SHARDS; i++) {
+        shard[i].p = p;
+        shard[i].v = along(anyway(9, 8 + 7 * rand1()), v, 0.3f);
+        shard[i].rate = (s16)(rand1() * 1500);
+        shard[i].size = slow ? 0 : (int)((9 + 5 * rand1()) * size);
+    }
+    pyre.blasts = pyre.due = 0;
+    if (fight.wreck == WRECK_FIRE) {
+        burst(p, size, 0);
+        pyre.blasts = 3; pyre.due = 0.2f;
+        audioPlayAt(SND_BOOM, 127, 72, 64);
+    } else for (int i = 0; i < 14; i++) {
+        float s = slow ? 0.5f * size : size;
+        fvec w = anyway(7 * s, 2 * s);
+        addPuff(along(p, w, 0.06f), w, DUST, 3.4f * s, 1.9f + rand1() * 0.4f);
+    }
+}
+
+static void burn(float dt)
+{
+    bool fire = fight.wreck == WRECK_FIRE;
+    if (pyre.falls) {
+        float g = groundHeight((float)fl.x, (float)fl.z, NULL) + 0.7f;
+        fl.v.y -= 9.8f * dt;
+        fl.x += fl.v.x * dt; fl.y += fl.v.y * dt; fl.z += fl.v.z * dt;
+        if ((float)fl.y <= g) { fl.y = g; fl.v = (fvec){0, 0, 0}; pyre.falls = false; if (fire) pyre.blasts++, pyre.due = 0; }
+        fl.agl = (float)fl.y - g;
+    }
+    fvec p = me();
+    if (pyre.blasts && (pyre.due -= dt) <= 0) {             // the rest of the fuel, and what hangs under the wings
+        pyre.blasts--;
+        pyre.due = 0.35f + 0.25f * rand1();
+        burst(aboard(p), pyre.big * 0.65f, 6);
+        audioPlayAt(SND_BOOM, 105, 95 + (int)(rand1() * 15), 64 + (int)(rand1() * 25));
+    }
+    if (fire && (pyre.trail -= dt) <= 0) {
+        pyre.trail = 0.15f;
+        addPuff(p, (fvec){wx.vx * 0.5f + rand1(), 5, wx.vz * 0.5f + rand1()}, SMOKE, 3.6f * pyre.big, 4.0f);
+        addPuff(aboard(p), (fvec){0, 3, 0}, FIRE, 2.4f * pyre.big, 0.5f);
+    }
+    for (int i = 0; i < SHARDS; i++) {
+        fvec *q = &shard[i].p, *v = &shard[i].v;
+        float g = fl.groundY - (q->x - p.x) * fl.groundN.x - (q->z - p.z) * fl.groundN.z + 0.15f;       // (near enough on any slope)
+        v->y -= 9.8f * dt;
+        *q = along(*q, *v, dt);
+        shard[i].turn += (int)(shard[i].rate * 60 * dt);
+        if (q->y > g) { if (fire && i < 4 && !(g_frame & 3)) addPuff(*q, (fvec){0, 1, 0}, SMOKE, 1.0f, 0.9f); continue; }
+        q->y = g;
+        *v = v->y < -3 ? (fvec){v->x * 0.5f, v->y * -0.3f, v->z * 0.5f} : (fvec){0, 0, 0};
+        shard[i].rate = v->y > 0 ? shard[i].rate / 2 : 0;
+    }
+}
+void combatAfter(float dt, int vb) { if (fight.wreck) { burn(dt); puffStep(vb); } }
+
 void combatStep(float dt, int vb, bool trigger)
 {
     static float sinceShot;
     static u8 look;
-    if (!combatOn()) { if (mpOn) puffStep(vb); return; }
+    if (!combatOn()) { if (fight.wreck) combatAfter(dt, vb); else if (mpOn) puffStep(vb); return; }
     fvec p = me();
     // --- raids
     if (mpOn) duelStep(dt);
+    else if (setup.mission == M_SHIP && !staged) giantStep(dt);
     else if (!staged && !flying() && !fight.won && fight.dying == 0) {
         bool bombs = false;                                 // still falling?
         for (int i = 0; i < MAXBOMB; i++) bombs |= bomb[i].on;
@@ -885,13 +1179,14 @@ void combatStep(float dt, int vb, bool trigger)
             announce(&now);
             nextWave = setup.mission == M_ESCORT ? 14 : 5.5f;
             fight.hurt = fight.hurt > 25 ? fight.hurt - 25 : 0;     // the ground crew are very quick
+            if (w) armsRefill();
             choose(false);
         }
     }
     if (fight.won && fight.left > 0) fight.left -= dt;
     for (int i = 0; i < nfoe; i++) {
         Foe *e = &foe[i];
-        if (!e->on || !runs(i)) continue;
+        if (!e->on || !runs(i) || e->type >= CELL) continue;
         if (((look + i) & 7) == 0) e->floor = groundHeight(e->x + e->v.x * 2, e->z + e->v.z * 2, NULL) + 220;
         if (e->dying) fall(e, dt); else think(e, i, dt);
         if (!e->on) continue;
@@ -908,12 +1203,13 @@ void combatStep(float dt, int vb, bool trigger)
     aimOk = enemy(sel);
     aimIn = false;
     if (aimOk) {
-        aimDir = lead(p, fl.v, (fvec){e->x, e->y, e->z}, e->v, &aimRange);
-        aimIn = aimRange < 750 && dot(aimDir, fl.fwd) > bear[setup.assist];
+        const Arm *a = &arms[armsNow()];
+        aimDir = leadBy(p, fl.v, (fvec){e->x, e->y, e->z}, e->v, &aimRange, a->speed ? 1.0f / a->speed : 0);
+        aimIn = aimRange < a->reach && dot(aimDir, fl.fwd) > armsCone(bear[setup.assist]);
         dbgAim[0] = (int)(dot(aimDir, fl.right) * 4096); dbgAim[1] = (int)(dot(aimDir, fl.up) * 4096); dbgAim[2] = (int)(dot(aimDir, fl.fwd) * 4096);
     }
     dbgAim[3] = aimOk ? (int)aimRange : -1;
-    if (aimOk && setup.assist && aimRange < 900 && fight.dying == 0 && !fl.crash && dot(aimDir, fl.fwd) > 0.985f) {
+    if (aimOk && setup.assist && !combatLooming() && aimRange < 900 && fight.dying == 0 && !fl.crash && dot(aimDir, fl.fwd) > 0.985f) {
         // a D-pad is a blunt tool: within ten degrees the nose settles on the ring by itself, a few degrees a second at most
         fvec w = cross(fl.fwd, aimDir);
         float l = len(w), k = setup.assist == 2 ? 1.3f : 0.8f, top = setup.assist == 2 ? 0.075f : 0.04f;
@@ -926,6 +1222,7 @@ void combatStep(float dt, int vb, bool trigger)
         fl.hold += fl.fwd.y - was;
     }
     if (fight.dying > 0 || fl.crash || fight.won) trigger = false;
+    trigger = armsStep(dt, trigger);
     if (fight.jam) { trigger = false; if (fight.heat < 0.35f) fight.jam = false; }
     audioGuns(trigger);
     fight.heat = CLAMP(fight.heat + (trigger ? dt * (1 / 5.0f) : -dt * (1 / 3.0f)), 0, 1);
@@ -936,30 +1233,29 @@ void combatStep(float dt, int vb, bool trigger)
         sinceShot = 0;
         shooter = netMe;
         fvec dir = aimIn ? aimDir : fl.fwd;
-        for (int s = -1; s <= 1; s += 2) {
-            fvec g = along(along(p, fl.right, s * fl.ac->guns), fl.up, -0.4f);
-            float k = s * fl.ac->guns / (aimIn ? aimRange + 1 : 250);      // both streams meet at the target
-            shoot(along(g, fl.fwd, 2.5f), along(dir, fl.right, -k), fl.v, 0.0035f, OURS);
-            fight.shots++;
+        static u8 turn_;                                    // two pairs at a time: with more on board they take turns, and hit harder
+        float x = 0;
+        int n = armsGuns(0, &x), shown = n > 2 ? 2 : n, punch = (fl.ac->punch ? fl.ac->punch : 1) * n / (shown ? shown : 1);
+        for (int k = 0; k < shown; k++) {
+            armsGuns(turn_++ % n, &x);
+            for (int s = -1; s <= 1; s += 2) {
+                fvec g = along(along(p, fl.right, s * x), fl.up, -0.4f);
+                float t = s * x / (aimIn ? aimRange + 1 : 250);       // both streams meet at the target
+                shoot(along(g, fl.fwd, 2.5f), along(dir, fl.right, -t), fl.v, 0.0035f, OURS, punch);
+                fight.shots++;
+            }
         }
     }
     if (mpOn) stepDuel(vb); else stepRounds(vb);
     puffStep(vb);
     bailStep(dt);
     static float trail;
-    if (fight.wreck) {                                      // burning on the ground
-        if ((trail -= dt) <= 0) { trail = 0.16f; addPuff(p, (fvec){wx.vx * 0.5f + rand1(), 5, wx.vz * 0.5f + rand1()}, SMOKE, 5.0f, 4.0f); addPuff(p, (fvec){0, 3, 0}, FIRE, 3.5f, 0.4f); }
-    } else if ((fight.hurt > 60 || fight.dying > 0) && (trail -= dt) <= 0) {
+    if (fight.wreck) burn(dt);
+    else if ((fight.hurt > 60 || fight.dying > 0) && (trail -= dt) <= 0) {
         trail = 0.12f;
         addPuff(along(p, fl.fwd, -2), (fvec){0, 1, 0}, SMOKE, fight.dying > 0 ? 1.8f : 0.9f, 1.4f);
         if (fight.dying > 0) addPuff(along(p, fl.fwd, 2), fl.v, FIRE, 1.3f, 0.2f);
     }
-}
-
-void combatWreck(void)
-{
-    fight.wreck = true;
-    boom(me(), 1.6f);
 }
 
 bool combatTarget(Target *t)
@@ -989,6 +1285,7 @@ float combatPower(void)
         fvec r = sub3((fvec){pal.x, pal.y, pal.z}, me());
         want = CLAMP(pal.speed + (dot(r, pal.f) - 60) * 0.05f, 62, 120);
     }
+    if (want < fl.ac->vs1 * 1.3f) want = fl.ac->vs1 * 1.3f;
     float v = len(fl.v);
     return CLAMP(0.62f + (want - v) * 0.06f, 0, 1);
 }
@@ -1010,6 +1307,7 @@ bool combatBlip(int i, float *x, float *z, float *h, bool *chosen)
 {
     if (!combatOn() || i >= nfoe) return false;
     const Foe *e = &foe[i];
+    if (i >= PART0 && giant.on && !mpOn) { *x = i == PART0 ? giant.x : 1e9f; *z = giant.z; *h = giant.hdg; *chosen = sel >= PART0; return true; }        // one mark for all of the airship
     *x = enemy(i) ? e->x : 1e9f; *z = e->z; *h = e->hdg; *chosen = i == sel;
     return true;
 }
@@ -1036,20 +1334,24 @@ int combatTip(char *b, int n)                               // returns the tone
     #define SAY(t, ...) do { snprintf(b, n, __VA_ARGS__); return t; } while (0)
     if (fight.dying > 0 || fight.won) return 0;
     if (!flying()) {
+        if (armsCount() > 1 && !mpOn && fight.wave < 2) SAY(0, "Hold *Y* and press *A* or *B* to change weapons.");
         if (pal.on) SAY(0, "Stay close to the Dakota. The arrow shows where it is.");
         return 0;
     }
     const char *back = setup.invert ? "Up" : "Down";
     if (combatWatched()) SAY(1, "One is behind you! Hold *Left* or *Right*, then *%s*, to turn hard.", back);
-    if (fight.jam) SAY(1, "The guns are too hot. Let go of *A* for a moment.");
+    int w = mpOn ? -1 : armsTip(b, n, aimRange, aimOk ? dot(aimDir, fl.fwd) : 0, aimIn);
+    if (w > 0) return w;                                    // (0: only if there is nothing better to say)
+    if (fight.jam && armsNow() == ARM_GUNS) SAY(1, "The guns are too hot. Let go of *A* for a moment.");
     if (!aimOk) return 0;
     float ahead = dot(aimDir, fl.fwd);
     if (aimRange > 900 || ahead < 0.8f) {
         if (ahead < 0.8f) SAY(0, "Turn the way the arrow points. Hold *B* to see where it is.");
         SAY(0, "Fly towards the arrow.");
     }
+    if (!w) return 0;
     if (aimIn) SAY(2, "On target! Hold *A* to fire.");
-    if (aimRange > 750) SAY(0, "Get closer: the guns reach about 800 yards.");
+    if (aimRange > 750 && armsNow() == ARM_GUNS) SAY(0, "Get closer: the guns reach about 800 yards.");
     SAY(0, "Steer until the small ring sits on your gunsight.");
     #undef SAY
 }
@@ -1065,9 +1367,9 @@ static bool inView(fvec p, float r, float *depth)
     return d > -r && s < d * 0.72f * 4096 / cam.fovScale + r * 1.3f;
 }
 
-static void billboard(int x, int y, int z, int s, bool tex)       // s = half the size, same units
+void billboard(int x, int y, int z, int s, bool tex)
 {
-    int rx = cam.r[0] * s >> 12, ry = cam.r[1] * s >> 12, rz = cam.r[2] * s >> 12, ux = cam.u[0] * s >> 12, uy = cam.u[1] * s >> 12, uz = cam.u[2] * s >> 12;
+    int rx = cam.side[0] * s >> 12, ry = cam.side[1] * s >> 12, rz = cam.side[2] * s >> 12, ux = cam.top[0] * s >> 12, uy = cam.top[1] * s >> 12, uz = cam.top[2] * s >> 12;
     if (tex) GFX_TEX_COORD = TEXTURE_PACK(0, 0);
     v3(x - rx + ux, y - ry + uy, z - rz + uz);
     if (tex) GFX_TEX_COORD = TEXTURE_PACK(0, 1023);
@@ -1080,13 +1382,14 @@ static void billboard(int x, int y, int z, int s, bool tex)       // s = half th
 
 void combatDraw(void)
 {
-    if (!combatOn() && !mpOn) return;
+    if (!combatOn() && !mpOn && !fight.wreck) return;
     float depth;
     for (int i = mpOn ? MP_CPU : 0; i < nfoe; i++) {        // (mp.c draws the other players)
         const Foe *e = &foe[i];
-        if (e->on && inView((fvec){e->x, e->y, e->z}, 14, &depth) && depth < 2600) foeDraw(e->type == BOMBER ? 11 : mpOn && !mpTeam(i) ? 7 : 10, e->x, e->y, e->z, e->r, e->u, e->f, depth < 700);
+        if (e->on && e->type < CELL && inView((fvec){e->x, e->y, e->z}, 14, &depth) && depth < 2600) foeDraw(e->type == BOMBER ? 11 : mpOn && !mpTeam(i) ? 7 : 10, e->x, e->y, e->z, e->r, e->u, e->f, depth < 700, 31);
     }
-    if (pal.on && inView((fvec){pal.x, pal.y, pal.z}, 18, &depth) && depth < 3200) foeDraw(15, pal.x, pal.y, pal.z, pal.r, pal.u, pal.f, depth < 800);
+    if (pal.on && inView((fvec){pal.x, pal.y, pal.z}, 18, &depth) && depth < 3200) foeDraw(15, pal.x, pal.y, pal.z, pal.r, pal.u, pal.f, depth < 800, 31);
+    if (giant.on && !mpOn && inView((fvec){giant.x, giant.y, giant.z}, 125, &depth) && depth < 8000) giantDraw(depth);
     bailDraw();
     // everything else in units of 1/16 m from the camera
     s32 cx = cam.pos.x >> 4, cy = cam.pos.y >> 4, cz = cam.pos.z >> 4;      // 1/256 m
@@ -1115,7 +1418,7 @@ void combatDraw(void)
         if (q->kind >= DYE) {
             s += s * k >> 7;
             a = 24 - (k * 23 >> 8);
-            GFX_COLOR = mulColour(objTint, mpColour[q->kind - DYE]);
+            GFX_COLOR = mulColour(objTint, q->kind == DUST ? RGB15(20, 17, 12) : mpColour[q->kind - DYE]);
         } else if (q->kind == SMOKE) {
             s += s * k >> 7;
             a = 25 - (k * 24 >> 8);
@@ -1130,6 +1433,22 @@ void combatDraw(void)
         glPolyFmt(POLY_ALPHA(a) | POLY_CULL_NONE | POLY_FOG | POLY_ID(q->kind == SMOKE || q->kind >= DYE ? 22 : 23));
         GFX_BEGIN = GL_QUADS;
         billboard(x, y, z, s, true);
+    }
+    if (fight.wreck) {                                      // plates that tumble
+        static const u16 col[4] = {RGB15(26, 26, 27), RGB15(6, 6, 6), RGB15(15, 15, 16), RGB15(10, 9, 8)};
+        objReset();
+        GFX_TEX_FORMAT = 0;
+        glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_FOG | POLY_ID(25));
+        for (int i = 0; i < SHARDS; i++) {
+            int x = ((s32)(shard[i].p.x * 256) - cx) >> 4, y = ((s32)(shard[i].p.y * 256) - cy) >> 4, z = ((s32)(shard[i].p.z * 256) - cz) >> 4;
+            if (!shard[i].size || x > 28000 || x < -28000 || y > 28000 || y < -28000 || z > 28000 || z < -28000) continue;
+            int t = shard[i].turn, c = cosLerp(t), s = sinLerp(t), c2 = cosLerp(t * 2 + i * 5000), s2 = sinLerp(t * 2 + i * 5000), w = shard[i].size, h = i & 1 ? w / 3 : w * 2 / 3;
+            int ax = c * w >> 12, az = s * w >> 12, bx = (-s * s2 >> 12) * h >> 12, by = c2 * h >> 12, bz = (c * s2 >> 12) * h >> 12;
+            GFX_COLOR = mulColour(objTint, col[i & 3]);
+            GFX_BEGIN = GL_QUADS;
+            v3(x - ax - bx, y - by, z - az - bz); v3(x + ax - bx, y - by, z + az - bz); v3(x + ax + bx, y + by, z + az + bz); v3(x - ax + bx, y + by, z - az + bz);
+            polyCount++;
+        }
     }
     for (int i = 0; i < NET_PLAYERS && mpOn; i++) {         // signal flares: never smaller than a few pixels
         if (flare[i].t <= 0 || !inView(flare[i].p, 20, &depth) || depth > 9000 || depth < 2) continue;

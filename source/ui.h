@@ -29,10 +29,11 @@ int uiSplit(const char *s, int w, char line[][64], int max);  // same wrapping, 
 void uiButton(int x, int y, int w, int h, const char *s, bool hot);
 
 // Top screen.  Each box owns a fixed block of tiles and is redrawn only when its key text changes.
-enum { HB_SPEED, HB_STATE, HB_HEAD, HB_TALLY, HB_ALT, HB_NAV, HB_TAGS, HB_WARN, HB_MSG, HB_RADIO, HB_KEYS, HB_NAME, HB_FOOT, HB_MARK, HB_COUNT };
+enum { HB_SPEED, HB_STATE, HB_HEAD, HB_TALLY, HB_ALT, HB_NAV, HB_TAGS, HB_ARMS, HB_WARN, HB_MSG, HB_RADIO, HB_KEYS, HB_NAME, HB_FOOT, HB_MARK, HB_COUNT };
 enum { H_WHITE = 1, H_AMBER, H_GREEN, H_RED, H_GOLD, H_PANEL, H_BAR, H_DIM, H_EDGE };
 bool hudBegin(int box, const char *key);                    // false if the box already shows this
 void hudHide(int box);
+void hudWide(bool on);                                      // HB_NAV may have the room of HB_ARMS
 void hudClear(void);
 void hudRect(int x, int y, int w, int h, int ink);          // screen pixels, clipped to the box
 int hudStr(int x, int y, const char *s, int ink, bool big, bool outline);

@@ -6,10 +6,13 @@
 // Copyright (C) 2023 Antonio Niño Díaz
 //
 // The program of the second processor: the standard one of BlocksDS (sys/arm7/main_core, with DSWifi), altered for this game.
-// The one difference is stayAwake().
+// The differences are stayAwake() and how the program is left.
 #include <nds.h>
 #include <dswifi7.h>
 
+// Leaving the game: the power button of a DSi, or L+R+START+SELECT.  The standard program returns from main(), and the library then switches the
+// interrupts of this processor off and waits for ever.  But the launcher's code on the ARM9 needs an answer from here before it can start
+// (2.1.0): the whole console hangs.  So the ARM9 is asked to go (goHome() in source/main.c), once a second, and this program carries on.
 static volatile bool leave;
 static void powerButton(void) { leave = true; }
 
@@ -42,10 +45,10 @@ int main(void)
     initClockIRQSystemTask();
     irqSet(IRQ_VBLANK, vblank);
     irqEnable(IRQ_VBLANK);
-    while (!leave) {
+    for (int asked = 0, wait = 0;;) {
         const u16 all = KEY_SELECT | KEY_START | KEY_L | KEY_R;
         if (!(REG_KEYINPUT & all)) leave = true;
+        if (leave && --wait < 0) { fifoSendValue32(FIFO_USER_01, ++asked); wait = 60; }
         cothread_yield_irq(IRQ_VBLANK);
     }
-    return 0;
 }

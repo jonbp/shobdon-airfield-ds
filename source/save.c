@@ -9,11 +9,13 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include "arms.h"
 #include "audio.h"
 #include "combat.h"
 #include "game.h"
 #include "mp.h"
 #include "photo.h"
+#include "race.h"
 #include "save.h"
 #include "traffic.h"
 #include "world.h"
@@ -29,6 +31,8 @@ typedef struct {
     u8 album[16];
     s32 raids;
     Logbook log;
+    RaceBook race;
+    u8 armed, racks[23][RACKS];                             // armed: the racks have been saved; room for more types
 } Save;
 #define HEAD 12                                             // magic, seq and sum
 typedef union { Save s; u32 w[SLOT / 4]; } Copy;
@@ -57,6 +61,8 @@ static u32 gather(void)
     memcpy(s->album, album, NUM_SIGHT);
     s->raids = fight.best;
     s->log = logbook;
+    s->race = raceBook;
+    s->armed = 1; memcpy(s->racks, racks, sizeof racks);
     return sumOf(&page_);
 }
 
@@ -72,6 +78,10 @@ static void spread(void)                                    // the other way rou
     for (int i = 0; i < NUM_SIGHT; i++) album[i] = CLAMP(s->album[i], 0, 3);
     fight.best = s->raids > 0 ? s->raids : 0;
     logbook = s->log;
+    raceBook = s->race;
+    raceCheck();
+    if (s->armed) memcpy(racks, s->racks, sizeof racks);
+    rackCheck();
     planCheck();
 }
 
@@ -144,6 +154,11 @@ void saveFlush(void)
     settled();
     u32 sum = gather();
     if (sum != kept) post(sum);
+}
+void saveEnd(bool last)                                     // the game is being left: see that everything is on the card
+{
+    if (last) saveFlush();
+    for (int i = 0; i < 240 && saveJob == S_BUSY; i++) cothread_yield_irq(IRQ_VBLANK);
 }
 
 const char *saveTrouble(void) { return !saveFile ? "no SD card" : failed ? "card error" : NULL; }

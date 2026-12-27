@@ -16,6 +16,15 @@ All notable changes to Shobdon Airfield DS are listed here. The format is based 
   `ShobdonAirfieldDS.sav`, next to the game on the SD card. In melonDS this needs *Enable DLDI* and an SD card image of at least 1 GB
 - A logbook, on X in the flight plan: hours, landings and the best landing in every aircraft, and a passport with a stamp for every
   airfield you have landed at
+- The King's Cup, the air race that Shobdon held in 2005, 2006 and 2012: two laps against five others in a handicap race, in any
+  aircraft with a propeller. Your best time in every aircraft is saved, and a see-through ghost flies it next to you
+- Weapons for every aircraft: twelve kinds, from machine guns, cannon, rockets, missiles, bombs and mines to a laser, plasma, a Tesla coil, a
+  freeze ray and a black hole. Choose them in the flight plan, as far as there are places under the wings and the aircraft can carry the
+  weight, and change them in the air with Y + A / B or on the touch screen
+- Any aircraft can fly the fighting missions, even the glider and the airliners. The raiders fly slower against slow ones
+- Airship: a mission against a giant airship with guns and a hangar full of fighters
+- Crashes end in an explosion: a fireball, flying pieces and a burning wreck, which falls to the ground if you hit a tower or a roof. The
+  glider, which has no fuel, and a bump while taxiing only raise dust. The view moves outside to show it, and the other players see it too
 - Engine failures: a mission in which the engine stops and you glide down, and an option for one now and then when you do not expect it
 - *Now* as a time of day: the light Shobdon has at this moment, by the clock in your console and the time of year
 - Flying together: two to four players over local wireless, in free flight or in a fight
@@ -35,6 +44,8 @@ All notable changes to Shobdon Airfield DS are listed here. The format is based 
 - *Realistic*: the A320 and the Typhoon fly by wire, with limits on angle of attack and g, and on bank in the A320
 - The way to the next hoop, runway or raider is marked at the edge of the screen, with the degrees to turn, instead of by a small
   arrow next to its name. In view, airfields get a marker too
+- A clearer view: the way to go and the number shot down take up less room at the top of the screen, and the height of the next hoop
+  only shows while you are too high or too low
 - Bars instead of percentages at the top of the screen, for power and in a fight for health: yours and the Dakota's. Health runs down
   from green through amber to red, where the figure for damage used to go up
 - The Chipmunk swings to the right on take-off, as its engine turns the other way; the Pitts pulls less to the side, and the ASK 21's
@@ -42,6 +53,10 @@ All notable changes to Shobdon Airfield DS are listed here. The format is based 
 
 ### Fixed
 
+- The power button of a DSi (and L+R+START+SELECT) takes you back to the launcher, for example TWiLight Menu++. It used to freeze the
+  whole console. The game now finishes saving first, and leaves the others properly when you are flying together
+- Clouds keep their shape when you bank in the views from the aircraft. They used to swivel and shrink to a sliver, and smoke tilted with
+  the wings
 - The aircraft parked on the grass at Shobdon can be seen. They used to be drawn far behind the landscape, so nobody ever did. Do not
   taxi into them
 - Smoother flying near airfields, under many clouds and over towns at night: less is worked out for what is out of the picture

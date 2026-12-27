@@ -98,6 +98,9 @@ CASES["clocks"] = [                                         # two clocks that di
     "clock 2026 12 27 16 10\n" + host(2, "poke setup+32 4 1\nwait 70\nuntil setup+16 4 == 2 1\n") + "shot room\n" + START + "wait 60\nuntil setup+16 4 == 2 1\nsync end\n",
     "clock 2026 12 27 23 0\nwait 60\npoke setup+32 4 1\n" + join() + "until setup+16 4 == 2 200\nshot room\n" + FLYING + "wait 60\nuntil setup+16 4 == 2 1\nsync end\n"
     f"until g_state 4 == {MENU} 1500\nuntil netState 4 == {OFF} 60\nuntil setup+16 4 == 3 200\nuntil setup+32 4 == 1 1\n"]
+CASES["crash"] = [                                          # the others see the fire, and the one who crashed is soon back
+    host(2) + START + "wait 60\ntakeoff 28 262.7 3000\nsync up\nhold UP\nuntil fl+200 4 > 0 1800\nrel\nuntil fight+40 1 == 1 1\nwait 15\nshot fireball\nuntil fl+200 4 == 0 400\nuntil fight+40 1 == 0 1\n" + f"until g_state 4 == {FLY} 60\nwait 60\nshot back\nsync end\n",
+    join() + FLYING + "wait 60\nsync up\nuntil npuff 4 == 0 1\nuntil npuff 4 > 12 1800\nshot sees\nuntil ship 1 !& 1 60\nuntil ship 1 & 1 900\nsync end\n"]
 
 RADIO = "press SELECT\nwait 90\npress SELECT\nwait 60\n"      # instruments, map, radio
 CASES["signals"] = [                                        # a phrase, a flare, smoke and a place to meet: each arrives at the other
@@ -108,6 +111,9 @@ CASES["signals"] = [                                        # a phrase, a flare,
 CASES["secrets"] = [                                        # the other side does not hear plans, but it does hear a "Yes"
     host(2, fight(1, 0, 5)) + START + "wait 60\n" + RADIO + f"wait 200\nsync plan\npress Y+A\nuntil said+8 4 == {word('ttac')} 60\nwait 120\nsync yes\npress Y+UP\npress Y+UP\nwait 5\npress Y+A\nsync end\n",
     join("press DOWN\npress RIGHT\nwait 10\nuntil ship+%d 1 == 1 30\n" % (SHIP + 2)) + FLYING + f"wait 260\nsync plan\nnever said+8 4 == {word('ttac')} 110\nsync yes\nuntil said+8 2 == {word('es')} 120\nshot yes\nsync end\n"]
+CASES["quit"] = [                                           # back to the launcher in the middle of it: first one, then the host
+    host(2) + emulator.LAUNCHER + START + "wait 60\nuntil netMask 1 == 1 1500\nsync gone\nwait 60\nuntil g_state 4 == 2 1\n" + emulator.QUIT,
+    join() + emulator.LAUNCHER + FLYING + "wait 60\n" + emulator.QUIT + "sync gone\n"]
 LONG = 11                                                   # an airfield with room for a 747
 CASES["jets"] = [                                           # large models, which each console has to find memory for
     host(4, f"poke setup+8 4 {LONG}\npoke setup+12 4 1\npoke mpGame+6 1 {LONG}\npoke mpGame+7 1 1\npoke setup+4 4 10\n") + "shot room\n" + START + "wait 200\nshot line\n" + HELD + "peek dbgFps 4 fps\nsync end\n",

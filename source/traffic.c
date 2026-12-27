@@ -7,6 +7,7 @@
 #include "audio.h"
 #include "combat.h"
 #include "mp.h"
+#include "race.h"
 #include "textures.h"
 #include "traffic.h"
 #include "world.h"
@@ -16,13 +17,22 @@ bool optRadio = true;
 // ---------------------------------------------------------------- the recorded circuit
 typedef struct { s16 x, z, y, hdg; s8 bank, pit; } Rec;     // 1/4 m from the threshold, 1/16 m above the sea (wheels), 32768 = half a turn, degrees * 2
 #define MAXREC 520
-static Rec rec[MAXREC];
+static Rec *rec;                                            // borrowed from combat.c: there is never a circuit and a fight at the same time
+_Static_assert(MAXREC * sizeof(Rec) <= COMBAT_ROOM, "the circuit");
 static int nrec, tDown, tFinal, tTouch, tLift;              // one record a second; when the calls are due
 static int madeFor = -1;
 static float ox, oz, ux, uz, rwLen;                         // landing threshold and direction
 
 static float wrap(float a) { while (a > 3.1415927f) a -= 6.2831853f; while (a < -3.1415927f) a += 6.2831853f; return a; }
 static float planeY(float x, float z) { const Airfield *a = airfields; return a->p0 + a->p1 * (x - a->x) + a->p2 * (z - a->z); }
+
+float trafficGround(float x, float z) { return planeY(x, z); }
+void trafficForget(void) { madeFor = -1; }                  // the circuit has to be flown again after that
+void *trafficRoom(int bytes)
+{
+    trafficForget();
+    return memset(combatRoom(), 0, bytes);
+}
 
 static void makeCircuit(int end)
 {
@@ -33,6 +43,7 @@ static void makeCircuit(int end)
     rwLen = fSqrt(ux * ux + uz * uz);
     ux /= rwLen; uz /= rwLen;
     madeFor = end;
+    rec = combatRoom();
     const float dt = 0.25f, rh = fAtan2(ux, -uz);
     float x = ox + ux * 320, z = oz + uz * 320, h = rh, b = 0, v = 24, y = planeY(x, z), p = 0;
     enum { ROLL, AIR, FINAL, DOWN };
@@ -74,20 +85,11 @@ static void makeCircuit(int end)
 }
 
 // ---------------------------------------------------------------- who is flying
-typedef struct {
-    bool on;
-    u8 type, kind, said;                                    // kind: 0 in the circuit, 1 passing overhead, 2 glider in a thermal
-    char name[16];
-    float t;                                                // seconds into the recording, or its own clock
-    float dodge, over;                                      // keeping clear of the player; height it must not go below while going round again (0 = landing)
-    float x, y, z, hdg, bank, pit;
-    float cx, cz;                                           // glider: middle of the thermal, relative to the drifting air
-} Plane;
 #define MAXPLANE 3
 static Plane plane[MAXPLANE];
-static const char *const kindOf[NUM_AIRCRAFT] = {"C42", "Cessna", "Piper", "Glider", "Chipmunk", "Pitts", "Spitfire", "Citation", "146", "Airbus", "Jumbo", "Typhoon", "Diamond", "Mustang", "Mosquito"};
+const char *const kindOf[NUM_AIRCRAFT] = {"C42", "Cessna", "Piper", "Glider", "Chipmunk", "Pitts", "Spitfire", "Citation", "146", "Airbus", "Jumbo", "Typhoon", "Diamond", "Mustang", "Mosquito"};
 static const char *const reg[NUM_AIRCRAFT] = {"G-CF", "G-LW", "G-AV", "", "G-BC", "G-ZZ", "", "G-CJ", "G-JE", "G-EU", "G-BN", "", "G-DA", "", ""};
-#define ME "G-DS"
+#define ME MY_REG
 
 // ---------------------------------------------------------------- the radio
 static char queue[4][96];
@@ -101,6 +103,7 @@ static void say(const char *f, ...)
     vsnprintf(queue[nq++], sizeof queue[0], f, v);
     va_end(v);
 }
+void trafficSay(const char *s) { say("%s", s); }
 const char *radioText(void) { return nq && quiet <= 0 && optRadio ? queue[0] : NULL; }
 static void radioStep(float dt)
 {
@@ -200,6 +203,7 @@ void trafficStart(void)
     memset(plane, 0, sizeof plane);
     memset(&me, 0, sizeof me);
     nq = 0; quiet = 0.5f;
+    if (raceOn()) { raceStart(); return; }
     if (combatOn() || mpOn) return;                         // (every console would have others)
     const Runway *r = &airfields[0].rw[0];
     int end = (r->bx - r->ax) * wx.vx + (r->bz - r->az) * wx.vz > 0;        // into the wind ...
@@ -237,6 +241,7 @@ static bool runwayTaken(const Plane *p)                     // by the player, st
 void trafficStep(float dt)
 {
     if (combatOn()) return;
+    if (raceOn()) { radioStep(dt); return; }                // (game.c moves the racers)
     float far = fabsf((float)fl.x - airfields[0].x) + fabsf((float)fl.z - airfields[0].z);
     bool hear = far < 16000;
     for (int i = 0; i < MAXPLANE; i++) {
@@ -296,6 +301,7 @@ bool trafficBlip(int i, float *x, float *z, float *h, const char **name)
 {
     *name = "Dakota";
     if (combatOn()) return !i && combatFriend(x, z, h);
+    if (raceOn()) return raceBlip(i, x, z, h, name);
     if (i >= MAXPLANE) return false;
     const Plane *p = &plane[i];
     *x = p->on ? p->x : 1e9f; *z = p->z; *h = p->hdg; *name = p->kind == 2 ? p->name : reg[p->type];
@@ -314,48 +320,52 @@ static void dot(int x, int y, int z, int s, u16 col)        // a square that fac
     polyCount++;
 }
 
+void planeDraw(const Plane *p, int i)
+{
+    float dx = p->x - FX2F(cam.pos.x), dy = p->y - FX2F(cam.pos.y), dz = p->z - FX2F(cam.pos.z);
+    float depth = -(dx * cam.b[0] + dy * cam.b[1] + dz * cam.b[2]) * (1.0f / 4096), side = fabsf(dx * cam.r[0] + dy * cam.r[1] + dz * cam.r[2]) * (1.0f / 4096);
+    float zoom = cam.fovScale * (1 / 4096.0f);
+    if (depth < 1 || depth > 7000 || side * zoom > depth * 0.72f + 20) return;
+    float s = fSin(p->hdg), c = fCos(p->hdg), sp = fSin(p->pit), cp = fCos(p->pit), sb = fSin(p->bank), cb = fCos(p->bank);
+    fvec f = {s * cp, sp, -c * cp}, r = {c, 0, s}, u = {r.y * f.z - r.z * f.y, r.z * f.x - r.x * f.z, r.x * f.y - r.y * f.x};
+    fvec R = {r.x * cb - u.x * sb, r.y * cb - u.y * sb, r.z * cb - u.z * sb}, U = {u.x * cb + r.x * sb, u.y * cb + r.y * sb, u.z * cb + r.z * sb};
+    bool ghost = p->kind == 4;                              // the player's own aircraft, some other day: not all there
+    float g = planeY(p->x, p->z), high = p->y - g;
+    int model = p->type >= AC_CITATION ? AC_CITATION - 1 - p->type : p->type == AC_SPITFIRE && high > 25 ? 7 : p->type;       // (7: with its wheels up; -1 and down: from the hangar)
+    if (depth < 2600 * zoom && (!ghost || depth > 12)) foeDraw(model, p->x, p->y, p->z, R, U, f, depth < 600 * zoom && p->type != 3, ghost ? 11 : 31);
+    MATRIX_PUSH = 0;
+    MATRIX_SCALE = inttof32(64); MATRIX_SCALE = inttof32(64); MATRIX_SCALE = inttof32(64);     // 1/4 m units
+    GFX_TEX_FORMAT = 0;
+    #define AT(v, w) (int)((dx + f.x * (v) + R.x * (w)) * 4), (int)((dy + f.y * (v) + R.y * (w)) * 4), (int)((dz + f.z * (v) + R.z * (w)) * 4)
+    int px = (int)(depth * (4 / 183.0f) * 16 / zoom);   // a pixel at that distance, 1/16 units
+    bool flash = p->type != 3 && !ghost && ((g_vblanks + i * 23) & 63) < 4;       // the strobe catches the eye long before the aircraft does
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_FOG | POLY_ID(25) | BIT(13));
+    GFX_BEGIN = GL_QUADS;
+    if (depth > 800 * zoom) dot(AT(0, 0), 1 + (px * 13 >> 8), flash ? RGB15(31, 31, 31) : mulColour(objTint, p->type == 3 || ghost ? RGB15(24, 24, 25) : RGB15(8, 9, 10)));
+    else if (flash) dot(AT(0, 0), 2 + (px * 20 >> 8), RGB15(31, 31, 31));
+    if (sky->night && p->type != 3 && !ghost) {                   // red on its left, green on its right, white behind; and a landing light
+        float half = aircraft[p->type].span * 0.5f;
+        int l = 1 + (px * 12 >> 8);
+        dot(AT(0, -half), l, RGB15(31, 3, 3)); dot(AT(0, half), l, RGB15(3, 31, 6)); dot(AT(-3, 0), l, RGB15(31, 31, 29));
+        if (!p->kind && p->t > tFinal - 40 && f.x * dx + f.z * dz < 0) dot(AT(2, 0), l + (px * 8 >> 8), RGB15(31, 31, 24));
+    }
+    bool level = p->kind == 3 ? fabsf(p->x) < 600 && fabsf(p->z) < 200 : !p->kind && fabsf((p->x - ox) * uz - (p->z - oz) * ux) < 40;
+    if (level && high < 45 && depth < 700 * zoom) {         // its shadow on the runway
+        float w = aircraft[p->type].span * 0.5f, k = aircraft[p->type].chord * 0.5f;
+        const float q[2][4][2] = {{{-w, k}, {-w, -k}, {w, -k}, {w, k}}, {{-0.45f, 2.4f}, {-0.45f, -4.4f}, {0.45f, -4.4f}, {0.45f, 2.4f}}};
+        float gy = (g + 0.25f + high * 0.004f) - FX2F(cam.pos.y);
+        glPolyFmt(POLY_ALPHA(wx.base ? 6 : 12 - (int)(high * 0.2f)) | POLY_CULL_NONE | POLY_ID(30));
+        GFX_COLOR = RGB15(2, 3, 2);
+        GFX_BEGIN = GL_QUADS;
+        for (int j = 0; j < 2; j++) for (int e = 0; e < 4; e++)
+            v3((int)((dx + c * q[j][e][0] + s * q[j][e][1]) * 4), (int)(gy * 4), (int)((dz + s * q[j][e][0] - c * q[j][e][1]) * 4));
+        polyCount += 2;
+    }
+    MATRIX_POP = 1;
+}
+
 void trafficDraw(void)
 {
-    if (combatOn()) return;
-    for (int i = 0; i < MAXPLANE; i++) {
-        const Plane *p = &plane[i];
-        if (!p->on) continue;
-        float dx = p->x - FX2F(cam.pos.x), dy = p->y - FX2F(cam.pos.y), dz = p->z - FX2F(cam.pos.z);
-        float depth = -(dx * cam.b[0] + dy * cam.b[1] + dz * cam.b[2]) * (1.0f / 4096), side = fabsf(dx * cam.r[0] + dy * cam.r[1] + dz * cam.r[2]) * (1.0f / 4096);
-        float zoom = cam.fovScale * (1 / 4096.0f);
-        if (depth < 1 || depth > 7000 || side * zoom > depth * 0.72f + 20) continue;
-        float s = fSin(p->hdg), c = fCos(p->hdg), sp = fSin(p->pit), cp = fCos(p->pit), sb = fSin(p->bank), cb = fCos(p->bank);
-        fvec f = {s * cp, sp, -c * cp}, r = {c, 0, s}, u = {r.y * f.z - r.z * f.y, r.z * f.x - r.x * f.z, r.x * f.y - r.y * f.x};
-        fvec R = {r.x * cb - u.x * sb, r.y * cb - u.y * sb, r.z * cb - u.z * sb}, U = {u.x * cb + r.x * sb, u.y * cb + r.y * sb, u.z * cb + r.z * sb};
-        if (depth < 2600 * zoom) foeDraw(p->type, p->x, p->y, p->z, R, U, f, depth < 600 * zoom && p->type != 3);
-        MATRIX_PUSH = 0;
-        MATRIX_SCALE = inttof32(64); MATRIX_SCALE = inttof32(64); MATRIX_SCALE = inttof32(64);     // 1/4 m units
-        GFX_TEX_FORMAT = 0;
-        #define AT(v, w) (int)((dx + f.x * (v) + R.x * (w)) * 4), (int)((dy + f.y * (v) + R.y * (w)) * 4), (int)((dz + f.z * (v) + R.z * (w)) * 4)
-        int px = (int)(depth * (4 / 183.0f) * 16 / zoom);   // a pixel at that distance, 1/16 units
-        bool flash = p->type != 3 && ((g_vblanks + i * 23) & 63) < 4;       // the strobe catches the eye long before the aircraft does
-        glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_FOG | POLY_ID(25) | BIT(13));
-        GFX_BEGIN = GL_QUADS;
-        if (depth > 800 * zoom) dot(AT(0, 0), 1 + (px * 13 >> 8), flash ? RGB15(31, 31, 31) : mulColour(objTint, p->type == 3 ? RGB15(24, 24, 25) : RGB15(8, 9, 10)));
-        else if (flash) dot(AT(0, 0), 2 + (px * 20 >> 8), RGB15(31, 31, 31));
-        if (sky->night && p->type != 3) {                   // red on its left, green on its right, white behind; and a landing light
-            float half = aircraft[p->type].span * 0.5f;
-            int l = 1 + (px * 12 >> 8);
-            dot(AT(0, -half), l, RGB15(31, 3, 3)); dot(AT(0, half), l, RGB15(3, 31, 6)); dot(AT(-3, 0), l, RGB15(31, 31, 29));
-            if (!p->kind && p->t > tFinal - 40 && f.x * dx + f.z * dz < 0) dot(AT(2, 0), l + (px * 8 >> 8), RGB15(31, 31, 24));
-        }
-        float g = planeY(p->x, p->z), high = p->y - g;
-        if (!p->kind && high < 45 && depth < 700 * zoom && fabsf((p->x - ox) * uz - (p->z - oz) * ux) < 40) {      // its shadow on the runway
-            float w = aircraft[p->type].span * 0.5f, k = aircraft[p->type].chord * 0.5f;
-            const float q[2][4][2] = {{{-w, k}, {-w, -k}, {w, -k}, {w, k}}, {{-0.45f, 2.4f}, {-0.45f, -4.4f}, {0.45f, -4.4f}, {0.45f, 2.4f}}};
-            float gy = (g + 0.25f + high * 0.004f) - FX2F(cam.pos.y);
-            glPolyFmt(POLY_ALPHA(wx.base ? 6 : 12 - (int)(high * 0.2f)) | POLY_CULL_NONE | POLY_ID(30));
-            GFX_COLOR = RGB15(2, 3, 2);
-            GFX_BEGIN = GL_QUADS;
-            for (int j = 0; j < 2; j++) for (int e = 0; e < 4; e++)
-                v3((int)((dx + c * q[j][e][0] + s * q[j][e][1]) * 4), (int)(gy * 4), (int)((dz + s * q[j][e][0] - c * q[j][e][1]) * 4));
-            polyCount += 2;
-        }
-        MATRIX_POP = 1;
-    }
+    if (raceOn()) raceDraw();
+    else if (!combatOn()) for (int i = 0; i < MAXPLANE; i++) if (plane[i].on) planeDraw(&plane[i], i);
 }

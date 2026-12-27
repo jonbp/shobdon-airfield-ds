@@ -99,6 +99,7 @@ typedef struct {
     float rig;                  // propeller pull that the fixed tabs take out in the cruise
     uint8_t stunt;              // Easy: rolling or looping, or on the way back to level flight
     bool dead;                  // the engine has failed, or all of them have
+    float load;                 // what hangs under the wings, kg
 } Flight;
 
 static inline bool engineOff(const Flight *f) { return !f->ac->glider && (f->dead || f->fuel <= 0); }      // no longer any help, whatever the lever says

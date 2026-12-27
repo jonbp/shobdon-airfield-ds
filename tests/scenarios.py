@@ -230,6 +230,14 @@ until setup+8 4 == 0 1
 shot fixed
 touch 70 30
 touch 70 30
+until setup 4 == 12 5
+until setup+4 4 == 1 1
+shot airship
+touch 70 30
+until setup 4 == 11 5
+until setup+4 4 == 1 1
+shot race
+touch 70 30
 until setup 4 == 10 5
 until setup+4 4 == 1 1
 touch 70 30
@@ -241,15 +249,17 @@ touch 70 30
 touch 70 30
 touch 70 30
 until setup 4 == 5 5
-until setup+4 4 == 6 1
+until setup+4 4 == 1 1
 shot dogfight
 touch 70 30
 until setup 4 == 4 5
 until setup+4 4 == 3 1
 touch 245 30
 until setup 4 == 5 5
-until setup+4 4 == 6 1
+until setup+4 4 == 1 1
 until setup+20 4 == 1 1
+touch 245 30
+touch 245 30
 touch 245 30
 touch 245 30
 touch 245 30
@@ -390,7 +400,7 @@ touch 130 45
 until page 4 == 4 5
 touch 28 40
 wait 5
-until setup+4 4 == 11 5
+until setup+4 4 == 0 5
 touch 178 75
 until setup+4 4 == 13 5
 wait 40
@@ -499,6 +509,7 @@ SCEN["weather_on_top"] = start(0, 1, 0, 1, wx=6) + pose(0, 3000, 1250, 90, 45) +
 OVER = "until g_state 4 == 4 1500\nwait 40\nshot result\npeek result+8 4 points\n"
 def fight(m):
     return start(m, 6, 0, 1, 1, 1, 2)
+FOE = 132                                                  # bytes of a raider in combat.c
 SCEN["defend"] = fight(6) + "fight 9000\nuntil fight 4 > 0 1\nuntil fight+52 4 > 1 1\nuntil fl+200 4 == 0 1\npeek fight 4 down\npeek fight+52 4 hangars\n"
 SCEN["defend_lost"] = fight(6) + "poke fight+52 4 1\nuntil fight+48 1 == 1 12000\nwait 60\nshot bombed\n" + OVER + "until result+4 4 == 0 1\n"
 SCEN["defend_won"] = fight(6) + "poke fight+8 4 4\npoke fight 4 10\nuntil fight+33 1 == 1 60\nuntil fight+48 1 == 0 1\n" + OVER + "until result+4 4 == 3 1\n"
@@ -507,7 +518,7 @@ SCEN["escort_home"] = fight(7) + "poke pal+4 f 2600\npoke pal+12 f 0\nuntil figh
 SCEN["escort_lost"] = fight(7) + "poke fight+56 f 98\nuntil foe 1 == 1 1200\n" + "poke foe+121 1 1\nwait 150\n" * 8 + "until fight+48 1 == 1 9000\nwait 200\nshot falling\n" + OVER + "until result+4 4 == 0 1\n"       # (+121: it is after the Dakota; left to itself it may choose us)
 # (put back at a height where the raiders can follow: left in a shallow dive it skims the ground, out of their reach, for ever.
 # And whoever is left goes home: a lone bomber would just fly on, and no more fighters would come)
-SCEN["raids"] = fight(8) + "fight 5000\nuntil fight+60 4 > 0 1\npoke fl+16 d 900\npoke fl+224 f 0\npoke fight+24 f 97\npoke fight+8 4 8\n" + "".join(f"poke foe+{i * 128} 1 0\n" for i in range(4)) + "until fight+36 f > 0 9000\nuntil fl+200 4 == 8 1500\n" + OVER + "peek fight+60 4 score\npeek fight+64 4 best\n"
+SCEN["raids"] = fight(8) + "fight 5000\nuntil fight+60 4 > 0 1\npoke fl+16 d 900\npoke fl+224 f 0\npoke fight+24 f 97\npoke fight+8 4 8\n" + "".join(f"poke foe+{i * FOE} 1 0\n" for i in range(4)) + "until fight+36 f > 0 9000\nuntil fl+200 4 == 8 1500\n" + OVER + "peek fight+60 4 score\npeek fight+64 4 best\n"
 # The crew of a bomber that is shot down jump; B follows them
 SCEN["parachutes"] = FIGHT + "until foe 1 == 1 600\npoke foe+80 f 1\nfight 3000\nuntil fight 4 > 0 1\nhold B\nwait 120\nshot down\nrel\nwait 30\nuntil g_state 4 == 2 1\n"
 
@@ -595,6 +606,108 @@ SCEN["save_flight"] = [                                     # a picture counts a
 SCEN["save_nonsense"] = [                                   # whatever is in the file, the plan has to be one that can be flown
     "wait 60\n" + MENU_ + "poke setup+4 4 9\npoke setup+8 4 3\npoke setup+12 4 5\npoke setup 4 4\n" + SAVED,
     "wait 100\nuntil setup+4 4 == 3 1\n" + MENU_ + "wait 30\nshot plan\npress START\nuntil g_state 4 == 2 900\nwait 60\nuntil fl+200 4 == 0 1\n"]
+# Back to the launcher from everywhere: both processors have to get there
+def leave(at): return emulator.LAUNCHER + at + emulator.QUIT
+
+
+SCEN["quit_title"] = leave("wait 100\n")
+SCEN["quit_scene"] = leave("wait 900\n")
+SCEN["quit_start"] = leave("wait 1\n")                      # before there is anything to be seen
+SCEN["quit_loading"] = leave(start(1, 6, 0, 1).rsplit("until", 1)[0] + "wait 25\n")
+SCEN["quit_flight"] = leave(start(0, 11, 0, 1) + pose(9000, 2000, 700, 40, 230) + "wait 200\n")
+SCEN["quit_pause"] = leave(start(0, 1, 0, 1) + "wait 30\npress START\nuntil g_state 4 == 3 60\n")
+SCEN["quit_result"] = leave(final(1) + "wait 30\n")
+SCEN["quit_save"] = [x for k, n in enumerate((0, 20, 31, 45, 60, 62, 64, 75)) for x in [        # changed, and off while that is being written, or before
+    leave((has(raids=100 + k) if k else "wait 100\n") + MENU_ + f"poke fight+64 4 {101 + k}\nwait {n}\n")]] + [has(raids=108)]
+# Weapons.  Each of them once at a raider straight ahead (or behind, or below), from an aircraft without guns of its own
+ARM = {n: i for i, n in enumerate("none guns cannon rocket homing swarm bomb mine laser plasma tesla freeze hole".split())}
+
+
+def armed(ac, *load, mission=5, **k):
+    return start(mission, ac, 0, 1, **k).replace("wait 60\n", "wait 60\n" + "".join(f"poke racks+{ac * 4 + i} 1 {ARM[load[i]] if i < len(load) else 0}\n" for i in range(4)), 1)
+
+
+def ahead(dist, below=0, kind=1, speed=60):                 # everybody in place: the raider `dist` metres ahead, flying the same way
+    p = pose(0, 3000, 900, 0, speed).replace("poke dbgHold 4 0\n", "")
+    return "until foe 1 == 1 900\n" + p + f"poke foe+2 1 {kind}\npoke foe+4 f 0\npoke foe+8 f {900 - below}\npoke foe+12 f {3000 - dist}\npoke foe+16 f 0\npoke foe+20 f 0\npoke foe+24 f 0\npoke foe+28 f {speed}\npoke foe+80 f {32 if kind else 15}\npoke dbgHold 4 0\nwait 2\n"
+
+
+NEXT, LAST = ("hold Y\nwait 3\nhold Y+" + k + "\nwait 3\nhold Y\nwait 3\nrel\nwait 12\n" for k in "AB")
+for w, ac, d, below, n, *kind in (("guns", 1, 250, 0, 400), ("cannon", 2, 250, 0, 300), ("rocket", 0, 250, 0, 300), ("homing", 3, 500, 0, 700, 0), ("swarm", 4, 400, 0, 400), ("laser", 12, 300, 0, 300),
+                           ("plasma", 7, 200, 0, 300), ("tesla", 8, 200, 0, 300), ("hole", 9, 420, 0, 500)):
+    SCEN["arms_" + w] = armed(ac, w) + ahead(d, below, *kind) + f"hold A\nuntil fight 4 == 1 {n}\nrel\n"
+SCEN["arms_bomb"] = armed(10, "bomb") + ahead(8, 70, speed=80) + "hold A\nwait 20\nrel\nuntil fight 4 == 1 400\n"
+SCEN["arms_mine"] = armed(13, "mine") + NEXT + ahead(-160, 0, 0, 70) + "hold A\nwait 5\nrel\nuntil foe+80 f < 10 400\n"
+SCEN["arms_freeze"] = armed(1, "freeze") + ahead(300) + "hold A\nuntil foe+128 f > 4 60\nwait 100\nuntil foe+28 f < 45 1\nrel\nuntil left_+44 f < 90 1\nuntil left_+44 f > 99 900\n"
+# Changing weapons, with buttons and on the touch screen: around in both directions, and nothing goes off by it.  When the last round has gone the next weapon takes over, but waits for A
+SCEN["arms_swap"] = armed(14, "rocket", "laser") + "until nown 1 == 3 1\nuntil at_ 1 == 0 1\n" + NEXT + "until at_ 1 == 1 1\n" + NEXT + "until at_ 1 == 2 1\n" + NEXT + "until at_ 1 == 0 1\n" + LAST + "until at_ 1 == 2 1\n" + \
+    "touch 78 175\nwait 10\nuntil at_ 1 == 1 1\ntouch 78 145\nwait 10\nuntil at_ 1 == 2 1\nuntil fight+16 4 == 0 1\nuntil ct+16 4 == 0 1\nshot label\n" + LAST + \
+    "poke left_+12 f 1\nhold A\nwait 60\nuntil at_ 1 == 2 1\nuntil fight+16 4 == 1 1\nuntil left_+32 f > 99 1\nrel\nwait 5\nhold A\nuntil left_+32 f < 90 60\nrel\n"
+# The weight: it is in the aircraft, and goes with the rounds; only the guns stay for the next raid's refill
+SCEN["arms_weight"] = armed(4, "rocket", "guns") + "until fl+248 f == 190 1\n" + ahead(1500) + "hold A\nwait 240\nrel\nuntil left_+12 f == 0 1\nuntil fl+248 f == 106 1\nshot after\n"
+SCEN["arms_dry"] = armed(3, "homing") + "until foe 1 == 1 900\nwait 30\npoke left_+16 f 1\nhold A\nwait 30\nuntil left_+16 f == 0 1\nrel\nwait 300\nshot tip\nuntil left_+16 f == 2 300\n"          # nothing left at all: more arrive
+SCEN["arms_empty"] = armed(1) + "until nown 1 == 0 1\nwait 60\nhold A\nwait 120\nrel\n" + NEXT + "until fight+16 4 == 0 1\nuntil fl+200 4 == 0 1\nshot tip\n"
+# The page: a Cessna carries 200 kg.  Whatever is too heavy is passed over, and what was chosen is still there after the console has been off
+SCEN["arms_page"] = [
+    "wait 60\npoke setup 4 5\npoke setup+4 4 1\npoke setup+28 4 1\n" + MENU_ + "wait 30\n" + "press DOWN\n" * 4 + "press A\nuntil page 4 == 9 5\nshot page\n"
+    "press DOWN\nuntil racks+4 1 == 0 2\npress RIGHT\ntouch 200 85\nwait 2\nuntil racks+5 1 == 8 1\ntouch 200 96\nwait 2\nuntil racks+5 1 == 8 1\npress LEFT\npress DOWN\nuntil racks+4 1 == 0 1\nshot full\n"
+    "press B\nuntil page 4 == 0 5\nwait 5\nshot plan\n" + SAVED,
+    "wait 100\nuntil racks+4 1 == 0 1\nuntil racks+5 1 == 8 1\nuntil racks+24 1 == 3 1\n"]
+# Anything can go to war: whole fights by the test pilot, with what hangs there unless somebody chooses something else
+for n, ac, w in (("c42", 0, "guns"), ("glider", 3, "homing"), ("b747", 10, "homing"), ("a320", 9, "swarm"), ("cessna", 1, "rocket")):
+    SCEN["fight_any_" + n] = armed(ac, w, *([w] if ac > 3 else [])) + "fight 5000\nuntil fight 4 > 0 1\nuntil fl+200 4 == 0 1\npeek fight 4 down\npeek fight+24 f damage\n"
+
+# The airship.  Its parts are raiders 4 to 11: three gas cells, the hangar, two engines, two guns
+def hp(part, n):
+    return f"poke foe+{(4 + part) * FOE + 80} f {n}\n"
+
+
+def beside(dx, dy, dz, speed=50):                           # the airship over the airfield, heading north, and us near it with our nose towards its middle
+    h = math.degrees(math.atan2(-dx, dz))
+    return pose(dx, 3000 + dz, 900 + dy, h, speed).replace("poke dbgHold 4 0\n", "") + "poke giant+4 f 0\npoke giant+8 f 900\npoke giant+12 f 3000\npoke giant+16 f 0\npoke dbgHold 4 0\nwait 3\n"
+
+
+SHIP = lambda ac, *load, **k: armed(ac, *load, mission=12, **k) + "until giant 1 == 1 5\n"
+SCEN["ship_glider"] = SHIP(3, "homing") + "fight 7000\nuntil fight 4 > 0 1\nuntil fl+200 4 == 0 1\npeek fight 4 cells\npeek fight+24 f damage\npeek fight+60 4 fighters\n"
+SCEN["ship_guns"] = SHIP(6) + "wait 60\n" + beside(560, 0, 0, 85) + "hold A\nuntil fight 4 == 1 300\nrel\nuntil fight+20 4 > 40 1\nuntil fl+200 4 == 0 1\nshot burning\n"
+SCEN["ship_bomb"] = SHIP(10, "bomb") + "wait 60\n" + beside(0, 75, -345, 80) + "hold A\nwait 20\nrel\nuntil fight 4 > 0 500\n"
+for w, d, n in (("rocket", 260, 500), ("swarm", 350, 500), ("laser", 250, 500), ("tesla", 200, 500), ("plasma", 250, 500), ("cannon", 260, 500), ("hole", 250, 700)):
+    SCEN["ship_" + w] = SHIP(9, w, w) + "wait 60\n" + beside(d + 150, 0, 0, 90) + hp(1, 45) + f"hold A\neither giant+3 1 > 0 fight 4 > 0 {n}\nrel\n"
+# The hangar: it lets fighters go, never more than two at once on Easy, and none any more once it has been wrecked
+SCEN["ship_hangar"] = SHIP(6) + "until foe 1 == 1 600\nshot launch\npoke fight+24 f 0\n" + "until foe+%d 1 == 1 1800\npoke fight+24 f 0\nnever foe+%d 1 == 1 1500\n" % (FOE, FOE * 2) + \
+    "poke foe 1 0\npoke foe+%d 1 0\n" % FOE + hp(3, 0.5) + "poke fight+24 f 0\n" + beside(500, -19, 4, 85) + "press B\npress B\nhold A\nuntil giant+3 1 == 8 400\nrel\npoke fight+24 f 0\npoke foe 1 0\npoke foe+%d 1 0\n" % FOE + \
+    beside(1500, 0, 0) + "never foe 1 == 1 2400\n"
+# Without engines it stops.  Its guns fire, and stop when they are gone; flying into it is the end
+SCEN["ship_engines"] = SHIP(8, "tesla", "tesla") + "wait 60\n" + beside(420, 0, 0, 95) + "".join(hp(i, 900) for i in range(4)) + "press B\npress B\npress B\nhold A\nuntil giant+3 1 == 112 300\nrel\nuntil giant+24 f < 7 1800\nuntil fight 4 == 0 1\n"
+SCEN["ship_shoots"] = SHIP(6) + "wait 60\n" + beside(200, 60, 0) + "until fight+24 f > 0 700\n"
+SCEN["ship_collision"] = SHIP(6) + "wait 60\n" + beside(420, 0, 0, 100) + "until looming 1 == 1 300\nshot warning\nuntil fl+200 4 == 9 300\n" + OVER + "until result+4 4 == 0 1\nshot result\n"
+SCEN["ship_falls"] = SHIP(9, "tesla", "tesla") + "wait 60\n" + beside(420, 0, 0, 95) + "".join(hp(i, 0.5) for i in range(3)) + "hold A\nuntil fight 4 == 3 100\nrel\n" + pose(2500, 3000, 1600, 90, 130) + "until giant+1 1 == 1 1\nuntil fight+33 1 == 1 1\nwait 400\nshot falling\nuntil giant+2 1 == 1 3000\nshot down\n" + OVER + "until result+4 4 == 3 1\n"
+
+# The King's Cup.  Two whole races, flown with full power from the flag to the line; the first has to be won, and its time is still there
+# after the console has been off, for the ghost to fly.
+RACE_UP = "hold A\nuntil raceT f > 0 700\n"
+
+
+def race(ac):
+    return start(11, ac, 0, 1).removesuffix("press X\npress X\n") + RACE_UP + f"takeoff {VROT[ac]} 262.7 3000\nshot off\nrace 30000 0 4\nwait 30\nshot lap\nrace 30000 0 8\nwait 30\nshot line\nuntil g_state 4 == 4 900\nwait 60\nshot result\n"
+
+
+SCEN["race"] = [
+    race(1) + "until raceBook+1 1 == 1 1\nuntil raceBook+32 2 > 3600 1\nuntil raceBook+32 2 < 4300 1\nuntil result+4 4 == 3 1\n" + SAVED,
+    "wait 100\nuntil raceBook+1 1 == 1 1\nuntil raceBook+32 2 > 3600 1\n" + start(11, 1, 0, 1) + RACE_UP + "wait 60\nuntil ghostV f > 5 1\nshot ghost\n",
+    "wait 100\n" + MENU_ + "poke raceBook+30 2 9000\npoke optTips 1 0\n" + SAVED,       # the times of a run have to go up
+    "wait 100\nuntil optTips 1 == 0 1\nuntil raceBook 1 == 1 1\nuntil raceBook+1 1 == 0 1\nuntil raceBook+32 2 == 0 1\n"]
+SCEN["race_spitfire"] = race(6) + "until raceBook+96 2 > 2200 1\nuntil raceBook+96 2 < 2700 1\n"
+for i in (0, 5, 14):                                        # full power before the flag: nothing moves, whatever the engine, the wind or the handling
+    SCEN[f"race_flag_{NAMES[i]}"] = start(11, i, 0, 1, wx=4, assist=0) + RACE_UP.replace("raceT f > 0", "raceT f > -0.2") + \
+        "until ct+12 f > 0.95 1\nuntil fl+140 f < 13 1\nuntil fl+200 4 == 0 1\nuntil fl+68 f > -0.3 1\nuntil fl+68 f < 0.3 1\nshot flag\nwait 90\nuntil fl+68 f < -1 1\nuntil fl+200 4 == 0 1\n"
+SCEN["race_order"] = start(11, 1, 0, 1) + "until raceT f > 0 700\n" + pose(-804, 2564, 245, 90, 50) + "wait 60\nuntil passed 4 == 0 1\n" + \
+    pose(0, 0, 200, 262, 50) + "wait 60\nuntil passed 4 == 0 1\n" + pose(-1900, 700, 215, 200, 50) + "wait 60\nuntil passed 4 == 1 1\n" + \
+    pose(-804, 2564, 245, 90, 50) + "wait 60\nuntil passed 4 == 2 1\n"          # a hoop flown out of turn does not count
+SCEN["race_crash"] = start(11, 6, 0, 1) + "until raceT f > 0 700\n" + pose(-1900, 700, 140, 200, 90) + "hold UP\nuntil g_state 4 == 4 1800\nrel\nuntil fight+40 1 == 1 1\nwait 60\nshot result\nuntil raceBook+1 1 == 0 1\nuntil raceBook+96 2 == 0 1\nuntil result+4 4 == 0 1\n"
+# again from the pause menu; after that a flight in which the circuit is busy, as the racers have borrowed its memory
+SCEN["race_restart"] = start(11, 5, 0, 1) + RACE_UP + "wait 300\nrel\npress START\nuntil g_state 4 == 3 30\nwait 10\nshot pause\npress DOWN\npress DOWN\npress DOWN\npress A\nuntil armed 1 == 1 5\npress A\nuntil g_state 4 == 2 900\n" + \
+    "until raceT f < 0 1\nuntil passed 4 == 0 1\npress START\nwait 5\ntouch 128 175\nwait 5\ntouch 128 175\nuntil g_state 4 == 1 900\nwait 60\npoke setup 4 1\npoke setup+4 4 1\npress START\nuntil g_state 4 == 2 900\nwait 900\nshot circuit\nuntil fl+200 4 == 0 1\n"
 SCEN["no_card"] = "wait 60\nuntil saveFile 4 == 0 1\n" + MENU_ + "press X\nuntil page 4 == 7 5\nshot logbook\npress B\npress RIGHT\npress RIGHT\npress A\nuntil page 4 == 2 5\nshot options\npress B\npress B\nuntil g_state 4 == 0 200\nwait 60\n" + MENU_
 # how light it is, by the sun over Shobdon and the clocks in Britain: 0 dawn, 1 day, 2 dusk, 3 night
 for i, (when, light) in enumerate({"2026 12 27 6 0": 3, "2026 12 27 8 20": 0, "2026 12 27 12 0": 1, "2026 12 27 16 10": 2, "2026 12 27 17 30": 3, "2026 6 21 4 55": 0, "2026 6 21 20 30": 1, "2026 6 21 21 30": 2,
@@ -602,10 +715,28 @@ for i, (when, light) in enumerate({"2026 12 27 6 0": 3, "2026 12 27 8 20": 0, "2
     SCEN[f"clock_{i}"] = f"clock {when}\nwait 60\npoke setup+32 4 1\n{MENU_}wait 70\nuntil setup+16 4 == {light} 1\n"
 
 
+# ---- crashes: fire, or only dust without fuel or speed; a wreck never hangs in the air; and the next flight starts clean
+HIT, WRECK = "until fl+200 4 > 0 1800\nrel\n", "until fight+40 1 == %d 1\n"
+FALLEN = "until fl+168 f < 0.5 300\nuntil fl+168 f > -3 1\n"
+SCEN["crash_fire"] = start(0, 1, 0, 1) + pose(-1500, 900, 250, 90, 60) + "hold UP\n" + HIT + WRECK % 1 + "until npuff 4 > 12 5\nwait 12\nshot fireball\nwait 120\nuntil g_state 4 == 2 1\nshot burning\npeek dbgFps 4 fps\nuntil g_state 4 == 4 200\nwait 100\nuntil npuff 4 > 20 1\nshot result\n" + \
+    "press A\nuntil g_state 4 == 2 900\nuntil fight+40 1 == 0 1\nuntil npuff 4 == 0 1\nuntil fl+200 4 == 0 1\nuntil nrec 4 > 200 1\nwait 60\nshot again\n"
+SCEN["crash_cockpit"] = start(0, 1, 0, 1).replace("press X\npress X\n", "") + pose(-1500, 900, 150, 90, 60) + "hold UP\n" + HIT + "wait 20\nshot outside\n"
+SCEN["crash_skip"] = start(0, 1, 0, 1) + pose(-1500, 900, 250, 90, 60) + "hold UP\n" + HIT + "wait 20\npress A\nwait 30\nuntil g_state 4 == 2 1\nwait 30\npress A\nuntil g_state 4 == 4 10\n"     # not in the first second: that may still be the throttle
+SCEN["crash_glider"] = start(0, 3, 0, 1) + pose(-1500, 900, 250, 90, 35) + "hold UP\n" + HIT + WRECK % 2 + "wait 12\nshot dust\nuntil g_state 4 == 4 200\n"
+SCEN["crash_bump"] = start(0, 1, 0, 1) + pose(230, -215, 95.3, 0, 6.5) + "poke ct+12 f 0.5\nhold A\n" + HIT + WRECK % 2 + "wait 12\nshot bump\nuntil g_state 4 == 4 200\n"
+SCEN["crash_hangar"] = start(0, 1, 0, 1) + pose(230, -185, 101, 0, 45) + HIT + WRECK % 1 + "until fl+168 f > 3 1\n" + FALLEN + "wait 20\nshot below\n"
+SCEN["crash_tower"] = start(0, 11, 0, 1) + pose(11254, 21400, 100, 0, 120) + HIT + WRECK % 1 + "until fl+168 f > 20 1\nwait 20\nshot tower\n" + FALLEN + "wait 20\nshot below\n"
+SCEN["crash_jumbo"] = start(0, 10, 0, 1) + pose(-3000, 1500, 400, 90, 120) + "hold UP\n" + HIT + WRECK % 1 + "wait 20\nshot fireball\npeek dbgFps 4 fps\nuntil g_state 4 == 4 400\n"
+SCEN["crash_fight"] = start(5, 6, 0, 1) + "wait 60\n" + pose(-1500, 900, 250, 90, 90) + "hold UP\n" + HIT + WRECK % 1 + "wait 20\nshot fireball\nuntil g_state 4 == 4 400\n"
+SCEN["crash_shot"] = start(5, 6, 0, 1) + "wait 60\npoke fight+24 f 99\npoke fl+16 d 420\npoke fight+36 f 0.01\nuntil fight+40 1 == 1 1800\nuntil npuff 4 > 12 5\nwait 20\nshot parachute\n"
+SCEN["crash_aloft"] = start(0, 1, 0, 1) + pose(-1500, 900, 900, 90, 60) + "poke fl+72 f 200\nwait 5\n" + HIT + WRECK % 0 + "until g_state 4 == 4 200\n"      # overstressed up there: no ground, no fire
+
+
 def hud_boxes():
     """Text boxes that are on screen together must not share a character cell, or one hides part of the other."""
     import re
     src = open(ROOT + "/source/ui.c").read()
+    room = int(re.search(r"#define HTILES (\d+)", src)[1])
     names = re.search(r"HB_SPEED.*?HB_NAME", open(ROOT + "/source/ui.h").read(), re.S)[0].replace("\n", " ").split(",")
     names = [n.strip() for n in names][:-1]
     rows = [tuple(map(int, r)) for r in re.findall(r"\{(\d+), (\d+), (\d+), (\d+), (\d+)\}", src)]
@@ -620,7 +751,7 @@ def hud_boxes():
                 bad.append(f"{names[i]} covers {names[j]}")
             if t < T + W * H and T < t + w * h:
                 bad.append(f"{names[i]} and {names[j]} share tiles")
-        if t < mark + mw * mh and mark < t + w * h or t + w * h > 448:
+        if t < mark + mw * mh and mark < t + w * h or t + w * h > room:
             bad.append(f"{names[i]}: tiles")
     return len(rows), bad
 

@@ -70,6 +70,7 @@ void worldFrame(void);                  // start of frame: take in what the load
 void worldVBlank(bool hidden);          // upload finished pictures: right after the vblank, or any time if nothing is on show
 bool worldSettled(void);                // everything the last picture asked for is here
 void worldHurry(bool on);               // loading screen: let the loader have the processor first
+void worldStop(void);                   // the game is being left: nothing more is read from the card
 void worldShare(bool lend);             // give up half of the memory for scenery, for the wireless link and the others' aircraft; and take it back
 void worldRest(void);                   // give way to the loader for a moment (while hurrying)
 bool worldErrand(void (*what)(void));   // the loader does this between two reads, so that nobody else waits for the card; false: it still has another to do

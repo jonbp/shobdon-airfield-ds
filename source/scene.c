@@ -17,6 +17,7 @@ const SkyDef skies[NUM_SKY] = {
 static SkyDef under, over;                                  // the sky below and above a solid cloud layer
 const SkyDef *sky = &under;
 u16 lightLut[32], objTint;
+#define ONCE __attribute__((cold))                          // called once a frame at most: better small than fast, as every kilobyte counts (see the Makefile)
 Camera cam;
 int polyCount;
 Airfield *airfields;
@@ -69,7 +70,7 @@ static void *loadFile(const char *path, u32 *size)
     return p;
 }
 
-bool texturesInit(void)
+ONCE bool texturesInit(void)
 {
     u8 *d = loadFile("nitro:/gfx/textures.bin", NULL);
     if (!d) return false;
@@ -108,7 +109,7 @@ bool texturesInit(void)
     return at <= VRAM_L4;
 }
 
-bool sceneInit(void)
+ONCE bool sceneInit(void)
 {
     u8 *d = loadFile("nitro:/airfields.bin", NULL);
     if (!d) return false;
@@ -152,7 +153,7 @@ static u32 lampFog;                                         // POLY_FOG in poor 
 static int grey(u16 c) { return ((c & 31) * 5 + (c >> 5 & 31) * 9 + (c >> 10 & 31) * 2) >> 4; }
 static u16 shadeOf(int l, float k) { int v = (int)(l * k + 0.5f); return RGB15(CLAMP(v, 0, 31), CLAMP(v, 0, 31), CLAMP(v + (v > 2), 0, 31)); }
 
-void skySelect(int idx, int weather)
+ONCE void skySelect(int idx, int weather)
 {
     const Weather *w = &weathers[weather];
     under = over = skies[idx];
@@ -266,6 +267,7 @@ void cameraBegin(void)
     GFX_SPECULAR_EMISSION = 0;
 }
 
+void sceneSun(u16 colour) { GFX_LIGHT_COLOR = colour ? colour : view()->sun; }
 static inline void v3(int x, int y, int z) { GFX_VERTEX16 = (u16)x | (u32)y << 16; GFX_VERTEX16 = (u16)z; }
 
 
@@ -371,7 +373,7 @@ bool cloudNear(float x, float z, float *cx, float *cz, float *size)
     return best < 1e12f;
 }
 
-void weatherInit(int idx, float rh, float lowest)
+ONCE void weatherInit(int idx, float rh, float lowest)
 {
     memset(&wx, 0, sizeof wx);
     wx.w = &weathers[idx];
@@ -389,7 +391,7 @@ void weatherInit(int idx, float rh, float lowest)
 }
 bool aboveCloud(void) { return above; }
 
-void weatherStep(Flight *f, float dt)
+ONCE void weatherStep(Flight *f, float dt)
 {
     static float g1, g2, g3;
     static u32 rng = 1;
@@ -522,7 +524,7 @@ static void deckDraw(void)
 // ahead at speed and straight down when standing still.
 #define NDROP 110                                           // for each step of `rain`
 u32 sceneClock;
-void rainDraw(float vx, float vy, float vz)
+ONCE void rainDraw(float vx, float vy, float vz)
 {
     static s32 ox, oy, oz;                                  // how far the rain has moved, 20.12 m, free to wrap round
     static u32 last;
@@ -582,19 +584,18 @@ void cloudsDraw(void)
     cloudColours(&cT, &cB);
     float fx = FX2F(cam.pos.x), fz = FX2F(cam.pos.z), fy = FX2F(cam.pos.y);
     int ci = (int)floorf((fx - wx.driftX) / CELL), cj = (int)floorf((fz - wx.driftZ) / CELL);
-    // horizontal right vector, metres -> GL units (/16) in 20.12 = *256
-    int n = 0, ox = CELL / 2 + (int)(wx.driftX - fx), oz = CELL / 2 + (int)(wx.driftZ - fz);
+    int n = 0, ey = (int)(CLOUD_BASE - fy), ox = CELL / 2 + (int)(wx.driftX - fx), oz = CELL / 2 + (int)(wx.driftZ - fz);
     for (int j = cj - 4; j <= cj + 4; j++) {
         for (int i = ci - 4; i <= ci + 4 && n < 24; i++) {
             int ex = i * CELL + ox, ez = j * CELL + oz;     // the middle of the cell; the cloud is within 1103 m of it, and at most 981 m in size
-            int ahead = -(ex * cam.b[0] + ez * cam.b[2]) >> 12, off = (ex * cam.r[0] + ez * cam.r[2]) >> 12;
+            int ahead = -(ex * cam.b[0] + ey * cam.b[1] + ez * cam.b[2]) >> 12, off = (ex * cam.r[0] + ey * cam.r[1] + ez * cam.r[2]) >> 12;
             if (ahead < -2100 || (off < 0 ? -off : off) > (ahead * 3 >> 2) + 3420) continue;      // surely out of the picture
             float x, z, s;
             if (!cloudAt(i, j, &x, &z, &s)) continue;
             float dx = x - fx, dz = z - fz;
-            float depth = -(dx * cam.b[0] + dz * cam.b[2]) * (1.0f / 4096);
+            float depth = -(dx * cam.b[0] + ey * cam.b[1] + dz * cam.b[2]) * (1.0f / 4096);
             if (depth < -s) continue;
-            float side = (dx * cam.r[0] + dz * cam.r[2]) * (1.0f / 4096);
+            float side = (dx * cam.r[0] + ey * cam.r[1] + dz * cam.r[2]) * (1.0f / 4096);
             if ((side < 0 ? -side : side) > depth * 0.75f + s * 1.5f) continue;
             // The picture of the cloud melts away as the camera reaches its edge, where the haze takes over; and far away
             // it fades in instead of appearing.
@@ -609,7 +610,8 @@ void cloudsDraw(void)
             MATRIX_TRANSLATE = (s32)(dx * 256); MATRIX_TRANSLATE = (s32)((CLOUD_BASE - fy) * 256); MATRIX_TRANSLATE = (s32)(dz * 256);
             s32 sc = (s32)(s * 256);
             MATRIX_SCALE = sc; MATRIX_SCALE = sc; MATRIX_SCALE = sc;
-            int rx = cam.r[0], rz = cam.r[2];
+            float l = 4096 / (fSqrt(dx * dx + dz * dz) + 1);        // it faces us, whichever way we look or bank
+            int rx = (int)(-dz * l), rz = (int)(dx * l);
             GFX_BEGIN = GL_QUADS;
             for (int q = 0; q < 2; q++) {                   // a big puff and a smaller one offset to the side
                 int w = q ? 2600 : 4096, ox = q ? ((cellHash(i, j) >> 9 & 1) ? 3300 : -3300) : 0, y0 = q ? -250 : -500, y1 = q ? 2100 : 3300;
@@ -629,7 +631,7 @@ void cloudsDraw(void)
 }
 
 // ---------------------------------------------------------------- beyond the map
-void worldEdgeDraw(void)
+ONCE void worldEdgeDraw(void)
 {
     const int far = 24576, step = 4096;
     int m[2] = {cam.mx, cam.mz};
@@ -705,6 +707,8 @@ void nightLights(void)
 }
 
 // ---------------------------------------------------------------- airfields
+#pragma GCC push_options
+#pragma GCC optimize("O2")                                 // (the rest of this file is built for size)
 float runwayHeading(const Runway *r)
 {
     float h = fAtan2(r->bx - r->ax, -(r->bz - r->az));
@@ -1023,7 +1027,7 @@ static void windsock(int x, int y, int z)
     int h = 7 * 32;
     GFX_BEGIN = GL_QUADS;
     GFX_COLOR = mulColour(objTint, RGB15(28, 28, 28));
-    int rx = cam.r[0] >> 9, rz = cam.r[2] >> 9;
+    int rx = cam.side[0] >> 9, rz = cam.side[2] >> 9;
     v3(x - rx, y + h, z - rz); v3(x - rx, y, z - rz); v3(x + rx, y, z + rz); v3(x + rx, y + h, z + rz);
     v3(x - rx * 14, y + h + 6, z - rz * 14); v3(x - rx * 14, y + h, z - rz * 14); v3(x + rx * 14, y + h, z + rz * 14); v3(x + rx * 14, y + h + 6, z + rz * 14);     // the crossbar with its lamps
     float s = wx.w ? wx.w->windKt / 22.0f : 0;
@@ -1247,6 +1251,7 @@ void airfieldsDraw(void)
     }
 }
 
+#pragma GCC pop_options
 bool obstacleHit(float x, float y, float z, float rad)
 {
     int ix = (int)(x + WORLD_HALF), iz = (int)(z + WORLD_HALF);
@@ -1291,7 +1296,7 @@ bool obstacleHit(float x, float y, float z, float rad)
     return false;
 }
 
-int airfieldHangars(const Airfield *a, fvec *at, int max)
+ONCE int airfieldHangars(const Airfield *a, fvec *at, int max)
 {
     int n = 0;
     s32 last = 1 << 30;
@@ -1314,7 +1319,7 @@ int airfieldHangars(const Airfield *a, fvec *at, int max)
 }
 
 // ---------------------------------------------------------------- aircraft
-static void loadModelMatrix(float x, float y, float z, fvec r, fvec u, fvec f)
+void loadModelMatrix(float x, float y, float z, fvec r, fvec u, fvec f)
 {
     MATRIX_TRANSLATE = (s32)((x - FX2F(cam.pos.x)) * 256); MATRIX_TRANSLATE = (s32)((y - FX2F(cam.pos.y)) * 256);
     MATRIX_TRANSLATE = (s32)((z - FX2F(cam.pos.z)) * 256);
@@ -1360,7 +1365,7 @@ void modelDraw(int model, float x, float y, float z, float hdg)
     MATRIX_POP = 1;
 }
 
-void landmarkDraw(int model, float x, float y, float z, float heading)
+ONCE void landmarkDraw(int model, float x, float y, float z, float heading)
 {
     float s = fSin(heading), c = fCos(heading);
     MATRIX_PUSH = 0;
@@ -1373,19 +1378,25 @@ void landmarkDraw(int model, float x, float y, float z, float heading)
     MATRIX_POP = 1;
 }
 
-void foeDraw(int model, float x, float y, float z, fvec r, fvec u, fvec f, bool props)
+void foeDraw(int model, float x, float y, float z, fvec r, fvec u, fvec f, bool props, int alpha)
 {
+    bool craft = model < 0;
+    if (craft && craftIn != -1 - model) return;
+    const ModelHdr *h = craft ? &craftHdr[craftIn * 2] : &models[model];
     MATRIX_PUSH = 0;
     loadModelMatrix(x, y, z, r, u, f);
     GFX_TEX_FORMAT = 0;
-    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_BACK | POLY_FOG | POLY_FORMAT_LIGHT0 | POLY_ID(9));      // fades in the haze, and hides in clouds
-    glCallList((u32 *)((u8 *)modelData + models[model].ofs));
-    polyCount += models[model].faces * 6 / 10;
-    if (props) {
+    glPolyFmt(POLY_ALPHA(alpha) | POLY_CULL_BACK | POLY_FOG | POLY_FORMAT_LIGHT0 | POLY_ID(alpha < 31 ? 27 : 9));      // fades in the haze, and hides in clouds
+    int big = craft ? h[1].scale : 1;                       // (wheels up)
+    if (big > 1) { MATRIX_PUSH = 0; for (int k = 0; k < 3; k++) MATRIX_SCALE = inttof32(big); }
+    glCallList(craft ? (u32 *)(craftData + h[0].len) : (u32 *)((u8 *)modelData + h->ofs));
+    if (big > 1) MATRIX_POP = 1;
+    polyCount += h[craft].faces * 6 / 10;
+    if (props && !craft) {
         glPolyFmt(POLY_ALPHA(8) | POLY_CULL_NONE | POLY_FOG | POLY_ID(31));
         GFX_COLOR = RGB15(20, 20, 22);
         GFX_BEGIN = GL_TRIANGLES;
-        int R = models[model].propR, py = models[model].propY, pz = models[model].propZ;
+        int R = h->propR, py = h->propY, pz = h->propZ;
         for (int e = model == 11 || model == 15 ? -1 : 0; e <= 1; e += 2) {
             int px = e * 2816;                              // the bomber has one on each wing
             for (int i = 0; i < 6; i++) {
@@ -1399,7 +1410,7 @@ void foeDraw(int model, float x, float y, float z, fvec r, fvec u, fvec f, bool 
 
 // The other players' aircraft.  Those that are not in `models` each get memory of their own while the link is open.
 static struct { u8 *data; u8 ac; bool failed; } heldCraft[4];
-bool craftHold(int slot, int ac)
+ONCE bool craftHold(int slot, int ac)
 {
     if (ac < AC_CITATION) return true;
     if (heldCraft[slot].ac == ac) return !heldCraft[slot].failed;
@@ -1420,7 +1431,7 @@ void craftDrop(void)
     memset(heldCraft, 0, sizeof heldCraft);
 }
 
-void shipDraw(int slot, int ac, bool up, float x, float y, float z, fvec r, fvec u, fvec f, bool props, float ground)
+ONCE void shipDraw(int slot, int ac, bool up, float x, float y, float z, fvec r, fvec u, fvec f, bool props, float ground)
 {
     bool ours = ac >= AC_CITATION && heldCraft[slot].ac == ac && !heldCraft[slot].failed;
     int m = ac >= AC_CITATION ? AC_CESSNA : ac == AC_SPITFIRE && up ? 7 : ac;        // (no memory for it: better a Cessna than nothing)
@@ -1472,7 +1483,7 @@ void shipDraw(int slot, int ac, bool up, float x, float y, float z, fvec r, fvec
     if (low) projection(64);
 }
 
-void airmanDraw(int part, float x, float y, float z, fvec r, fvec u, fvec f, float wide, float tall)
+ONCE void airmanDraw(int part, float x, float y, float z, fvec r, fvec u, fvec f, float wide, float tall)
 {
     MATRIX_PUSH = 0;
     loadModelMatrix(x, y, z, r, u, f);
@@ -1523,7 +1534,7 @@ static void burners(const Flight *f)
         }
 }
 
-void aircraftDraw(const Flight *f, int type, bool shadow)
+ONCE void aircraftDraw(const Flight *f, int type, bool shadow)
 {
     const Aircraft *a = f->ac;
     bool low = f->agl < 160;
@@ -1597,7 +1608,7 @@ void aircraftDraw(const Flight *f, int type, bool shadow)
     if (low) projection(64);
 }
 
-void gateDraw(float x, float y, float z, float hdg, float radius, bool active)
+ONCE void gateDraw(float x, float y, float z, float hdg, float radius, bool active)
 {
     MATRIX_PUSH = 0;
     fvec f = {fSin(hdg), 0, -fCos(hdg)}, r = {-f.z, 0, f.x}, u = {0, 1, 0};
@@ -1630,7 +1641,7 @@ static void hudLine(fvec c, fvec a, float a0, float a1, fvec b, float w)      //
     }
     polyCount++;
 }
-void headupDraw(const Flight *f)
+ONCE void headupDraw(const Flight *f)
 {
     if (!f->ac->agile) return;
     const float P = 1 / 183.0f, T = 0.45f / 183;            // a pixel, and half the thickness of a line
@@ -1673,7 +1684,7 @@ void headupDraw(const Flight *f)
     MATRIX_POP = 1;
 }
 
-void winchDraw(const Flight *f)
+ONCE void winchDraw(const Flight *f)
 {
     MATRIX_PUSH = 0;
     MATRIX_TRANSLATE = (s32)(((float)f->x - FX2F(cam.pos.x)) * 256); MATRIX_TRANSLATE = (s32)(((float)f->y - 0.5f - FX2F(cam.pos.y)) * 256);

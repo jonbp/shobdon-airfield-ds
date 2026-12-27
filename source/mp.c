@@ -228,7 +228,7 @@ void mpLanded(const Airfield *a, int points)
 {
     netSend(EV_LANDED, netMe, (u8)(a - airfields), points, 0, 0);
 }
-void mpCrashed(void) { netSend(EV_CRASHED, netMe, 0, 0, 0, 0); }
+void mpCrashed(void) { netSend(EV_CRASHED, netMe, fight.wreck, 0, 0, 0); }
 
 static void event(const NetEvent *e)
 {
@@ -256,7 +256,11 @@ static void event(const NetEvent *e)
         snprintf(b, sizeof b, "*%s* has landed at %s: %d out of 100", mpName(w), airfields[e->a].name, e->b);
         mpText(b, 0);
         break;
-    case EV_CRASHED: snprintf(b, sizeof b, "*%s* has crashed, but is unhurt", mpName(w)); mpText(b, 0); break;
+    case EV_CRASHED:
+        if (e->a == WRECK_FIRE && w < NET_PLAYERS) combatBlast((fvec){ship[w].x, ship[w].y + 2, ship[w].z}, 1.8f);
+        snprintf(b, sizeof b, "*%s* has crashed, but is unhurt", mpName(w));
+        mpText(b, 0);
+        break;
     }
 }
 

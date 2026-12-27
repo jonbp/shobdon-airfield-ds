@@ -25,10 +25,12 @@
 //   clock Y M D H MIN    set the console's clock; on the first line, it is right before the game starts
 //   echo TEXT
 //   sync NAME            run on until every linked console has reached the sync of the same name (or its script has ended)
+//   where                print where each of the two processors is in its program
 //   off                  switch this console off for good: its players see it vanish from the air
 // Autopilot (presses real buttons; reads the game's Flight structure; expects Easy handling):
 //   takeoff VR HDG MAXFRAMES            VR in m/s, HDG in degrees
 //   goto X Z ALT RADIUS SPEED MAXFRAMES metres and m/s
+//   race FRAMES [BANK] [LAST]            flies the King's Cup from the air to the finish, or to turning point LAST (see racePilot)
 //   fight MAXFRAMES [LAG]               flies the Dogfight mission until it is over; LAG = frames between decisions (default 7)
 //   land AX AZ BX BZ ELEV VAPP MAXFRAMES  land on the runway starting at A, ending at B
 #include <chrono>
@@ -467,7 +469,10 @@ static void fightPilot(std::stringstream& ss)
     auto I = [&](int o) { return (int)readMem(f + o, "4"); };
     auto A = [&](int i) { return (float)(int)readMem(aim + i * 4, "4") / (i < 3 ? 4096.0f : 1.0f); };
     u32 k = 0;
-    int assist = (int)readMem(addrOf("setup") + 24, "4");
+    int assist = (int)readMem(addrOf("setup") + 24, "4"), type = (int)readMem(addrOf("setup") + 4, "4");
+    bool big = (int)readMem(addrOf("setup"), "4") == 12;
+    int away = 0;
+    bool heavy = type >= 8 && type <= 10;                   // airliners: wide turns, well above the ground, and missiles from far away
     State s = readState();
     for (; n < maxf; n++) {
         s = readState();
@@ -486,8 +491,10 @@ static void fightPilot(std::stringstream& ss)
             wx = s.fx * z + rx * x + ux * y; up = s.fy * z + ry * x + uy * y;
             float wz = s.fz * z + rz * x + uz * y;
             if (range < 0) { wx = s.fx; wz = s.fz; up = std::max(-0.2f, std::min(0.2f, (float)(850 - s.y) * 0.002f)); }
-            if (s.agl < 170) up = std::max(up, 0.25f);
-            float err = wrap(atan2f(wx, -wz) * 57.3f - s.hdg) - 9.81f * tanf(std::max(-75.0f, std::min(75.0f, s.bank)) / 57.3f) / std::max(50.0f, s.gs) * 57.3f * 0.45f, top = assist == 2 ? 85 : 66, want = std::max(-top, std::min(top, err * (fabsf(err) < 4 ? 2.0f : 4.0f))), dp = up - s.fy;
+            if (s.agl < (heavy ? 450 : 170)) up = std::max(up, 0.25f);
+            if (big && away <= 0 && ((int)readMem(addrOf("looming"), "1") || (range > 0 && range < (heavy ? 1500 : s.gs > 65 ? 480 : 300)))) away = heavy ? 1500 : 420;                                  // the airship is very big: turn off in good time, and come back
+            if (away > 0) { away -= lag; float t = wx; wx = -wz; wz = t; if (away < (heavy ? 900 : 240)) { wx = s.fx; wz = s.fz; } up = 0.1f; range = -1; }
+            float err = wrap(atan2f(wx, -wz) * 57.3f - s.hdg) - 9.81f * tanf(std::max(-75.0f, std::min(75.0f, s.bank)) / 57.3f) / std::max(50.0f, s.gs) * 57.3f * 0.45f, top = heavy ? 45 : assist == 2 ? 85 : 66, want = std::max(-top, std::min(top, err * (fabsf(err) < 4 ? 2.0f : 4.0f))), dp = up - s.fy;
             float bk = s.bank + (assist == 2 ? 0 : (float)readMem(fl + 80, "f") * 57.3f * 0.45f);      // where the roll is taking it
             if (bk < want - 5) k |= 1 << 4; else if (bk > want + 5) k |= 1 << 5;
             if (fabsf(err) < 6) { if (err > 1) k |= 1 << 8; else if (err < -1) k |= 1 << 9; }
@@ -497,7 +504,9 @@ static void fightPilot(std::stringstream& ss)
                 if (readMem(fl + 144, "f") > 0.24f) wq = std::min(wq, q - 0.1f);
                 if (q < wq - 0.03f) k |= 1 << 7; else if (q > wq + 0.05f) k |= 1 << 6;
             }
-            if (range > 0 && range < 620 && z > 0.9965f) k |= 1;
+            int arm = (int)readMem(addrOf("own") + (int)readMem(addrOf("at_"), "1"), "1");
+            if (arm == 4 || arm == 5) { if (range > 0 && range < 2100 && z > 0.92f && (n / lag & 1)) k |= 1; }        // homing, swarm: any direction will do, but every shot is a press of its own
+            else if (range > 0 && range < (big ? 780 : 620) && z > (big ? 0.99f : 0.9965f)) k |= 1;
             if (getenv("TRACE") && n % (lag * 6) == 0)
                 say("  %5.1f s range %5.0f aim %.2f %.2f %.2f err %4.0f bank %4.0f want %4.0f up %.2f nose %.2f hold %.2f agl %4.0f %3.0f kt keys %03x\n", n / 60.0, range, x, y, z, err, s.bank, want, up, s.fy, s.hold, s.agl, s.ias * 1.944f, k);
         }
@@ -512,6 +521,41 @@ static void fightPilot(std::stringstream& ss)
     say("[%ld] fight: %s after %d s, down %d of %d, damage %.0f%%, rounds %d, hits %d, crash %d\n", frames, s.state == 4 && !s.crash ? "WON" : s.state == 2 && !s.crash ? "UNFINISHED" : "LOST", n / 60, I(0), I(4),
            readMem(f + 24, "f"), I(16), I(20), s.crash);
     (void)shotAtMe;
+}
+
+// Somebody who has flown the King's Cup before: full power, steep turns, and straight for the next turning point.
+//   race FRAMES [BANK] [LAST]    from the air to the finish, or to turning point LAST; BANK 0: the usual.  Not on Some help: nobody has taught it that
+static void racePilot(std::stringstream& ss)
+{
+    int maxf = 0, last = 8, n = 0, was = -1, since = 0;
+    bool wide = false;
+    float top = 0;
+    ss >> maxf; if (!(ss >> top)) top = 0; else if (!(ss >> last)) last = 8;
+    bool usual = top <= 0;
+    u32 passed = addrOf("passed"), course = addrOf("raceCourse");
+    State s = readState();
+    float ground = readMem(addrOf("field0"), "f");
+    bool easy = (int)readMem(addrOf("setup") + 24, "4") == 2;
+    for (; n < maxf; n++) {
+        s = readState();
+        if (usual) top = s.ias > 90 ? 74 : 62;
+        int i = (int)readMem(passed, "4");
+        if (i != was) { was = i; since = n; say("[%ld]   turning point %d at %.1f s, place %d, %.0f kt\n", frames, i, readMem(addrOf("raceT"), "f"), (int)readMem(addrOf("rank"), "4"), s.ias * 1.944f); }
+        if (i >= last || s.crash || s.state != 2 || n - since > 90 * 60) break;      // (lost)
+        float x = readMem(course + i * 16, "f"), z = readMem(course + i * 16 + 4, "f"), ft = readMem(course + i * 16 + 8, "f");
+        float dx = x - (float)s.x, dz = z - (float)s.z, d = hypotf(dx, dz), want = atan2f(dx, -dz) * 57.3f, err = wrap(want - s.hdg);
+        float R = s.gs * s.gs / (9.81f * tanf(top / 57.3f)) * 1.15f, side = err < 0 ? -1 : 1, h = s.hdg / 57.3f;
+        float cx = cosf(h) * R * side, cz = sinf(h) * R * side;     // the middle of the tightest turn towards it
+        float room = hypotf(dx - cx, dz - cz);
+        wide = room < (wide ? R * 1.25f : R - 150);         // it is inside: straight on for now
+        want = wide ? s.hdg : s.hdg + std::max(-170.0f, std::min(170.0f, err * 3));       // as steep as it takes, not a long lazy curve
+        if (getenv("TRACE") && n % 60 == 0) say("  %3d s to %d: d %.0f err %.0f bank %.0f %.0f kt agl %.0f%s\n", n / 60, i, d, err, s.bank, s.ias * 1.944f, s.agl, wide ? " wide" : "");
+        float vs = std::max(-6.0f, std::min(8.0f, (ground + ft * 0.3048f - (float)s.y) * 0.2f));
+        nds->SetKeyMask(0xFFF & ~((easy ? pilot : byHand)(s, want, vs, 999, top) & ~2u));
+        frame();
+    }
+    nds->SetKeyMask(0xFFF);
+    say("[%ld] race: %s after %d frames  pos %.0f,%.0f agl %.0f crash %d\n", frames, was >= last && !s.crash ? "OK" : "FAILED", n, s.x, s.z, s.agl, s.crash);
 }
 
 static void apilot(const std::string& cmd, std::stringstream& ss)
@@ -684,6 +728,7 @@ static void console(int id, Rom rom, const char* elf, std::string script, bool j
         }
         else if (cmd == "takeoff" || cmd == "goto" || cmd == "land") apilot(cmd, ss);
         else if (cmd == "fight") fightPilot(ss);
+        else if (cmd == "race") racePilot(ss);
         else if (cmd == "shot") {
             ss >> a;
             if (fast) { drawing = true; frame(); frame(); frame(); }
@@ -770,6 +815,7 @@ static void console(int id, Rom rom, const char* elf, std::string script, bool j
             while (!all()) frame();
         }
         else if (cmd == "clock") { int y, mo, d, h, mi; ss >> y >> mo >> d >> h >> mi; nds->RTC.SetDateTime(y, mo, d, h, mi, 0); }
+        else if (cmd == "where") say("[%ld] ARM9 at %08X, ARM7 at %08X\n", frames, nds->ARM9.R[15], nds->ARM7.R[15]);
         else if (cmd == "off") break;
         else if (cmd == "echo") say("[%ld]%s\n", frames, line.substr(4).c_str());
         else { fprintf(stderr, "bad command %s\n", cmd.c_str()); exit(2); }

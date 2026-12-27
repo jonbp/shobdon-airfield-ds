@@ -58,6 +58,7 @@ float flightBank(const Flight *f) { return fAtan2(-f->right.y, f->up.y); }
 void flightStep(Flight *f, const Controls *c, float dt)
 {
     const Aircraft *a = f->ac;
+    const float mass = a->mass + f->load;
     if (f->crash) return;
 
     // --- slow systems
@@ -181,7 +182,7 @@ void flightStep(Flight *f, const Controls *c, float dt)
         pit = ((target - pitch) * 8.0f - f->q * (1.5f + a->damp)) * CL(q2, 0.12f, 1.0f) + f->easyI * CL(q2, 0.25f, 1.0f) + (nz - 1) * 0.35f * CL(q2, 0.2f, 1);
         if (steep) {                                                    // fly the lift the turn needs, plus what corrects the attitude
             float n = CL(nz * (1 + (target - pitch) * V * 0.16f), -1, 5.5f);
-            float aw = CL((n * a->mass * G / (qS + 1) - a->cl0) / a->cla, -0.1f, hi);
+            float aw = CL((n * mass * G / (qS + 1) - a->cl0) / a->cla, -0.1f, hi);
             pit = 0.02f + (-a->cma / a->cmde) * (aw - 0.02f) + ((aw - alpha) * 2.0f - (f->q - (n - f->up.y) * G / (V + 1)) * 0.36f) * CL(9600 / (V2 + 1), 0.3f, 2.5f);
         }
         if (alpha > hi) pit -= (alpha - hi) * 20;
@@ -242,7 +243,7 @@ void flightStep(Flight *f, const Controls *c, float dt)
     if (real) realMoments(f, cl, sep, b2v, qSb, &Mr, &Mp, &My);
 
     // --- world force
-    fvec F = {0, -a->mass * G, 0};
+    fvec F = {0, -mass * G, 0};
     addScaled(&F, f->fwd, Fx);
     addScaled(&F, f->up, Fu);
     addScaled(&F, f->right, Fy);
@@ -342,7 +343,7 @@ void flightStep(Flight *f, const Controls *c, float dt)
     }
 
     // --- integrate (semi-implicit Euler)
-    float im = 1.0f / a->mass;
+    float im = 1.0f / mass;
     float ax = F.x * im, ay = F.y * im, az = F.z * im;
     fvec sf = {ax, ay + G, az};
     float gl = dot(sf, f->up) / G;

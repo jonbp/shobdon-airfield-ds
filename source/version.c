@@ -16,3 +16,6 @@ const char buildDate[] = __DATE__;                          // "Dec  4 2026"
 const char buildId[] = BUILD_ID;                            // the git tag or commit
 const char buildTools[] = "BlocksDS " BLOCKSDS_VERSION ", libnds " STR(_LIBNDS_MAJOR_) "." STR(_LIBNDS_MINOR_) "." STR(_LIBNDS_PATCH_);
 const char buildCompiler[] = "GCC " __VERSION__;
+
+// The C library's own reads a time zone from the environment, with all of scanf: 5 KB for something a DS does not have.
+void tzset(void) {}
