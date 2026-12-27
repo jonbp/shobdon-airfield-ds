@@ -22,6 +22,8 @@ All notable changes to Shobdon Airfield DS are listed here. The format is based 
 - *Realistic* handling is rebuilt: the aircraft keeps its trimmed speed with the stick released, each type rolls at a believable rate,
   full rudder gives a sideslip instead of a tumble, and a stall with rudder can turn into a spin
 - *Realistic*: the A320 and the Typhoon fly by wire, with limits on angle of attack and g, and on bank in the A320
+- The way to the next hoop, runway or raider is marked at the edge of the screen, with the degrees to turn, instead of by a small
+  arrow next to its name. In view, airfields get a marker too
 - The Chipmunk swings to the right on take-off, as its engine turns the other way; the Pitts pulls less to the side, and the ASK 21's
   nose swings less against its ailerons
 

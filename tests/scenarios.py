@@ -445,8 +445,8 @@ def hud_boxes():
     src = open(ROOT + "/source/ui.c").read()
     names = re.search(r"HB_SPEED.*?HB_NAME", open(ROOT + "/source/ui.h").read(), re.S)[0].replace("\n", " ").split(",")
     names = [n.strip() for n in names][:-1]
-    rows = [tuple(map(int, r)) for r in re.findall(r"\{(\d+), (\d+), (\d+), (\d+), (\d+)\}", src)][:len(names)]
-    mark, bad = int(re.search(r"#define MARK_TILE (\d+)", src)[1]), []
+    rows = [tuple(map(int, r)) for r in re.findall(r"\{(\d+), (\d+), (\d+), (\d+), (\d+)\}", src)]
+    (_, _, mw, mh, mark), rows, bad = rows[-1], rows[:len(names)], []       # the marker moves about, and gives way to the others
     apart = ("HB_KEYS", "HB_MSG", "HB_RADIO")               # what Y does stands in for the other two, which keysBox() hides
     for i, (x, y, w, h, t) in enumerate(rows):
         for j in range(i):
@@ -457,7 +457,7 @@ def hud_boxes():
                 bad.append(f"{names[i]} covers {names[j]}")
             if t < T + W * H and T < t + w * h:
                 bad.append(f"{names[i]} and {names[j]} share tiles")
-        if t < mark + 12 and mark < t + w * h or t + w * h > 448:
+        if t < mark + mw * mh and mark < t + w * h or t + w * h > 448:
             bad.append(f"{names[i]}: tiles")
     return len(rows), bad
 

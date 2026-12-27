@@ -228,7 +228,7 @@ static int chooseTip(char *b, int n)                        // returns the tone;
         return 0;
     }
     static const char *const once[4] = {"*SELECT* swaps the instruments for a map.", "*X* changes the view.",
-                                        "The arrow at the top points to the nearest airfield.", "To land, come down near an airfield. Tips will help."};
+                                        "The arrow at the edge of the screen points to the nearest airfield.", "To land, come down near an airfield. Tips will help."};
     for (int i = 0; i < 4; i++) if (intro[i] < 6) { intro[i] += 8 / 60.0f; SAY(0, "%s", once[i]); }
     return 0;
 }

@@ -740,8 +740,8 @@ static const char *landingAdvice(char *b, int n)            // the thing that co
 {
     const Result *r = &result;
     if (r->gearUp) return "Next time, hold *Y* and press *Right* to lower the gear before you land.";
-    if (!r->onRunway) return "To score more, land on a runway. The arrow at the top points to the nearest one.";
-    if (r->hoops && r->gates < r->hoops) { snprintf(b, n, "You missed %d of the %d hoops. The arrow at the top points to the next one.", r->hoops - r->gates, r->hoops); return b; }
+    if (!r->onRunway) return "To score more, land on a runway. The arrow at the edge of the screen shows the way.";
+    if (r->hoops && r->gates < r->hoops) { snprintf(b, n, "You missed %d of the %d hoops. The arrow at the edge shows the way to the next.", r->hoops - r->gates, r->hoops); return b; }
     int sink = CLAMP((r->sinkFpm - 90) / 8, 0, 50), off = CLAMP(r->offCentre * 4, 0, 30), zone = r->fromThreshold > 0 && r->fromThreshold < TOUCH_ZONE ? 0 : 12, hop = r->bounces * 6;
     if (r->points >= 85) return setup.assist == 2 ? "Ready for more? Try a crosswind, or set Handling to Some help." : "Ready for more? Try a crosswind, or a trickier aircraft.";
     if (hop >= sink && hop >= off && hop >= zone) return "It bounced. Keep the nose up after the wheels touch and let the speed drop.";

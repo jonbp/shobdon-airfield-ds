@@ -274,16 +274,14 @@ void uiButton(int x, int y, int w, int h, const char *s, bool hot)
 // ---------------------------------------------------------------- top-screen boxes
 #define HTILES 448                                          // everything between the picture and the map
 // Boxes that can show at the same time must not share a cell: there is one map, and even the empty part of a box hides what is under it.
-static const struct { u8 x, y, w, h; u16 tile; } hbox[HB_COUNT] = {     // in 8 px cells
-    {0, 0, 9, 3, 1}, {9, 0, 3, 3, 28}, {12, 0, 6, 3, 37}, {18, 0, 5, 3, 55}, {23, 0, 9, 3, 70}, {0, 3, 32, 2, 97}, {0, 5, 10, 5, 161}, {10, 7, 12, 3, 211}, {1, 20, 30, 4, 247}, {4, 17, 23, 3, 367},
+static struct { u8 x, y, w, h; u16 tile; } hbox[HB_COUNT] = {           // in 8 px cells
+    {0, 0, 9, 3, 1}, {9, 0, 3, 3, 28}, {12, 0, 6, 3, 37}, {18, 0, 5, 3, 55}, {23, 0, 9, 3, 70}, {0, 3, 32, 2, 97}, {0, 5, 10, 2, 161}, {10, 7, 12, 3, 211}, {1, 20, 30, 4, 247}, {4, 17, 23, 3, 367},
     {3, 17, 26, 7, 247},                                    // what Y does: it stands in for the message and the radio, and has their tiles
-    {2, 0, 28, 6, 1}, {4, 21, 24, 3, 169}};                 // the menu's boxes reuse the flight tiles
-#define MARK_TILE 436                                       // 4 x 3 tiles for the moving marker
+    {2, 0, 28, 6, 1}, {4, 21, 24, 3, 169},                  // the menu's boxes reuse the flight tiles
+    {0, 3, 5, 4, 181}};                                     // the marker, which moves about: it gives way to all the others
 static u32 htile[HTILES][8];                                // 4bpp tiles, copied to VRAM when dirty
 static char hkey[HB_COUNT][100];
 static bool hshown[HB_COUNT], hdirty[HB_COUNT];
-static bool markDirty;
-static int markX = -1, markY;
 static int hb;                                              // box being drawn
 
 bool hudBegin(int box, const char *key)
@@ -300,7 +298,6 @@ void hudHide(int box) { if (hshown[box]) { hshown[box] = false; hmapDirty = true
 void hudClear(void)
 {
     for (int i = 0; i < HB_COUNT; i++) hudHide(i);
-    if (markX >= 0) { markX = -1; hmapDirty = true; }
 }
 
 // Sets up to 25 pixels of one row; tiles w across from tile t, clipped to w x h cells.
@@ -407,21 +404,31 @@ void hudArrow(int x, int y, int dir, int ink)               // drawn for up and 
     }
 }
 
-void hudMarker(int x, int y)
+void hudMark(int kind, int x, int y, const char *s)
 {
-    if (x < 8 || x > 247 || y < 50 || y > 152) x = -1;     // stays out of the fixed boxes
-    if (x == markX && y == markY) return;
-    markX = x; markY = y;
-    hmapDirty = true;
-    if (x < 0) return;
-    markDirty = true;
-    memset(htile[MARK_TILE], 0, 12 * 32);
-    int px = (x - 7) & 7, py = (y - 9) & 7;
-    for (int j = 0; j < 9; j++) {
-        int half = 7 - j;
-        if (half >= 0) bitsRow(MARK_TILE, 4, 3, px + 7 - half, py + j, (2u << (2 * half)) - 1, H_EDGE);
-        if (j && half > 1) bitsRow(MARK_TILE, 4, 3, px + 9 - half, py + j, (2u << (2 * half - 4)) - 1, H_AMBER);
+    char k[40];
+    if (kind == MARK_NONE) { hudHide(HB_MARK); return; }
+    snprintf(k, sizeof k, "%d %d %d %s", kind, x, y, s);
+    int cx = CLAMP((kind == MARK_LEFT ? 0 : kind == MARK_RIGHT ? 216 : x - 8) >> 3, 0, 27), cy = CLAMP((y - 10) >> 3, 3, 20);
+    if (!hudBegin(HB_MARK, k)) return;
+    if (cx != hbox[HB_MARK].x || cy != hbox[HB_MARK].y) { hbox[HB_MARK].x = cx; hbox[HB_MARK].y = cy; hmapDirty = true; }
+    if (kind < MARK_LEFT) {
+        int d = kind == MARK_UP ? 1 : -1;
+        for (int j = 0; j < 9; j++) {                       // grows from the tip at y
+            int half = j - 1;
+            if (half >= 0) hudRect(x - half, y + d * j, half * 2 + 1, 1, H_EDGE);
+            if (half > 1 && j < 8) hudRect(x - half + 2, y + d * j, half * 2 - 3, 1, H_AMBER);
+        }
+        return;
     }
+    int w = uiWidth(s) + 5, l = kind == MARK_LEFT;
+    hudRect(l ? 9 : 247 - w, y - 6, w, 13, H_PANEL);
+    for (int j = -8; j <= 8; j++) {
+        int n = 10 - abs(j), m = 8 - abs(j);
+        hudRect(l ? 10 - n : 246, y + j, n, 1, H_EDGE);
+        if (m > 1) hudRect(l ? 9 - m + 1 : 246, y + j, m - 1, 1, H_AMBER);
+    }
+    hudStr(l ? 12 : 250 - w, y - 3, s, H_WHITE, false, false);
 }
 
 void hudCommit(void)                                        // in the vertical blank
@@ -431,25 +438,16 @@ void hudCommit(void)                                        // in the vertical b
         hmapDirty = false;
         memset(map, 0, sizeof map);
         for (int b = 0; b < HB_COUNT; b++) if (hshown[b])
-            for (int j = 0; j < hbox[b].h; j++) for (int i = 0; i < hbox[b].w; i++)
-                map[(hbox[b].y + j) * 32 + hbox[b].x + i] = (hbox[b].tile + j * hbox[b].w + i) | 15 << 12;
-        if (markX >= 0) {
-            int cx = (markX - 7) >> 3, cy = (markY - 9) >> 3;
-            for (int j = 0; j < 3; j++) for (int i = 0; i < 4 && cx + i < 32; i++) {
-                u16 *m = &map[(cy + j) * 32 + cx + i];
-                if (!*m) *m = (MARK_TILE + j * 4 + i) | 15 << 12;
+            for (int j = 0; j < hbox[b].h; j++) for (int i = 0; i < hbox[b].w; i++) {
+                u16 *m = &map[(hbox[b].y + j) * 32 + hbox[b].x + i];
+                if (b < HB_MARK || !*m) *m = (hbox[b].tile + j * hbox[b].w + i) | 15 << 12;
             }
-        }
         for (int i = 0; i < 32 * 24; i++) TOPMAP[i] = map[i];
     }
-    for (int b = 0; b <= HB_COUNT; b++) {
-        int t = MARK_TILE, n = 12;
-        if (b < HB_COUNT) {
-            if (!hdirty[b]) continue;
-            hdirty[b] = false;
-            t = hbox[b].tile; n = hbox[b].w * hbox[b].h;
-        } else if (!markDirty) continue;
-        else markDirty = false;
+    for (int b = 0; b < HB_COUNT; b++) {
+        if (!hdirty[b]) continue;
+        hdirty[b] = false;
+        int t = hbox[b].tile, n = hbox[b].w * hbox[b].h;
         const u32 *s = htile[t];
         u32 *d = (u32 *)TOPTILE + t * 8;
         for (int i = n * 8; i > 0; i -= 4) { *d++ = *s++; *d++ = *s++; *d++ = *s++; *d++ = *s++; }

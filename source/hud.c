@@ -63,7 +63,7 @@ static void headBox(void)
     hudStr(128, 6, pt[((h + 22) / 45) & 7], H_DIM, false, false);
 }
 
-static void navBox(void)
+static void navBox(bool marked)                             // marked: the marker shows the way, so the name needs no arrow
 {
     if (!tgt.on) { hudHide(HB_NAV); return; }
     float dx = tgt.x - (float)fl.x, dz = tgt.z - (float)fl.z, d = fSqrt(dx * dx + dz * dz);
@@ -82,11 +82,12 @@ static void navBox(void)
         snprintf(t + n, sizeof t - n, tone ? "  *%c%d ft*" : tgt.hoop ? "  at %d ft" : "", tone ? (tone > 0 ? '^' : '~') : (int)(FT(tgt.y) / 10 + 0.5f) * 10, (int)(FT(tgt.mate ? fabsf(up) : tgt.y) / 10 + 0.5f) * 10);
     } else if (setup.mission == M_SOAR && !gameGoalDone() && !fl.winch)
         snprintf(t + n, sizeof t - n, "  gained %d of 2500 ft", (int)CLAMP(FT(gameGain()), 0, 2500) / 10 * 10);
-    snprintf(k, sizeof k, "%d%s", here ? 0 : dir, t);
+    marked |= here;
+    snprintf(k, sizeof k, "%d%s", marked ? 9 : dir, t);
     if (!hudBegin(HB_NAV, k)) return;
-    int gap = here ? 6 : 18, w = uiWidth(t) + gap + 4, x = 128 - w / 2;
+    int gap = marked ? 6 : 18, w = uiWidth(t) + gap + 4, x = 128 - w / 2;
     hudRect(x, 23, w, 13, H_PANEL);
-    if (!here) hudArrow(x + 5, 25, dir, H_AMBER);
+    if (!marked) hudArrow(x + 5, 25, dir, H_AMBER);
     hudStr(x + gap, 26, t, H_WHITE, false, false);
 }
 
@@ -297,18 +298,35 @@ static void radioBox(void)
     for (int i = 0; i < n; i++) hudStr(x + 5, y + 2 + i * 10, line[i], H_WHITE, false, false);
 }
 
-// A chevron in the 3D view over the next hoop or the runway: both are hard to pick out from a mile away.
-static void marker(bool on)
+// The way to go.  In view: a chevron over the next hoop, the runway or the raider, which are hard to pick out from a mile away.  Out of
+// view: an arrow against the edge of the screen on the side to turn to, as high as the target would be, with the degrees still to turn.
+static void marker(void)
 {
-    float dx = tgt.x - FX2F(cam.pos.x), dy = tgt.y - FX2F(cam.pos.y), dz = tgt.z - FX2F(cam.pos.z), d2 = dx * dx + dz * dz;
-    float closest = combatOn() ? 80 : 350;
-    if (!on || !tgt.on || tgt.field || d2 < closest * closest || d2 > 12000.0f * 12000.0f) { hudMarker(-1, 0); return; }
-    float f = -(dx * cam.b[0] + dy * cam.b[1] + dz * cam.b[2]);
-    if (f < 4096 * closest * 0.5f) { hudMarker(-1, 0); return; }
-    float s = 183.0f / f, r = dx * cam.r[0] + dy * cam.r[1] + dz * cam.r[2], u = dx * cam.u[0] + dy * cam.u[1] + dz * cam.u[2];
-    if (fabsf(r) * s > 125 || fabsf(u) * s > 90) { hudMarker(-1, 0); return; }
-    int lift = tgt.hoop ? (int)((setup.mission == M_TOUR ? 90 : 60) * 4096 * s) + 3 : combatOn() ? (int)(7 * 4096 * s) + 6 : 4;
-    hudMarker(128 + (int)(r * s), 96 - (int)(u * s) - lift);
+    static int side;                                        // straight behind, both ways are as good: stay with the one it showed
+    float dx = tgt.x - FX2F(cam.pos.x), dy = tgt.y - FX2F(cam.pos.y), dz = tgt.z - FX2F(cam.pos.z), d = fSqrt(dx * dx + dz * dz) + 0.1f;
+    float fx = -cam.b[0], fz = -cam.b[2], l = 1 / (fSqrt(fx * fx + fz * fz) + 1);
+    if (!tgt.on || (tgt.field && d < 800)) { hudMark(MARK_NONE, 0, 0, ""); return; }
+    fx *= l; fz *= l;
+    float along = dx * fx + dz * fz, across = dz * fx - dx * fz;
+    if (along > d * -0.95f || !side) side = across < 0 ? -1 : 1;
+    if (along < d * 0.17f) {                                // beyond 80 degrees: as if it were just there, so that it has a place on the screen
+        along = d * 0.17f; across = side * d * 0.985f;
+        dx = along * fx - across * fz; dz = along * fz + across * fx;
+    }
+    float f = -(dx * cam.b[0] + dy * cam.b[1] + dz * cam.b[2]), least = 4096 * 0.05f * d, s = 183.0f / (f > least ? f : least);
+    float x = (dx * cam.r[0] + dy * cam.r[1] + dz * cam.r[2]) * s, y = (dx * cam.u[0] + dy * cam.u[1] + dz * cam.u[2]) * s;
+    if (fabsf(x) > 118) {
+        char b[8];
+        float turn = fabsf(fAtan2(tgt.x - (float)fl.x, -(tgt.z - (float)fl.z)) - flightHeading(&fl)) * DEG;
+        if (turn > 180) turn = 360 - turn;
+        snprintf(b, sizeof b, "%d\x7f", (int)(fabsf(turn) / 5 + 0.5f) * 5);
+        hudMark(x < 0 ? MARK_LEFT : MARK_RIGHT, 0, CLAMP(96 - (int)(y * 118 / fabsf(x)), 62, yHold.t > 0 ? 122 : 138), b);
+        return;
+    }
+    if (d < (combatOn() ? 80 : 350) && y > -54 && y < 44) { hudMark(MARK_NONE, 0, 0, ""); return; }      // too close to miss
+    y += tgt.hoop ? (setup.mission == M_TOUR ? 90 : 60) * 4096 * s + 3 : combatOn() ? 7 * 4096 * s + 6 : 4;
+    if (y > 44) hudMark(MARK_UP, 128 + (int)x, 42, "");
+    else hudMark(MARK_HERE, 128 + (int)x, y < -54 ? 150 : 96 - (int)y, "");
 }
 
 void hudFlight(bool mark)
@@ -316,18 +334,19 @@ void hudFlight(bool mark)
     if (fight.dying > 0) {                                  // no longer flying: a clear view
         for (int b = HB_SPEED; b <= HB_WARN; b++) hudHide(b);
         hudHide(HB_RADIO); hudHide(HB_KEYS);
-        hudMarker(-1, 0);
+        hudMark(MARK_NONE, 0, 0, "");
         messageBox();
         return;
     }
     bool keys = keysBox();
+    mark = mark && !fl.crash && !photoLens();               // (from the tower or through the camera, its edges say nothing about where to turn)
     switch (g_frame & 3) {
     case 0: speedBox(); stateBox(); warnBox(); break;
     case 1: altBox(); tagBox(); break;
     case 2: headBox(); tallyBox(); if (!keys) messageBox(); break;
-    case 3: navBox(); if (!keys) radioBox(); break;
+    case 3: navBox(mark); if (!keys) radioBox(); break;
     }
-    marker(mark && !fl.crash && !photoLens());
+    if (mark) marker(); else hudMark(MARK_NONE, 0, 0, "");
 }
 
 void hudMenu(void)
