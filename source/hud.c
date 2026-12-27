@@ -367,6 +367,16 @@ void hudFlight(bool mark)
     if (mark) marker(); else hudMark(MARK_NONE, 0, 0, "");
 }
 
+void hudDemo(const char *name, const char *what)            // below, as the name of the game is at the top
+{
+    char k[96];
+    snprintf(k, sizeof k, "%s %s", name, what);
+    if (!hudBegin(HB_FOOT, k)) return;
+    int x = 128 - (uiWidthBig(name) + 8 + uiWidth(what)) / 2;
+    hudStr(x, 171, name, H_WHITE, true, true);
+    hudStr(x + uiWidthBig(name) + 8, 177, what, H_WHITE, false, true);
+}
+
 void hudMenu(void)
 {
     static const char *const level[6] = {"", "easy to fly", "a step up", "tricky", "hard", "expert only"};

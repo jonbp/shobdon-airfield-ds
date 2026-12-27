@@ -12,7 +12,7 @@ GAUGES = ["asi120", "asi200", "asi400", "asi800", "alt", "vsi", "vsi6", "rpm", "
 
 # name: (width, height, bits, index 0 transparent)
 SPEC = {
-    "icon": (32, 32, 4, True), "title_top": (256, 192, 8, False), "title_bottom": (256, 192, 8, False), "panel": (256, 192, 8, None),
+    "icon": (32, 32, 4, True), "title_top": (256, 192, 8, False), "title_logo": (256, 64 * 11, 8, True), "title_bottom": (256, 192, 8, False), "panel": (256, 192, 8, None),
     **{f"gauge_{g}": (64, 64, 8, True) for g in GAUGES},
     **{f"cockpit_{c}": (256, 192, 8, True) for c in ("highwing", "canopy", "biplane", "glider", "warbird", "airliner", "fastjet")},
     "hangar": (48, 27 * 15, 8, True), "tex_tree_broad": (32, 32, 4, True), "tex_tree_conifer": (32, 32, 4, True), "tex_bush": (32, 16, 4, True),

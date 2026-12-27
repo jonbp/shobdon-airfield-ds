@@ -1,5 +1,6 @@
 #include <malloc.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "mp.h"
 #include "ui.h"
@@ -74,16 +75,32 @@ bool uiLoadSub(const char *file)
     return ok;
 }
 
+// The title picture: colours 1 to INKS - 1 are those of the game's name, so that the rest can fade without it.
+#define INKS 64
+static u16 land[224 - INKS];
+static int landDark;
+static void landShow(void)
+{
+    for (int i = INKS; i < 224; i++) {
+        int c = land[i - INKS], k = 16 - landDark;
+        BG_PALETTE[i] = RGB15((c & 31) * k >> 4, (c >> 5 & 31) * k >> 4, (c >> 10 & 31) * k >> 4);
+    }
+}
+
+void uiPictureFade(int d) { if (d != landDark) { landDark = d; landShow(); } }        // 0 .. 16: gone
+
 bool uiLoadTop(const char *file)
 {
     FILE *f = fopen(file, "rb");
     if (!f) return false;
     static u16 buf[256] ALIGN(32);
     bool ok = fread(buf, 2, 256, f) == 256;
-    for (int i = 1; i < 192; i++) BG_PALETTE[i] = buf[i];   // HUD banks 12-15 stay intact
+    if (landDark) { memcpy(land, buf + INKS, sizeof land); landShow(); }
+    for (int i = 1; i < (landDark ? INKS : 192); i++) BG_PALETTE[i] = buf[i];       // HUD banks 12-15 stay intact
     u16 extra[32];
     memcpy(extra, buf + 192, 64);                           // colours 192-223 only used by the title picture
-    if (extra[31] | extra[20]) for (int i = 0; i < 32; i++) BG_PALETTE[192 + i] = extra[i];
+    if (!landDark && (extra[31] | extra[20])) for (int i = 0; i < 32; i++) BG_PALETTE[192 + i] = extra[i];
+    if (!landDark) for (int i = INKS; i < 224; i++) land[i - INKS] = BG_PALETTE[i];
     for (int y = 0; y < 192; y++) {
         ok &= fread(buf, 1, 256, f) == 256;
         for (int x = 0; x < 128; x++) TOPBMP[y * 128 + x] = buf[x];
@@ -95,6 +112,60 @@ bool uiLoadTop(const char *file)
 void uiTopLayer(bool overlay, bool show3d)
 {
     REG_DISPCNT = (REG_DISPCNT & ~(DISPLAY_BG0_ACTIVE | DISPLAY_BG3_ACTIVE)) | (show3d ? DISPLAY_BG0_ACTIVE : 0) | (overlay ? DISPLAY_BG3_ACTIVE : 0);
+}
+
+// The name of the game over the 3D picture: a drawing for each size, from title_logo (tools/gfx/make_title.py).  Two places in the layer take
+// turns, so that nobody sees one being drawn, and a window hides the other.
+#define ROW0 5                                              // ROWS in make_title.py: 64 rows from here on
+static struct { u8 *data; int y; bool on, dirty; } logo;
+static void logoDraw(int k, int y)
+{
+    static u8 row[256] ALIGN(4);
+    const u8 *p = logo.data + ((const u16 *)logo.data)[k];
+    memset(row, 0, sizeof row);
+    for (int j = 0; j < 64; j++) {
+        for (int x = 0; x < 256;) {                         // see title_logo() in tools/assets/build_assets.py
+            int c = *p++;
+            if (c < 0x80) x += c + 1;
+            else if (c >= 0xC0) row[x++] = c & 63;
+            else { memset(row + x, *p++, (c & 63) + 1); x += (c & 63) + 1; }
+        }
+        for (int x = 0; x < 128; x++) TOPBMP[(y + j) * 128 + x] = ((u16 *)row)[x];
+    }
+}
+void uiLogo(int k)
+{
+    if (k == 0) {                                           // the picture around it, black by now, goes
+        FILE *f = fopen("nitro:/gfx/title_logo.bin", "rb");
+        if (!f) return;
+        fseek(f, 0, SEEK_END);
+        long n = ftell(f);
+        rewind(f);
+        free(logo.data);
+        logo.data = malloc(n);
+        if (logo.data && fread(logo.data, 1, n, f) != (size_t)n) { free(logo.data); logo.data = NULL; }
+        fclose(f);
+        if (!logo.data) return;
+        logo.y = 0;
+        logoDraw(0, ROW0);
+        for (int i = 0; i < 192 * 128; i++) if (i < ROW0 * 128 || i >= (ROW0 + 64) * 128) TOPBMP[i] = 0;
+    } else if (k > 0) {
+        if (!logo.data) return;
+        logo.y = 64 - logo.y;
+        logoDraw(k, ROW0 + logo.y);
+    } else logo.y = 0;
+    if (k < 0 || k == LOGO_STEPS) { free(logo.data); logo.data = NULL; }        // it is not going to change again
+    logo.on = k >= 0;
+    logo.dirty = true;
+}
+static void logoCommit(void)
+{
+    if (!logo.dirty) return;
+    logo.dirty = false;
+    REG_BG3Y = logo.y << 8;
+    WIN0_X0 = 0; WIN0_X1 = 255; WIN0_Y0 = ROW0; WIN0_Y1 = ROW0 + 64;
+    WIN_IN = 0x3F; WIN_OUT = 0x3F & ~BIT(3);
+    if (logo.on) REG_DISPCNT |= DISPLAY_WIN0_ON; else REG_DISPCNT &= ~DISPLAY_WIN0_ON;
 }
 
 void uiFlush(int x, int y, int w, int h)
@@ -433,6 +504,7 @@ void hudMark(int kind, int x, int y, const char *s)
 
 void hudCommit(void)                                        // in the vertical blank
 {
+    logoCommit();
     if (hmapDirty) {
         static u16 map[32 * 24];
         hmapDirty = false;
