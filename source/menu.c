@@ -521,7 +521,7 @@ static void pageOpen(int p)
 // ---------------------------------------------------------------- flight plan
 static void draw(void)
 {
-    backdrop("Flight plan", "*SELECT* Fly together");
+    backdrop("Flight plan", "*B* Title  *SELECT* Fly together");
     char b[128];
     for (int r = 0; r < R_BUTTONS; r++) {
         int y = ROW_Y + r * ROW_H;
@@ -602,9 +602,11 @@ void planStep(int what, int d)                              // for the lobby: 0 
 
 void menuEnter(void) { uiSubPalette(); page = PAGE_NONE; inMenu = redraw = true; }
 
+bool menuBack;
 bool menuFrame(u32 down, u32 rep, const touchPosition *t)
 {
     if (pageFrame(down, rep, t)) return false;
+    if ((down & KEY_B) || ((down & KEY_TOUCH) && t->py < 19 && t->px < 134)) { menuBack = true; inMenu = false; tick(); return false; }
     int old = sel, oldB = bsel, d = 0, press = -1;
     bool pick = false;
     if (rep & KEY_DOWN) sel = (sel + 1) % NROW;

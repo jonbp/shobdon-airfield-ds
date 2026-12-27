@@ -415,6 +415,10 @@ for part in range(SCENES // 3):
         demo(i % SCENES) + f"until titleScene 1 == 1 1\nnever fl+200 4 != 0 240\nuntil dbgFps 4 > 57 1\nshot scene{i % SCENES}\nuntil small 4 == 10 1\nnever fl+200 4 != 0 240\nuntil dbgFps 4 > 57 1\n"
         for i in range(part * 3, part * 3 + 4)) + PLAN
 SCEN["title_start"] = "wait 60\nuntil titleAt 4 == 1 200\npoke turn 4 4\n" + demo(4) + "wait 200\n" + PLAN + "wait 30\nshot menu\npress START\nuntil g_state 4 == 2 900\ntakeoff 28 262.7 3000\nuntil fl+200 4 == 0 1\npeek dbgFps 4 fps\n"
+# From the menu back to the title screen, with B and by touch, and the flight plan is still the player's own afterwards, whatever weather the scenes had
+SCEN["title_back"] = "wait 60\npress START\nuntil g_state 4 == 1 900\npoke setup+20 4 3\npoke setup+16 4 2\nwait 30\nshot menu\npress B\nuntil g_state 4 == 0 200\nuntil titleScene 1 == 0 1\nshot title\npoke turn 4 4\npoke luck 4 9\n" + demo(4) + \
+    "wait 200\nshot scene\nuntil small 4 == 10 1\npress START\nuntil g_state 4 == 1 900\nuntil setup+20 4 == 3 1\nuntil setup+16 4 == 2 1\nuntil landDark 4 == 0 1\nwait 30\nshot menu2\n" \
+    "touch 100 9\nuntil g_state 4 == 0 200\nwait 60\nshot title2\npress START\nuntil g_state 4 == 1 900\nuntil setup+20 4 == 3 1\npoke setup+20 4 0\npoke setup+16 4 1\nwait 20\npress START\nuntil g_state 4 == 2 900\ntakeoff 28 262.7 3000\nuntil fl+200 4 == 0 1\n"
 SCEN["title_loading"] = "wait 60\nuntil titleAt 4 == 2 1500\n" + PLAN
 # The aircraft parked on the grass at Shobdon are solid, but only where they stand
 for n, x, z, h, hit in (("parked_hit", 118, -127, 1.6, 6), ("parked_beside", 138, -107, 1.6, 0), ("parked_over", 118, -127, 8, 0)):

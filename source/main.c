@@ -290,6 +290,21 @@ static bool titleFrame(int vb, float dt)                        // true: this fr
     else uiPictureFade(dark);
     return false;
 }
+static void titleEnter(void)                                    // with the screen dark
+{
+    uiLoadTop("nitro:/gfx/title_top.bin");
+    uiLoadSub("nitro:/gfx/title_bottom.bin");
+    uiCentre(84, "Touch or press START", K_WHITE, true);        // (the logo and address below are in the picture; the credits for the map are in Options: creditsDraw() in menu.c)
+    uiFlush(0, 0, 256, 192);
+    uiTopLayer(true, false);
+    hudClear();
+    titleAt = T_SHOW;
+    titleT = dark = small = 0;
+    titleScene = false;
+    fade(-16, 0);
+    musicPlay(MUS_TITLE);
+    g_state = S_TITLE;
+}
 static void titleLeave(void)                                    // with the screen dark
 {
     demoEnd();
@@ -586,15 +601,7 @@ int main(void)
     setup.end = 1;
     skySelect(setup.sky, setup.wx);
     gameStart();
-    uiLoadTop("nitro:/gfx/title_top.bin");
-    uiLoadSub("nitro:/gfx/title_bottom.bin");
-    uiCentre(84, "Touch or press START", K_WHITE, true);    // (the logo and address below are in the picture; the credits for the map are in Options: creditsDraw() in menu.c)
-    uiFlush(0, 0, 256, 192);
-    uiTopLayer(true, false);
-    hudClear();
-    fade(-16, 0);
-    musicPlay(MUS_TITLE);
-    g_state = S_TITLE;
+    titleEnter();
     lastFlip = g_vblanks;
     u32 last = g_vblanks, stale = 0;
     touchPosition t = {0};
@@ -647,7 +654,16 @@ int main(void)
             break;
         case S_MENU: {
             Setup old = setup;
+            menuBack = false;
             bool go = menuTogether ? lobbyFrame(down, rep, &t) : menuFrame(down, rep, &t);
+            if (menuBack) {
+                fade(0, -16);
+                veil = 0;
+                REG_BLDCNT = 0;
+                titleEnter();
+                last = g_vblanks;
+                continue;
+            }
             if (memcmp(&old, &setup, sizeof old)) {
                 double ox = fl.x, oz = fl.z;
                 skySelect(setup.sky, setup.wx);
