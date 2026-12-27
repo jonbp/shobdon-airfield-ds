@@ -36,6 +36,7 @@ extern const Gate circuit[NUM_CIRCUIT]; // the circuit at Shobdon, for runway 26
 
 void gameStart(void);                   // place the aircraft for the current setup
 void gameStep(int vblanks);             // advance the simulation
+void gameFly(int vblanks);              // only the flight in it: no mission and no sounds
 void gameTrigger(bool on);              // the guns, in a dogfight
 void gameSkip(void);                    // seen enough of the parachute
 void gameDrawGates(void);
@@ -77,11 +78,15 @@ int coachSpeedTone(void);               // colour cue for the airspeed
 // top-screen text (hud.c)
 void hudFlight(bool marker);
 void hudMenu(void);
+void hudDemo(const char *name, const char *what);
+
+void camLook(fvec eye, fvec target);    // main.c
 
 extern const char buildDate[], buildId[], buildTools[], buildCompiler[];     // version.c
 
 // menus
 bool menuFrame(u32 down, u32 rep, const touchPosition *t);  // true when FLY is chosen
+extern bool menuBack;                                       // the player has asked for the title screen
 void menuEnter(void);
 void pauseEnter(void);
 int pauseFrame(u32 down, u32 rep, const touchPosition *t);  // 0 nothing, 1 resume, 2 restart, 3 menu

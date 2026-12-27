@@ -364,6 +364,14 @@ until fl+204 1 == 0 5
 shot released
 """
 
+# Realistic.  Trimmed for the approach it has to stay near that speed with nobody at the controls, and Y with L / R turns the wheel;
+# the winch must not stall a glider that is held right back, as the tips say to do; and the test pilot has to land all sorts of types
+SCEN["real_trim"] = start(2, 1, 0, 1, assist=0) + "until fl+140 f > 27 1\nnever fl+140 f < 27 400\nuntil fl+140 f < 41 1\npeek fl+140 f ias\nhold Y+R\nwait 90\nshot wheel\nrel\nwait 200\nuntil fl+140 f < 32 1\n" \
+    "peek fl+140 f slower\nhold Y+L\nwait 200\nrel\nwait 250\nuntil fl+140 f > 37 1\npeek fl+140 f faster\nuntil fl+200 4 == 0 1\n"
+SCEN["real_winch"] = start(4, 3, 0, 3, assist=0) + "wait 60\nhold DOWN\nuntil fl+204 1 == 0 4000\nrel\npeek fl+168 f agl\nuntil fl+168 f > 230 1\nwait 600\npeek fl+140 f ias\nuntil fl+140 f > 18 1\nuntil fl+200 4 == 0 1\n"
+for i in range(len(NAMES)):
+    SCEN[f"real_{NAMES[i]}"] = final(i, *JETS.get(i, (0, 3 if i == 3 else 1)), assist=0) + "until fl+200 4 == 0 1\n"
+
 
 # Dogfight (Easy): the test pilot has to shoot down at least half of the raiders without being shot down or flying into anything
 FIGHT = start(5, 6, 0, 1, 1, 1, 2)
@@ -384,6 +392,40 @@ def pose(x, z, alt, hdg, speed):                            # put the aircraft s
         s += f"poke fl+{o} f {v:.4f}\n"
     return s + "poke ct+20 1 0\npoke ct+12 f 0.75\npoke g_started 1 1\npoke dbgHold 4 0\n"
 
+
+# Easy: L and R held together let the D-pad roll and loop any aircraft, and it levels itself afterwards.  Not close to the ground, though
+def stunts(ac, alt, speed):
+    s = start(0, ac, 0, 1) + pose(0, 3000, alt, 90, speed) + "wait 30\n"
+    for key, what in (("DOWN", "loop"), ("RIGHT", "roll"), ("LEFT", "roll")):
+        s += f"hold L+R+{key}\nuntil fl+60 f < -0.9 2400\nshot {what}\nuntil fl+60 f > 0.9 2400\nrel\nwait 200\nuntil fl+60 f > 0.97 1\nuntil fl+200 4 == 0 1\npeek fl+168 f agl\n"
+    return s + "peek dbgFps 4 fps\n"
+for n, ac, alt, speed in (("c152", 1, 700, 45), ("ask21", 3, 800, 28), ("spitfire", 6, 900, 110), ("b747", 10, 3200, 140)):
+    SCEN[f"stunts_{n}"] = stunts(ac, alt, speed)
+SCEN["stunts_low"] = start(0, 1, 0, 1) + "takeoff 28 262.7 3000\nhold L+R+RIGHT\nwait 30\nuntil ct+29 1 == 0 1\nshot too_low\nnever fl+60 f < 0.5 240\nrel\nuntil fl+200 4 == 0 1\n"
+
+
+# The title screen left alone: the picture for three seconds, then scene after scene, that nobody crashes in, and the picture never comes back;
+# and START works at any moment, with the plan as it was.  (In parts, each beginning at another scene, so that they can run side by side.)
+SCENES = 18                                                  # (luck: the seed for their light and weather; left alone, it comes from the clock)
+def demo(i):
+    return f"until scene 4 == {i} 1500\nuntil titleAt 4 == 0 400\n"
+PLAN = "press START\nuntil g_state 4 == 1 900\nuntil landDark 4 == 0 1\nuntil scene 4 == -1 1\nuntil setup+4 4 == 1 1\nuntil setup+16 4 == 1 1\nuntil fl+200 4 == 0 1\n"
+for part in range(SCENES // 3):
+    SCEN[f"title_demo{part + 1}"] = f"wait 60\npoke turn 4 {part * 3}\npoke luck 4 {part + 1}\n" + "".join(
+        demo(i % SCENES) + f"until titleScene 1 == 1 1\nnever fl+200 4 != 0 240\nuntil dbgFps 4 > 57 1\nshot scene{i % SCENES}\nuntil small 4 == 10 1\nnever fl+200 4 != 0 240\nuntil dbgFps 4 > 57 1\n"
+        for i in range(part * 3, part * 3 + 4)) + PLAN
+SCEN["title_start"] = "wait 60\nuntil titleAt 4 == 1 200\npoke turn 4 4\n" + demo(4) + "wait 200\n" + PLAN + "wait 30\nshot menu\npress START\nuntil g_state 4 == 2 900\ntakeoff 28 262.7 3000\nuntil fl+200 4 == 0 1\npeek dbgFps 4 fps\n"
+# From the menu back to the title screen, with B and by touch, and the flight plan is still the player's own afterwards, whatever weather the scenes had
+SCEN["title_back"] = "wait 60\npress START\nuntil g_state 4 == 1 900\npoke setup+20 4 3\npoke setup+16 4 2\nwait 30\nshot menu\npress B\nuntil g_state 4 == 0 200\nuntil titleScene 1 == 0 1\nshot title\npoke turn 4 4\npoke luck 4 9\n" + demo(4) + \
+    "wait 200\nshot scene\nuntil small 4 == 10 1\npress START\nuntil g_state 4 == 1 900\nuntil setup+20 4 == 3 1\nuntil setup+16 4 == 2 1\nuntil landDark 4 == 0 1\nwait 30\nshot menu2\n" \
+    "touch 100 9\nuntil g_state 4 == 0 200\nwait 60\nshot title2\npress START\nuntil g_state 4 == 1 900\nuntil setup+20 4 == 3 1\npoke setup+20 4 0\npoke setup+16 4 1\nwait 20\npress START\nuntil g_state 4 == 2 900\ntakeoff 28 262.7 3000\nuntil fl+200 4 == 0 1\n"
+SCEN["title_loading"] = "wait 60\nuntil titleAt 4 == 2 1500\n" + PLAN
+# The aircraft parked on the grass at Shobdon are solid, but only where they stand
+for n, x, z, h, hit in (("parked_hit", 118, -127, 1.6, 6), ("parked_beside", 138, -107, 1.6, 0), ("parked_over", 118, -127, 8, 0)):
+    y = F[0]["p"][0] + F[0]["p"][1] * (x - F[0]["x"]) + F[0]["p"][2] * (z - F[0]["z"]) + h
+    SCEN[n] = start(0, 1, 0, 1) + f"takeoff 28 262.7 3000\nwait 120\npoke fl+8 d {x}\npoke fl+24 d {z}\npoke fl+16 d {y:.2f}\nwait 16\nuntil fl+200 4 == {hit} 1\n"
+# The program must leave room for 2 MB of scenery (worldStart in source/world.c); with less, loading falls behind on a DS
+SCEN["memory"] = "wait 60\nuntil g_state 4 == 0 900\nuntil ringSize 4 == 2097152 1\n"
 
 # Poor weather: the test pilot lands in mist, under low cloud and in rain; and up through the solid layer into the sunshine
 for n, wx in (("mist", 5), ("low_cloud", 6), ("rain", 7)):
@@ -437,8 +479,8 @@ def hud_boxes():
     src = open(ROOT + "/source/ui.c").read()
     names = re.search(r"HB_SPEED.*?HB_NAME", open(ROOT + "/source/ui.h").read(), re.S)[0].replace("\n", " ").split(",")
     names = [n.strip() for n in names][:-1]
-    rows = [tuple(map(int, r)) for r in re.findall(r"\{(\d+), (\d+), (\d+), (\d+), (\d+)\}", src)][:len(names)]
-    mark, bad = int(re.search(r"#define MARK_TILE (\d+)", src)[1]), []
+    rows = [tuple(map(int, r)) for r in re.findall(r"\{(\d+), (\d+), (\d+), (\d+), (\d+)\}", src)]
+    (_, _, mw, mh, mark), rows, bad = rows[-1], rows[:len(names)], []       # the marker moves about, and gives way to the others
     apart = ("HB_KEYS", "HB_MSG", "HB_RADIO")               # what Y does stands in for the other two, which keysBox() hides
     for i, (x, y, w, h, t) in enumerate(rows):
         for j in range(i):
@@ -449,7 +491,7 @@ def hud_boxes():
                 bad.append(f"{names[i]} covers {names[j]}")
             if t < T + W * H and T < t + w * h:
                 bad.append(f"{names[i]} and {names[j]} share tiles")
-        if t < mark + 12 and mark < t + w * h or t + w * h > 448:
+        if t < mark + mw * mh and mark < t + w * h or t + w * h > 448:
             bad.append(f"{names[i]}: tiles")
     return len(rows), bad
 

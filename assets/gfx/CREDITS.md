@@ -6,4 +6,6 @@ scripts in `tools/gfx/` (run `python3 tools/gfx/build_gfx.py`).
 - **Lettering:** the logo capitals are drawn as geometry in `tools/gfx/letterforms.py`; `font8`, `font16`
   and the gauge numerals are hand-drawn pixels in `tools/gfx/make_fonts.py`. No font files are used.
 - **Aircraft:** rendered from an original generic high-wing trainer model in `tools/gfx/aircraft3d.py`.
+- **JBP logo:** on `title_bottom`, the logo of the author's own site, [jonbp.co.uk](https://jonbp.co.uk/), redrawn as pixels in `tools/gfx/make_title.py`.
+  It is not covered by the MIT licence of the rest.
 - **No third-party material:** no downloaded images, textures, logos or trademarks.

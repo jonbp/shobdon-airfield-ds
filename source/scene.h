@@ -12,7 +12,7 @@ typedef struct {
     u16 first;                          // first structure
     Runway rw[3];
 } Airfield;
-typedef struct { s16 x, z, hl, hw, ang, h, rise; u16 wall, roof; u8 kind, var; } Struct;
+typedef struct { s16 x, z, hl, hw, ang, h, rise; u16 wall, roof; u8 kind, var; } Struct;       // var: see add() in tools/assets/build_assets.py
 int airfieldHangars(const Airfield *a, fvec *at, int max);     // the middle of each roof, largest first
 extern Airfield *airfields;
 extern int numAirfields;

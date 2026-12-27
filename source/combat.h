@@ -37,6 +37,21 @@ bool combatFriend(float *x, float *z, float *heading);  // the Dakota, for the m
 void combatPlace(fvec at, float heading);               // where the escort begins, before combatStart
 int combatTip(char *b, int n);
 int combatPoints(void);                                 // 0..100
+// scenes for the title screen (demo.c): the same aircraft and guns, but no raids, no messages, and nothing can happen to us or the Dakota
+enum { CAST_109, CAST_HEINKEL, CAST_DAKOTA };
+typedef struct {
+    int who;
+    fvec at;                            // from our own aircraft: to the right, up, ahead (m)
+    float turn, speed;                  // its heading compared with ours, m/s
+    float weave;                        // a fighter swings this far to either side (radians); a Heinkel with bombs: 0
+    float hp;
+    bool hunts;                         // a fighter that shoots at the Dakota; a Heinkel that goes for a hangar, low
+} Cast;
+typedef struct { fvec at, v; float hdg; bool dying; } Actor;
+void combatStage(const Cast *c, int n);                 // after gameStart, with a fighting mission set, and once our own aircraft is in its place
+bool combatActor(int i, Actor *a);                      // the i-th raider, -1: the Dakota.  False once it is gone.
+bool combatGoal(int i, fvec *at);                       // the hangar that it is after; true once the bombs are falling
+bool combatAim(fvec *dir, float *range, bool *on);      // where to point the nose to hit; on: the guns bear
 // flying together (mp.c): there the raiders' slots are everybody else's, players and CPU pilots
 void combatStruck(int slot, int by, float n);           // us, or a CPU pilot of ours
 void combatLost(int slot);                              // somebody else has been shot down

@@ -96,9 +96,9 @@ static const char *help(char *h, int n)
 {
     static const char *const skyHelp[4] = {"Soft early light, with some haze in the distance.", "Clear light. The easiest time to find your way.",
                                            "Low sun, and the lights are on along tarmac runways.", "Town and runway lights show the way. Hard to judge your height."};
-    static const char *const assist[3] = {"No help at all: the propeller pulls you sideways and a wing can drop in a stall.",
+    static const char *const assist[3] = {"Like the real thing. Trim it with *Y* and *L* / *R*, use the rudder, and mind the stall: it can spin.",
                                           "Smooths out the bumps, but the aircraft can still stall.",
-                                          "The aircraft levels itself, resists stalling and helps you land. Best for a first flight."};
+                                          "It levels itself, resists stalling and helps you land. For rolls and loops, hold *L* + *R*."};
     const Aircraft *a = &aircraft[setup.ac];
     const Airfield *f = &airfields[setup.field];
     const Weather *w = &weathers[setup.wx];
@@ -151,12 +151,14 @@ static void controlsDraw(void)                              // only what this ai
     bool guns = combatOn(), lens = photoOn();
     backdrop("Controls", guns ? missions[setup.mission].name : a->name);
     cy = 23;
-    cstep = lens || (guns && a->jets) ? 10 : 11;            // (the two longest lists)
+    bool wheel = !setup.assist && !a->fbw;
+    cstep = lens || wheel || setup.assist == 2 || (guns && a->jets) ? 10 : 11;   // (the longest lists)
     key("*D-pad*", setup.invert ? "Up: nose up. Down: nose down." : "Down: nose up. Up: nose down.");
     if (guns) { key("*A*", "Hold to fire the guns"); key("*B*", "Hold to look at the raider"); key("Tap *B*", "Follow another raider"); }
     else if (a->glider) { key("*A*", "Let go of the winch cable"); key("*B*", "Hold for airbrakes and brake"); }
     else { key("*A* / *B*", "More / less power"); key("*B*", "On the ground: brake"); }
     key("*L* / *R*", guns ? "Rudder: fine aiming" : a->glider ? "Rudder. Use it in every turn." : "Rudder. Steers on the ground.");
+    if (setup.assist == 2) key("*L* + *R*", "With the D-pad: rolls, loops");
     key("*X*", "Change the view");
     key("*SELECT*", mpOn ? "Instruments / map / radio" : "Instruments / map");
     key("*START*", "Pause");
@@ -172,6 +174,7 @@ static void controlsDraw(void)                              // only what this ai
     else if (lens) key("*Right*", "Arrow to the next place");
     if (a->glider) key("*Left*", "Lock the airbrakes open / shut");
     else if (guns ? a->jets : true) key("*Left*", guns ? "Airbrakes open / shut" : a->jets ? "Brake. In the air: airbrakes" : "Parking brake on / off");
+    if (wheel) key("*L* / *R*", "Trim: nose down / up");
     key("*A* / *B*", mpOn ? "Flare / smoke. On the map: zoom" : "With the map open: zoom");
     if (cy < 157) uiText(8, 158, "The panel's keys and lever work by touch.", K_DIM);
     uiButton(78, 169, 100, 22, "*B* Back", true);
@@ -183,8 +186,8 @@ static void iconsDraw(void)                                 // the key to the ba
     static const struct { u8 icon, c; const char *is; } key[14] = {
         {I_GEAR_DOWN, K_GREEN, "Gear down"}, {I_GEAR_UP, K_DIM, "Gear up"}, {I_FLAPS_DOWN, K_GREEN, "Flaps, and how far"}, {I_FLAPS_UP, K_DIM, "Flaps up"},
         {I_BRAKE, K_AMBER, "Brakes on"}, {I_AIRBRAKE, K_AMBER, "Airbrakes open"}, {I_HOT, K_RED, "Guns too hot"},
-        {I_CAMERA, K_WHITE, "Places pictured"}, {I_HOOP, K_WHITE, "Hoops flown"}, {I_DAMAGE, K_AMBER, "Damage to you"}, {I_DOWN, K_WHITE, "Raiders down"},
-        {I_HANGAR, K_WHITE, "Hangars standing"}, {I_DAKOTA, K_WHITE, "The Dakota"}, {I_SCORE, K_WHITE, "Score"}};
+        {I_CAMERA, K_WHITE, "Places pictured"}, {I_HOOP, K_WHITE, "Hoops flown"}, {I_HEALTH, K_GREEN, "Your health"}, {I_DOWN, K_WHITE, "Raiders down"},
+        {I_HANGAR, K_WHITE, "Hangars standing"}, {I_DAKOTA, K_GREEN, "Dakota's health"}, {I_SCORE, K_WHITE, "Score"}};
     backdrop("Icons", "in the bar at the top");
     for (int i = 0; i < 14; i++) {
         int x = 10 + i / 7 * 128, y = 27 + i % 7 * 17;
@@ -518,7 +521,7 @@ static void pageOpen(int p)
 // ---------------------------------------------------------------- flight plan
 static void draw(void)
 {
-    backdrop("Flight plan", "*SELECT* Fly together");
+    backdrop("Flight plan", "*B* Title  *SELECT* Fly together");
     char b[128];
     for (int r = 0; r < R_BUTTONS; r++) {
         int y = ROW_Y + r * ROW_H;
@@ -599,9 +602,11 @@ void planStep(int what, int d)                              // for the lobby: 0 
 
 void menuEnter(void) { uiSubPalette(); page = PAGE_NONE; inMenu = redraw = true; }
 
+bool menuBack;
 bool menuFrame(u32 down, u32 rep, const touchPosition *t)
 {
     if (pageFrame(down, rep, t)) return false;
+    if ((down & KEY_B) || ((down & KEY_TOUCH) && t->py < 19 && t->px < 134)) { menuBack = true; inMenu = false; tick(); return false; }
     int old = sel, oldB = bsel, d = 0, press = -1;
     bool pick = false;
     if (rep & KEY_DOWN) sel = (sel + 1) % NROW;
@@ -738,8 +743,8 @@ static const char *landingAdvice(char *b, int n)            // the thing that co
 {
     const Result *r = &result;
     if (r->gearUp) return "Next time, hold *Y* and press *Right* to lower the gear before you land.";
-    if (!r->onRunway) return "To score more, land on a runway. The arrow at the top points to the nearest one.";
-    if (r->hoops && r->gates < r->hoops) { snprintf(b, n, "You missed %d of the %d hoops. The arrow at the top points to the next one.", r->hoops - r->gates, r->hoops); return b; }
+    if (!r->onRunway) return "To score more, land on a runway. The arrow at the edge of the screen shows the way.";
+    if (r->hoops && r->gates < r->hoops) { snprintf(b, n, "You missed %d of the %d hoops. The arrow at the edge shows the way to the next.", r->hoops - r->gates, r->hoops); return b; }
     int sink = CLAMP((r->sinkFpm - 90) / 8, 0, 50), off = CLAMP(r->offCentre * 4, 0, 30), zone = r->fromThreshold > 0 && r->fromThreshold < TOUCH_ZONE ? 0 : 12, hop = r->bounces * 6;
     if (r->points >= 85) return setup.assist == 2 ? "Ready for more? Try a crosswind, or set Handling to Some help." : "Ready for more? Try a crosswind, or a trickier aircraft.";
     if (hop >= sink && hop >= off && hop >= zone) return "It bounced. Keep the nose up after the wheels touch and let the speed drop.";

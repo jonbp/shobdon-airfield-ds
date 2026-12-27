@@ -18,7 +18,10 @@ typedef struct {
     float x, y, z, hdg, pit, bank, speed;
     fvec f, r, u, v;
     float hp, skill, floor;
-    float t, fear, turn, dive;          // time left in this mode; how long it has been under our guns; which way it dodges
+    float t;                            // time left in this mode
+    union { float fear, pace; };        // how long it has been under our guns; on the title screen: its speed
+    float turn;                         // which way it dodges
+    union { float dive, base; };        // on the title screen: the heading it swings about
     float burst, rest, smoke;           // guns: seconds of firing left, seconds until the next go
     u8 crew;                            // still on board on the way down
     bool pal;                           // a fighter after the Dakota, not us
@@ -31,6 +34,7 @@ static int nfoe = 4;                                        // the raiders; flyi
 static struct { s8 prey; float think, wait, lit; bool out; } duo[MAXFOE];     // flying together: whom it is after, for how long; until it is back; its guns
 static int shooter;                                         // whose rounds shoot() fires
 static bool firing;
+static bool staged;                                         // a scene on the title screen: combatStage()
 static Foe pal;                                             // the Dakota we escort
 static fvec palAt;
 static float palHdg;
@@ -169,7 +173,7 @@ static void damageFoe(Foe *e, float n, fvec at)
 static void damageUs(float n, bool gunner)
 {
     static const float scale[3] = {6.0f, 4.0f, 2.4f};
-    if (fight.dying > 0 || fight.won || fl.crash) return;
+    if (staged || fight.dying > 0 || fight.won || fl.crash) return;
     bool first = fight.hurt == 0;
     fight.hurt += n * scale[setup.assist];
     audioPlayAt(SND_THUD, 100, 100 + (int)(rand1() * 13), 64 + (int)(rand1() * 30));
@@ -187,7 +191,7 @@ static void damageUs(float n, bool gunner)
 static void damagePal(float n)
 {
     static const float scale[3] = {2.6f, 2.0f, 1.4f};
-    if (!pal.on || pal.dying || fight.won || fight.dying > 0) return;
+    if (staged || !pal.on || pal.dying || fight.won || fight.dying > 0) return;
     float was = fight.pal;
     fight.pal += n * scale[setup.assist];
     if (fight.pal >= 100) {
@@ -372,7 +376,7 @@ static bool bombRun(Foe *e, float *h, float *pit)           // false: it has not
     float dx = t.x - e->x, dz = t.z - e->z, d = fSqrt(dx * dx + dz * dz), high = e->y - t.y, fallT = fSqrt(high > 1 ? high * 0.2039f : 0);
     bool hurt = e->hp < 18;                                 // a bomber in trouble does not aim well
     *h = fAtan2(dx, -dz) + (hurt ? 0.10f * e->turn : 0);
-    *pit = CLAMP((airfields[0].p0 + 480 - e->y) * 0.002f, -0.1f, 0.1f);
+    *pit = CLAMP((airfields[0].p0 + (staged ? 150 : 480) - e->y) * 0.002f, -0.1f, 0.1f);
     float reach = fallT * e->speed + 45 - (4 - e->load) * 15;
     if (d > reach || dot((fvec){dx, 0, dz}, e->f) < d * 0.8f) return true;
     for (int i = 0; i < MAXBOMB; i++) if (!bomb[i].on) {
@@ -445,6 +449,11 @@ static void think(Foe *e, int i, float dt)
         else if (e->y < e->floor + 150) pit = 0.1f; else if (e->hp < 14) pit = -0.05f;
         rate = 0.12f; want = e->hp < 14 ? 60 : 66;
         if (e->rest <= 0 && d < 520 && (ahead < 0.35f || e->u.x * r.x + e->u.y * r.y + e->u.z * r.z > d * 0.3f)) { e->burst = 0.8f; e->rest = 3.6f - e->skill; audioPlayAt(SND_FOEGUNS, 88 - (int)(d * 0.1f), 122, side((fvec){e->x, e->y, e->z})); }
+    } else if (staged) {                                    // does as it is told
+        h = e->base + e->turn * fSin(e->stale * 1.3f); pit = 0.12f * e->turn * fSin(e->stale * 0.9f);
+        e->stale += dt;
+        rate = 0.5f; want = e->pace;
+        if (e->pal && e->rest <= 0 && d < 420 && ahead > 0.96f) { e->burst = 0.9f; e->rest = 1.4f; }
     } else {
         rate = 0.17f + 0.10f * e->skill;
         want = 88 + 9 * e->skill;
@@ -489,7 +498,7 @@ static void think(Foe *e, int i, float dt)
         }
         if (e->mode == HUNT && e->rest <= 0 && range < (among ? 520 : 420) && dot(aim, e->f) > (among ? 0.975f : 0.9965f)) { e->burst = 0.9f; e->rest = 2.8f - e->skill; audioPlayAt(SND_FOEGUNS, 112 - (int)(range * 0.09f), 100, side((fvec){e->x, e->y, e->z})); }
     }
-    if (e->y < e->floor) pit = pit > 0.35f ? pit : 0.35f;   // never into a hill
+    if (e->y < e->floor - (staged ? 130 : 0)) pit = pit > 0.35f ? pit : 0.35f;       // never into a hill
     else if (e->y > 2300 && pit > 0) pit = -0.1f;
     const float lim = WORLD_HALF - 2500;
     if (fabsf(e->x) > lim || fabsf(e->z) > lim) h = fAtan2(-e->x, e->z);
@@ -514,6 +523,7 @@ static void think(Foe *e, int i, float dt)
 }
 
 static int flying(void);
+static void choose(bool other);
 static void fall(Foe *e, float dt)                          // burning, on the way down
 {
     bool big = e->type != FIGHTER;
@@ -533,7 +543,7 @@ static void fall(Foe *e, float dt)                          // burning, on the w
         e->crew--;
         bailJump(at, e->v, e->u.y > -0.2f ? e->u : (fvec){0, -1, 0}, 0.7f + 0.25f * e->crew, false);
         static u8 told;
-        if (told < 2 && !flying() && !fight.won && !mpOn) { told++; gameSay(big ? "The crew have jumped. Hold *B* to see their parachutes." : "The pilot has jumped. Hold *B* to see the parachute.", 4, 0); }
+        if (told < 2 && !staged && !flying() && !fight.won && !mpOn) { told++; gameSay(big ? "The crew have jumped. Hold *B* to see their parachutes." : "The pilot has jumped. Hold *B* to see the parachute.", 4, 0); }
     }
     if (e->y < e->floor - 215 || e->t <= 0) { boom(at, 1.6f); e->on = false; }
 }
@@ -552,7 +562,7 @@ void combatStart(void)
     nrnd = npuff = 0;
     nfoe = mpOn ? MAXFOE : 4;
     shooter = netMe;
-    firing = false;
+    firing = staged = false;
     bailClear();
     sel = 0;
     aimOk = aimIn = false;
@@ -587,6 +597,40 @@ void combatStart(void)
     seed += g_vblanks;
 }
 void combatPlace(fvec at, float heading) { palAt = at; palHdg = heading; }
+
+void combatStage(const Cast *c, int n)
+{
+    float h = flightHeading(&fl), s = fSin(h), k = fCos(h);
+    staged = true;
+    seed = 77;                                              // the same every time
+    for (int i = 0, slot = 0; i < n; i++, c++) {
+        Foe *e = c->who == CAST_DAKOTA ? &pal : &foe[slot++];
+        memset(e, 0, sizeof *e);
+        e->on = true;
+        e->type = c->who == CAST_DAKOTA ? TRANSPORT : c->who == CAST_HEINKEL ? BOMBER : FIGHTER;
+        e->x = (float)fl.x + k * c->at.x + s * c->at.z; e->y = (float)fl.y + c->at.y; e->z = (float)fl.z + s * c->at.x - k * c->at.z;
+        e->hdg = e->base = wrap(h + c->turn);
+        e->speed = e->pace = c->speed;
+        e->turn = c->weave;
+        e->mode = WAIT;                                     // (being hit does not frighten it)
+        e->hp = c->hp;
+        e->floor = groundHeight(e->x, e->z, NULL) + 220;
+        e->rest = 1;
+        e->pal = e->type == FIGHTER && c->hunts;
+        if (e->type == BOMBER && c->hunts) { e->goal = aimHangar(); e->load = 4; }
+        axes(e);
+    }
+    choose(false);
+}
+bool combatActor(int i, Actor *a)
+{
+    const Foe *e = i < 0 ? &pal : &foe[i];
+    if (!e->on) return false;
+    *a = (Actor){{e->x, e->y, e->z}, e->v, e->hdg, e->dying};
+    return true;
+}
+bool combatGoal(int i, fvec *at) { *at = hangar[foe[i].goal].at; return foe[i].load < 4; }
+bool combatAim(fvec *dir, float *range, bool *on) { *dir = aimDir; *range = aimRange; *on = aimIn; return aimOk; }
 
 static void announce(const Wave *w)
 {
@@ -636,9 +680,9 @@ static void palStep(float dt)
     if (!(++look & 7)) pal.floor = groundHeight(pal.x + pal.v.x * 6, pal.z + pal.v.z * 6, NULL) + 220;
     if (pal.dying) fall(&pal, dt);
     else {
-        steer(&pal, d2 > 900.0f * 900.0f ? fAtan2(dx, -dz) : pal.hdg, CLAMP((pal.floor + 230 - pal.y) * 0.002f, -0.10f, 0.12f), 0.12f, dt);
+        steer(&pal, d2 > 900.0f * 900.0f ? fAtan2(dx, -dz) : pal.hdg, staged ? 0 : CLAMP((pal.floor + 230 - pal.y) * 0.002f, -0.10f, 0.12f), 0.12f, dt);
         if (fight.pal > 50 && (pal.smoke -= dt) <= 0) { pal.smoke = 0.15f; addPuff(along((fvec){pal.x, pal.y, pal.z}, pal.r, 2.8f), (fvec){0, 1, 0}, SMOKE, 1.1f, 1.4f); }
-        if (d2 < 2200.0f * 2200.0f && !fight.won && fight.dying == 0) {
+        if (d2 < 2200.0f * 2200.0f && !staged && !fight.won && fight.dying == 0) {
             fight.won = true; fight.left = 7;
             gameSay("Shobdon ahead! The Dakota is home. Thank you!", 6, 2);
             audioPlay(SND_CHIME, 100);
@@ -823,7 +867,7 @@ void combatStep(float dt, int vb, bool trigger)
     fvec p = me();
     // --- raids
     if (mpOn) duelStep(dt);
-    else if (!flying() && !fight.won && fight.dying == 0) {
+    else if (!staged && !flying() && !fight.won && fight.dying == 0) {
         bool bombs = false;                                 // still falling?
         for (int i = 0; i < MAXBOMB; i++) bombs |= bomb[i].on;
         if (setup.mission != M_RAIDS && fight.wave == fight.waves) {
@@ -1164,7 +1208,7 @@ void combatDraw(void)
             GFX_BEGIN = GL_QUADS;
             billboard(x, y, z, 1 + (px * (e->type != FIGHTER ? 18 : 12) >> 8), false);
         }
-        if (i == sel || e->dying) continue;
+        if (i == sel || e->dying || staged) continue;
         glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(26) | BIT(13));
         GFX_COLOR = i == nfoe || !enemy(i) ? RGB15(8, 24, 31) : RGB15(31, 10, 6);
         GFX_BEGIN = GL_TRIANGLES;
