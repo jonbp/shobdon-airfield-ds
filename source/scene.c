@@ -961,6 +961,7 @@ static void drawBuilding(int x, int y, int z, int cs, int sn, int hl, int hw, in
     int us = (hl >> 6) + 1, vs = (hw >> 6) + 1;             // one 32-texel tile per ~4 m
     if (us > 12) us = 12;
     if (vs > 8) vs = 8;
+    if (wall == TEX_SHED) { us = (us + 1) >> 1; vs = (vs + 1) >> 1; }     // broad ribs: narrow ones shimmer
     setObjTex(wall);
     GFX_BEGIN = GL_QUADS;
     int uw = texInfo[wall].w, vh = texInfo[wall].h;
@@ -1009,6 +1010,7 @@ static void windsock(int x, int y, int z)
     GFX_COLOR = mulColour(objTint, RGB15(28, 28, 28));
     int rx = cam.r[0] >> 9, rz = cam.r[2] >> 9;
     v3(x - rx, y + h, z - rz); v3(x - rx, y, z - rz); v3(x + rx, y, z + rz); v3(x + rx, y + h, z + rz);
+    v3(x - rx * 14, y + h + 6, z - rz * 14); v3(x - rx * 14, y + h, z - rz * 14); v3(x + rx * 14, y + h, z + rz * 14); v3(x + rx * 14, y + h + 6, z + rz * 14);     // the crossbar with its lamps
     float s = wx.w ? wx.w->windKt / 22.0f : 0;
     float dx = -fSin(wx.dir), dz = fCos(wx.dir), droop = 1 - CLAMP(s, 0, 1);
     float L = 3.6f * 32, hx = dx * L * (1 - 0.75f * droop), hz = dz * L * (1 - 0.75f * droop), hy = -L * 0.85f * droop;
@@ -1028,7 +1030,7 @@ static void nissen(const Struct *s, int y)
 {
     int cs = cosLerp(s->ang), sn = sinLerp(s->ang);
     int ax = (s->hl * cs) >> 12, az = (s->hl * sn) >> 12;
-    setObjTex(TEX_BARN);
+    setObjTex(TEX_SHED);                                    // black corrugated iron
     int px[2] = {0, 0}, pz[2] = {0, 0}, py = 0;
     for (int i = 0; i <= 6; i++) {
         int a = i * 2731, c = (cosLerp(a) * s->hw) >> 12, h = (sinLerp(a) * s->h) >> 12;
@@ -1036,7 +1038,7 @@ static void nissen(const Struct *s, int y)
         int x0 = s->x - ax + ox, z0 = s->z - az + oz, x1 = s->x + ax + ox, z1 = s->z + az + oz;
         if (i) {
             GFX_BEGIN = GL_QUADS;
-            GFX_COLOR = mulColour(mulColour(objTint, i > 1 && i < 6 ? RGB15(15, 15, 16) : RGB15(11, 11, 12)), RGB15(31, 31, 31));
+            GFX_COLOR = mulColour(mulColour(objTint, i > 1 && i < 6 ? RGB15(8, 8, 9) : RGB15(6, 6, 7)), RGB15(31, 31, 31));
             GFX_TEX_COORD = TEXTURE_PACK(0, 0); v3(px[0], py, pz[0]);
             GFX_TEX_COORD = TEXTURE_PACK(2048, 0); v3(px[1], py, pz[1]);
             GFX_TEX_COORD = TEXTURE_PACK(2048, 256); v3(x1, y + h, z1);
@@ -1057,14 +1059,79 @@ static void nissen(const Struct *s, int y)
     polyCount += 10;
 }
 
+static int eyeX, eyeY, eyeZ;                                // the camera, in the units of the buildings
+static void part(int x, int y, int z, int cs, int sn, int hl, int hw, int h, u16 wall, u16 top)      // a box, and only those of its sides that can be seen
+{
+    int ax = (hl * cs) >> 12, az = (hl * sn) >> 12, bx = (-hw * sn) >> 12, bz = (hw * cs) >> 12, y1 = y + h;
+    int cx[4] = {x - ax - bx, x + ax - bx, x + ax + bx, x - ax + bx}, cz[4] = {z - az - bz, z + az - bz, z + az + bz, z - az + bz};
+    int u = ((eyeX - x) * cs + (eyeZ - z) * sn) >> 12, v = ((eyeZ - z) * cs - (eyeX - x) * sn) >> 12;
+    const bool seen[4] = {v < -hw, u > hl, v > hw, u < -hl};
+    for (int s = 0; s < 4; s++) {
+        if (!seen[s]) continue;
+        int e = (s + 1) & 3;
+        GFX_COLOR = s < 2 ? mulColour(wall, RGB15(24, 24, 25)) : wall;
+        v3(cx[s], y1, cz[s]); v3(cx[e], y1, cz[e]); v3(cx[e], y, cz[e]); v3(cx[s], y, cz[s]);
+        polyCount++;
+    }
+    if (eyeY <= y1) return;
+    GFX_COLOR = top;
+    for (int s = 3; s >= 0; s--) v3(cx[s], y1, cz[s]);
+    polyCount++;
+}
+
+// Shobdon's tower: a thin black base, a balcony all round, and a teal cab that leans outwards under a roof rising to the south
+static void tower(const Struct *s, int y, int cs, int sn, int depth, u16 wall, u16 roof)
+{
+    static const s16 wide[4] = {256, 276, 328, 350}, north[4] = {130, 164, 204, 222}, south[4] = {130, 164, 226, 250};
+    const u16 rail = mulColour(objTint, RGB15(22, 25, 25)), dark = mulColour(objTint, RGB15(5, 5, 6));
+    setObjTex(TEX_NONE);
+    GFX_BEGIN = GL_QUADS;
+    part(s->x, y - 48, s->z, cs, sn, s->hl * 7 / 8, s->hw * 7 / 8, 48 + 125, dark, dark);
+    part(s->x, y + 124, s->z, cs, sn, s->hl + 36, s->hw + 36, 6, rail, rail);
+    int px[4], py[4], pz[4];
+    for (int k = 0; k < 4; k++) {
+        int hl = s->hl * wide[k] >> 8, hw = s->hw * wide[k] >> 8, ax = (hl * cs) >> 12, az = (hl * sn) >> 12, bx = (-hw * sn) >> 12, bz = (hw * cs) >> 12;
+        int x[4] = {s->x - ax - bx, s->x + ax - bx, s->x + ax + bx, s->x - ax + bx}, z[4] = {s->z - az - bz, s->z + az - bz, s->z + az + bz, s->z - az + bz};
+        int h[4] = {y + north[k], y + north[k], y + south[k], y + south[k]};
+        for (int q = 0; q < 4 && k; q++) {
+            int e = (q + 1) & 3;
+            u16 c = k == 2 ? mulColour(objTint, RGB15(9, 14, 17)) : wall;
+            GFX_COLOR = q < 2 ? mulColour(c, RGB15(24, 24, 25)) : c;
+            v3(x[q], h[q], z[q]); v3(x[e], h[e], z[e]); v3(px[e], py[e], pz[e]); v3(px[q], py[q], pz[q]);
+        }
+        memcpy(px, x, sizeof px); memcpy(py, h, sizeof py); memcpy(pz, z, sizeof pz);
+    }
+    GFX_COLOR = roof;
+    for (int q = 3; q >= 0; q--) v3(px[q], py[q], pz[q]);
+    polyCount += 13;
+    if (depth > 160) return;
+    #define ON(u, v) s->x + (((u) * cs - (v) * sn) >> 12), y, s->z + (((u) * sn + (v) * cs) >> 12)
+    #define AT(u, v, up, l, w, h, c) do { int q_[3] = {ON(u, v)}; part(q_[0], q_[1] + (up), q_[2], cs, sn, l, w, h, c, c); } while (0)
+    for (int e = -1; e <= 1; e += 2) {                      // the rail
+        AT(0, e * (s->hw + 34), 158, s->hl + 36, 1, 3, rail);
+        AT(e * (s->hl + 34), 0, 158, 1, s->hw + 36, 3, rail);
+    }
+    AT(18, s->hw + 38, 134, 26, 2, 22, mulColour(objTint, RGB15(30, 25, 4)));      // the board with the runway in use
+    for (int e = -1; e <= 1; e++) AT(e * 40, e * 12 - 20, 215, 1, 1, 96 - e * 22, dark);      // aerials
+    #undef AT
+    #undef ON
+}
+
 static void drawStructures(const Airfield *a, float camDist)
 {
     objReset();
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_FOG | POLY_ID(6));
     int cxu = (int)((FX2F(cam.pos.x) - a->x) * 32), czu = (int)((FX2F(cam.pos.z) - a->z) * 32);
+    eyeX = cxu; eyeY = (int)((FX2F(cam.pos.y) - a->p0) * 32); eyeZ = czu;
     for (int i = 0; i < a->nst; i++) {
         const Struct *s = &structs[a->first + i];
+        if (s->kind == 7 && camDist > 900) continue;
         int dx = (s->x - cxu) >> 5, dz = (s->z - czu) >> 5, depth = -(dx * cam.b[0] + dz * cam.b[2]) >> 12;
+        if (s->kind == 7) {                                 // details: as long as they are more than a pixel
+            int size = s->hl > s->hw ? s->hl : s->hw;
+            if (s->h > size * 2) size = s->h >> 1;
+            if (depth > size * 9 || depth > 300 || depth < -8) continue;
+        }
         if (depth < -70 && cam.b[1] < 2500 && cam.b[1] > -2500) continue;
         int side = (dx * cam.r[0] + dz * cam.r[2]) >> 12;
         if ((side < 0 ? -side : side) > (depth < 0 ? 0 : depth) + 110) continue;
@@ -1075,9 +1142,15 @@ static void drawStructures(const Airfield *a, float camDist)
         u16 wc = mulColour(s->wall, objTint), rc = mulColour(s->roof, objTint);
         switch (s->kind) {
         case 0: drawBuilding(s->x, y, s->z, cs, sn, s->hl, s->hw, s->h, s->rise, TEX_NONE, TEX_NONE, TEX_NONE, wc, rc); break;
-        case 1: drawBuilding(s->x, y, s->z, cs, sn, s->hl, s->hw, s->h, s->rise, TEX_HANGAR_WALL, TEX_HANGAR_DOOR, TEX_BARN,
-                             mulColour(objTint, RGB15(31, 31, 31)), mulColour(rc, RGB15(31, 31, 31))); break;
+        case 1:
+            if (s->var) {                                   // Shobdon's: ribbed walls, but not too far off, and plain roofs (their ribs would shimmer)
+                const u16 mean = RGB15(24, 25, 25);
+                int wall = depth > 130 ? TEX_NONE : TEX_SHED;
+                drawBuilding(s->x, y, s->z, cs, sn, s->hl, s->hw, s->h, s->rise, wall, wall, TEX_NONE, wall == TEX_NONE ? mulColour(wc, mean) : wc, mulColour(rc, mean));
+            } else drawBuilding(s->x, y, s->z, cs, sn, s->hl, s->hw, s->h, s->rise, TEX_HANGAR_WALL, TEX_HANGAR_DOOR, TEX_BARN, mulColour(objTint, RGB15(31, 31, 31)), rc);
+            break;
         case 2:                                             // tower: narrow dark base, glazed cab leaning out over it
+            if (s->var) { tower(s, y, cs, sn, depth, wc, rc); break; }
             drawBuilding(s->x, y, s->z, cs, sn, s->hl, s->hw, s->h * 5 / 9, 0, TEX_NONE, TEX_NONE, TEX_NONE, mulColour(RGB15(7, 7, 8), objTint), rc);
             drawBuilding(s->x, y + s->h * 5 / 9 + 48, s->z, cs, sn, s->hl * 5 / 4, s->hw * 5 / 4, s->h * 4 / 9, 0, TEX_TOWER, TEX_TOWER, TEX_NONE,
                          mulColour(RGB15(31, 31, 31), objTint), rc);
@@ -1089,12 +1162,20 @@ static void drawStructures(const Airfield *a, float camDist)
             if (depth > 500) break;
             drawBuilding(s->x, y, s->z, 4096, 0, 5, 5, s->h, 0, TEX_NONE, TEX_NONE, TEX_NONE, wc, rc);
             break;
+        case 7:
+            setObjTex(TEX_NONE);
+            GFX_BEGIN = GL_QUADS;
+            part(s->x, y + s->var * 4, s->z, cs, sn, s->hl, s->hw, s->h, wc, rc);
+            break;
         }
     }
     if (a == &airfields[0] && camDist < 1000) {             // based aircraft on the grass park
-        static const s16 park[5][3] = {{75, -122, 700}, {118, -127, 1400}, {160, -133, 300}, {205, -138, 1000}, {262, -146, 500}};
-        for (int i = 0; i < 5; i++) {
+        static const s16 park[7][3] = {{75, -122, 700}, {118, -127, 1400}, {160, -133, 300}, {205, -138, 1000}, {262, -146, 500}, {6, -178, -9000}, {-8, -196, -5200}};        // (the last two on the apron)
+        for (int i = 0; i < 7; i++) {
             float x = a->x + park[i][0], z = a->z + park[i][1];
+            int ex = (int)(x - FX2F(cam.pos.x)), ey = (int)(a->p0 - FX2F(cam.pos.y)), ez = (int)(z - FX2F(cam.pos.z));
+            int ahead = -(ex * cam.b[0] + ey * cam.b[1] + ez * cam.b[2]) >> 12, side = (ex * cam.r[0] + ey * cam.r[1] + ez * cam.r[2]) >> 12;
+            if (ahead < -10 || (side < 0 ? -side : side) > ahead + 25) continue;      // out of the picture
             modelDraw(8 + (i & 1), x, a->p0 + a->p1 * park[i][0] + a->p2 * park[i][1] + 1.1f, z, 2.9f + park[i][2] * 0.0002f);
         }
     }

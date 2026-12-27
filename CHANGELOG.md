@@ -15,13 +15,14 @@ All notable changes to Shobdon Airfield DS are listed here. The format is based 
 - Flying together: two to four players over local wireless, in free flight or in a fight
 - Fights against a squadron of up to eight CPU pilots, or Blue against Red with CPU pilots on both sides
 - Signals between players: ten phrases, flares, coloured smoke, a meeting point on the map and an arrow to a friend
-- Left alone for three seconds, the title screen shows one short flight after another under its name: over the airfield, a take-off, a loop, rolls at dusk, a jumbo at dawn, a landing at night, and four from the fights with a dogfight, an air raid, an escort and an interception
+- Left alone for three seconds, the title screen shows one short flight after another under its name: a tour of Shobdon with its tower, hangars, clubhouse, gliding club and wartime runway, aircraft from the Cessna to a jumbo, and four fights
 - The JBP logo, year and jonbp.co.uk on the title screen
 - *Easy* handling: hold L and R together to roll and loop any aircraft with the D-pad
 - *Realistic* handling: a trim wheel (hold Y and press L or R), with the trimmed speed on the panel
 
 ### Changed
 
+- Shobdon's buildings look like they do in photographs: the pale main hangar with its open doors, the black clubhouse hut with white dormer windows, the teal tower with its balcony and aerials, the teal hangars, the fuel bowser and the fire tender
 - *Realistic* handling is rebuilt: the aircraft keeps its trimmed speed with the stick released, each type rolls at a believable rate,
   full rudder gives a sideslip instead of a tumble, and a stall with rudder can turn into a spin
 - *Realistic*: the A320 and the Typhoon fly by wire, with limits on angle of attack and g, and on bank in the A320
