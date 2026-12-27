@@ -15,7 +15,7 @@ All notable changes to Shobdon Airfield DS are listed here. The format is based 
 - Flying together: two to four players over local wireless, in free flight or in a fight
 - Fights against a squadron of up to eight CPU pilots, or Blue against Red with CPU pilots on both sides
 - Signals between players: ten phrases, flares, coloured smoke, a meeting point on the map and an arrow to a friend
-- Under its name, the title screen shows short flights when it is left alone: over the airfield, a take-off, a low pass, a loop, and two at dusk
+- Left alone for three seconds, the title screen shows one short flight after another under its name: over the airfield, a take-off, a loop, rolls at dusk, a jumbo at dawn, a landing at night, and four from the fights with a dogfight, an air raid, an escort and an interception
 - The JBP logo, year and jonbp.co.uk on the title screen
 - *Easy* handling: hold L and R together to roll and loop any aircraft with the D-pad
 - *Realistic* handling: a trim wheel (hold Y and press L or R), with the trimmed speed on the panel

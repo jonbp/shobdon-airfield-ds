@@ -10,7 +10,7 @@ static u8 *data;
 static struct { u32 ofs, len; } *tab;
 static u8 *pcm;
 static int chEng = -1, chWind = -1, chRum = -1, chStall = -1, chGuns = -1, chRain = -1;
-bool optMusic = true;
+bool optMusic = true, audioMuted;
 
 static void musicLoad(void);
 static void musicCut(void);
@@ -43,10 +43,10 @@ static int rate(int id)                                     // gunfire is record
 {
     return id == SND_GUNS || id == SND_STRIKE || id == SND_THUD || id >= SND_TAIL ? 22050 : 11025;
 }
-void audioPlay(int id, int vol) { if (pcm) start(id, rate(id), vol, false); }
+void audioPlay(int id, int vol) { if (pcm && !audioMuted) start(id, rate(id), vol, false); }
 void audioPlayAt(int id, int vol, int pitch, int pan)
 {
-    if (pcm && vol > 0) soundPlaySample(pcm + tab[id].ofs, SoundFormat_8Bit, tab[id].len, rate(id) * pitch / 100, CLAMP(vol, 1, 127), CLAMP(pan, 0, 127), false, 0);
+    if (pcm && vol > 0 && !audioMuted) soundPlaySample(pcm + tab[id].ofs, SoundFormat_8Bit, tab[id].len, rate(id) * pitch / 100, CLAMP(vol, 1, 127), CLAMP(pan, 0, 127), false, 0);
 }
 
 void audioStop(void)
@@ -62,7 +62,7 @@ void audioStop(void)
 
 void audioGuns(bool on)
 {
-    if (!pcm || on == (chGuns >= 0)) return;
+    if (!pcm || audioMuted || on == (chGuns >= 0)) return;
     if (on) chGuns = start(SND_GUNS, rate(SND_GUNS), 116, true);
     else { soundKill(chGuns); chGuns = -1; audioPlay(SND_TAIL, 104); }      // the last rounds, rolling away
 }
