@@ -15,6 +15,31 @@ All notable changes to Shobdon Airfield DS are listed here. The format is based 
 - Flying together: two to four players over local wireless, in free flight or in a fight
 - Fights against a squadron of up to eight CPU pilots, or Blue against Red with CPU pilots on both sides
 - Signals between players: ten phrases, flares, coloured smoke, a meeting point on the map and an arrow to a friend
+- Left alone for three seconds, the title screen shows one short flight after another under its name: a tour of Shobdon with its tower, hangars, clubhouse, gliding club and wartime runway, aircraft from the Cessna to a jumbo, and four fights. Every scene has its own time of day and weather, never the same twice running
+- Back from the flight plan to the title screen with B, or by touching *Title*
+- The JBP logo, year and jonbp.co.uk on the title screen
+- *Easy* handling: hold L and R together to roll and loop any aircraft with the D-pad
+- *Realistic* handling: a trim wheel (hold Y and press L or R), with the trimmed speed on the panel
+
+### Changed
+
+- Shobdon's buildings look like they do in photographs: the pale main hangar with its open doors, the black clubhouse hut with white dormer windows, the teal tower with its balcony and aerials, the teal hangars, the fuel bowser and the fire tender
+- *Realistic* handling is rebuilt: the aircraft keeps its trimmed speed with the stick released, each type rolls at a believable rate,
+  full rudder gives a sideslip instead of a tumble, and a stall with rudder can turn into a spin
+- *Realistic*: the A320 and the Typhoon fly by wire, with limits on angle of attack and g, and on bank in the A320
+- The way to the next hoop, runway or raider is marked at the edge of the screen, with the degrees to turn, instead of by a small
+  arrow next to its name. In view, airfields get a marker too
+- Bars instead of percentages at the top of the screen, for power and in a fight for health: yours and the Dakota's. Health runs down
+  from green through amber to red, where the figure for damage used to go up
+- The Chipmunk swings to the right on take-off, as its engine turns the other way; the Pitts pulls less to the side, and the ASK 21's
+  nose swings less against its ailerons
+
+### Fixed
+
+- The aircraft parked on the grass at Shobdon can be seen. They used to be drawn far behind the landscape, so nobody ever did. Do not
+  taxi into them
+- Smoother flying near airfields, under many clouds and over towns at night: less is worked out for what is out of the picture
+- *Realistic*: holding the stick back on the winch, as the tips say, no longer stalls the glider
 
 ## [1.0.0] - 2026-12-24
 

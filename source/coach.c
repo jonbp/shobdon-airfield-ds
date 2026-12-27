@@ -23,7 +23,7 @@ static const char *warn;
 static const Airfield *endField;
 static int endBest;
 static float overT;                                         // the same for the first look at the clouds from above, per flight
-static float intro[4];                                      // seconds each one-off tip has been up, for the whole session
+static float intro[5];                                      // seconds each one-off tip has been up, for the whole session
 
 static float wrapPi(float a) { while (a > 3.1415927f) a -= 6.2831853f; while (a < -3.1415927f) a += 6.2831853f; return a; }
 static int kt(float v) { return (int)(KT(v) + 0.5f); }
@@ -184,6 +184,14 @@ static int chooseTip(char *b, int n)                        // returns the tone;
     }
     if (V > a->vne * 0.92f) SAY(3, a->glider ? "Too fast. Hold *%s* to raise the nose." : "Too fast. Hold *%s* gently, and *B* for less power.", back());
 
+    if (ct.stunt) {
+        if (fabsf(ct.pitch) + fabsf(ct.roll) < 0.1f) SAY(0, "Hold *Left* or *Right* to roll, or *%s* to loop.", back());
+        SAY(0, "Let go of *L* and *R* to fly level again.");
+    }
+    if (fl.stunt) return 0;
+    static float trimT;                                     // Realistic: once, for as long as it takes to read
+    if (!setup.assist && !a->fbw && !fl.onGround && trimT < 7) { trimT += 8 / 60.0f; SAY(0, "Trim it to fly by itself: hold *Y*, then *L* for nose down or *R* for nose up."); }
+
     float x, y, z;
     const char *name;
     if (gameGate(0, &x, &y, &z, &name)) {
@@ -224,9 +232,9 @@ static int chooseTip(char *b, int n)                        // returns the tone;
         for (int i = 0; i < 4; i++) if (intro[i] < 6) { intro[i] += 8 / 60.0f; SAY(0, "%s", how[i]); }
         return 0;
     }
-    static const char *const once[4] = {"*SELECT* swaps the instruments for a map.", "*X* changes the view.",
-                                        "The arrow at the top points to the nearest airfield.", "To land, come down near an airfield. Tips will help."};
-    for (int i = 0; i < 4; i++) if (intro[i] < 6) { intro[i] += 8 / 60.0f; SAY(0, "%s", once[i]); }
+    static const char *const once[5] = {"*SELECT* swaps the instruments for a map.", "*X* changes the view.",
+                                        "The arrow at the edge of the screen points to the nearest airfield.", "To land, come down near an airfield. Tips will help.", "Rolls and loops: hold *L* and *R* together, and use the D-pad."};
+    for (int i = 0; i < (setup.assist == 2 ? 5 : 4); i++) if (intro[i] < 6) { intro[i] += 8 / 60.0f; SAY(0, "%s", once[i]); }
     return 0;
 }
 
@@ -268,7 +276,7 @@ void coachStep(float dt)
         warn = fight.dying > 0 ? NULL : fl.stalled ? "STALL"
              : low && a->retract && !ct.gearDown && !climbing && fl.agl < 120 && fl.vs < -0.5f && fl.ias < a->vapp * (combatOn() ? 1.1f : 1.6f) ? "GEAR UP"
              : combatOn() && combatWatched() ? "BEHIND YOU"
-             : low && fl.vs < -7 && fl.agl < -fl.vs * 7 && !(runway && fl.vs > -9) ? "PULL UP"
+             : low && !fl.stunt && fl.vs < -7 && fl.agl < -fl.vs * 7 && !(runway && fl.vs > -9) ? "PULL UP"
              : low && fl.ias > a->vne * 0.97f ? "TOO FAST" : NULL;
         break;
     }

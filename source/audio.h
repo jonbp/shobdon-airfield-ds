@@ -13,4 +13,5 @@ void musicPlay(int track);
 void musicStart(void);                                              // the last looping piece again
 void musicStop(void);                                               // fades out over a few ticks of musicTick
 void musicTick(void);                                               // often, from the main loop (never from an interrupt); keeps time by g_vblanks
+extern bool audioMuted;                                             // no new sounds (the scenes on the title screen)
 extern bool optMusic;                                               // may change at any time: off silences the music, on takes it up again
