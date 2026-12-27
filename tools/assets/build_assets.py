@@ -117,7 +117,29 @@ def icon():
 
 
 # ---------------------------------------------------------------- airfields and structures
-KIND = {"box": 0, "hangar": 1, "tower": 2, "nissen": 3, "caravan": 4, "windsock": 5, "mast": 6}
+KIND = {"box": 0, "hangar": 1, "tower": 2, "nissen": 3, "caravan": 4, "windsock": 5, "mast": 6, "part": 7}
+
+# What photographs of 2016 to 2020 show on Shobdon's buildings (docs/research/shobdon-airfield.md), drawn only from close by.
+# Along the building's long axis, across it (+ is south or west), height of its foot, then its size the same way (all in metres), walls, top
+WHITE, DARK, GLASS, GREY = "#e4e8e6", "#1c2022", "#4c6880", "#8c9494"
+PARTS = {
+    "main_hangar": [(-36.8, 0, 0, 0.4, 11.0, 6.3, "#22282a", GREY), (-36.7, -11.4, 0.2, 0.4, 9.6, 6.4, "#c4cac8", GREY), (-36.7, 11.4, 0.2, 0.4, 9.6, 6.4, "#c4cac8", GREY),
+                    (-36.9, 0, 6.7, 0.8, 44.0, 0.5, "#5c686c", "#5c686c")],                              # the doors, one open, and their rail
+    "clubhouse_nissen": [p for u in (-10.5, -3.5, 3.5, 10.5) for p in ((u, 3.0, 0.9, 2.8, 2.0, 2.0, WHITE, "#34383a"), (u, 4.05, 1.4, 1.9, 0.2, 1.1, GLASS, WHITE))] +      # dormers
+                        [(-17.9, 2.1, 1.0, 0.2, 1.2, 1.4, GLASS, WHITE), (-17.9, -2.3, 1.0, 0.2, 1.2, 1.4, GLASS, WHITE), (-18.9, -0.2, 0, 2.2, 2.4, 2.6, DARK, DARK),   # west end: windows and porch
+                         (17.9, 0, 1.1, 0.2, 1.7, 1.4, GLASS, WHITE), (12.5, -0.6, 3.6, 0.35, 0.35, 1.9, "#7c4830", DARK), (6.5, 0, 3.7, 1.0, 1.0, 0.7, DARK, DARK),      # east end, stove pipe, vent
+                         (-20.0, 4.6, 0, 0.25, 0.25, 12.5, "#5a5048", DARK), (-15.0, 7.0, 0, 0.2, 0.2, 9.0, "#5a5048", DARK)] +                                          # aerial masts
+                        [p for u, v, c in ((23.5, -4.6, "#a4a8ac"), (26.0, -4.4, "#20304c"), (28.5, -4.2, "#404448"))
+                         for p in ((u, v, 0.3, 1.8, 4.2, 0.75, c, c), (u, v, 1.05, 1.6, 2.2, 0.55, GLASS, c))],                                                          # cars
+    "microlight_office": [(u, 4.25, 1.0, 1.7, 0.2, 1.0, GLASS, WHITE) for u in (-5.0, -1.7, 1.7, 5.0)] +
+                         [p for u, c in ((-6.0, "#a83028"), (-3.2, "#d8dcdc"), (2.4, "#284878"), (5.2, "#386848"))
+                          for p in ((u, 12.0, 0.3, 1.8, 4.2, 0.75, c, c), (u, 12.0, 1.05, 1.6, 2.2, 0.55, GLASS, c))],
+    "east_hangar_small": [(0, 9.75, 0, 13.0, 0.3, 4.0, "#a4acac", GREY)],
+    "tiger_hangar": [(-24.8, 10.7, 0, 21.0, 0.3, 3.9, "#a4aca8", GREY), (-1.1, 10.7, 0, 18.7, 0.3, 3.9, "#a4aca8", GREY), (24.0, 10.7, 1.6, 3.0, 0.2, 1.4, WHITE, WHITE)],
+    "tiger_offices": [(0, 8.0, 2.4, 5.0, 0.3, 1.9, WHITE, WHITE), (-5.0, 8.0, 0.9, 2.2, 0.3, 1.2, GLASS, WHITE), (5.0, 8.0, 0.9, 2.2, 0.3, 1.2, GLASS, WHITE)],
+    "fire_and_bowser_compound": [(-2.0, 2.0, 0.3, 9.0, 2.3, 0.9, DARK, DARK), (-2.8, 2.0, 1.2, 7.2, 2.4, 1.9, "#f0f0ec", "#f8f8f4"), (2.2, 2.0, 1.2, 1.8, 2.3, 1.6, "#f0f0ec", WHITE),    # the fuel bowser
+                                 (0, -3.0, 0.4, 6.8, 2.4, 2.3, "#c02c20", "#d8d8d0"), (3.0, -3.0, 1.5, 1.0, 2.45, 0.9, GLASS, "#c02c20")],                                                  # and the fire tender
+}
 
 
 def rgb15(c):
@@ -136,11 +158,11 @@ def shobdon_structs(f):
         dst["width"], dst["len"] = src["width_m"], src["length_m"]
     out = []
 
-    def add(kind, x, z, l, w, brg, h, rise, wall, roof):
+    def add(kind, x, z, l, w, brg, h, rise, wall, roof, var=0):      # var: 1 = as at Shobdon, in its own colours; parts: height of the foot, 1/8 m
         # brg: true bearing of the long axis -> angle of the unit vector in (x east, z south)
         ang = math.radians(brg - 90)
         out.append(struct.pack("<hhhhhhhHHBB", round((x - f["x"]) * 32), round((z - f["z"]) * 32), round(l * 16), round(w * 16),
-                               round(ang / math.pi * 16384), round(h * 32), round(rise * 32), rgb15(wall), rgb15(roof), KIND[kind], 0))
+                               round(ang / math.pi * 16384), round(h * 32), round(rise * 32), rgb15(wall), rgb15(roof), KIND[kind], var))
 
     for s in d["structures"]:
         if s.get("exists") == "unconfirmed" or s.get("zone") == "near_airfield":
@@ -151,7 +173,7 @@ def shobdon_structs(f):
         if k in ("windsock", "mast"):
             add(k, x, z, 1, 1, b, h, 0, s["wall_colour"], s["roof_colour"])
         elif k == "tower":
-            add("tower", x, z, l, w, b, h, 0, "#f0f0f0", s["roof_colour"])
+            add("tower", x, z, l, w, b, h, 0, s["wall_colour"], s["roof_colour"], 1)
         elif k == "nissen":
             add("nissen", x, z, l, w, b, h, 0, s["wall_colour"], s["roof_colour"])
         elif k == "caravan_site":
@@ -167,12 +189,18 @@ def shobdon_structs(f):
             ang = math.radians(b - 90)
             for i in range(5):
                 add("caravan", x + math.cos(ang) * (i - 2) * 6, z + math.sin(ang) * (i - 2) * 6, 8, 1.6, b + 90, 1.8, 0, "#f8f8f8", "#f8f8f8")
-        elif k in ("signals",) or h < 1:
+        elif k in ("signals",) or h < 1 or s["id"] == "fire_and_bowser_compound":
             continue
         else:
             big = k == "hangar" or l * w > 900
             rise = {"gable": min(w * 0.17, h * 0.4), "mono": 0, "flat": 0, "barrel": h * 0.4}.get(s["roof"], 0)
-            add("hangar" if big else "box", x, z, l, w, b, h - rise, rise, s["wall_colour"], s["roof_colour"])
+            add("hangar" if big else "box", x, z, l, w, b, h - rise, rise, s["wall_colour"], s["roof_colour"], int(big))
+    at = {s["id"]: s for s in d["structures"]}
+    for n, parts in PARTS.items():
+        x, z = geo.to_world(*at[n]["centre"])
+        ang = math.radians(at[n]["heading_deg"] - 90)
+        for u, v, foot, l, w, h, wall, top in parts:
+            add("part", x + math.cos(ang) * u - math.sin(ang) * v, z + math.sin(ang) * u + math.cos(ang) * v, l, w, at[n]["heading_deg"], h, 0, wall, top, round(foot * 8))
     # Kingspan works and the other large sheds nearby come from the map's own building layer.
     return out
 

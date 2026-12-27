@@ -29,23 +29,31 @@ typedef struct {
 #define RW26 262.7f                     // the threshold is at (404, -48); the hangars are on the north side, at z = -220 to -250
 static const Scene scenes[] = {
     {.ac = -1, .sky = 1, .secs = 11, .cam = PASS, .a = {1000, 150, 230}, .b = {190, 32, 10}, .c = {20, 0, -120}, .name = "Shobdon Airfield", .what = "Herefordshire"},
+    {.ac = AC_CHIPMUNK, .sky = 1, .secs = 9, .x = 290, .high = 34, .z = -290, .heading = RW26, .speed = 46,
+     .cam = PASS, .a = {30, 3, -148}, .b = {84, 6, -146}, .c = {62, 6, -178}, .name = "Control tower", .what = "Shobdon Information"},
     {.ac = AC_CESSNA, .sky = 1, .secs = 10, .x = 262, .z = -29, .heading = RW26, .speed = 23, .move = {{1.5f, 0.6f}, {5, 0.25f}},
      .cam = SPOT, .a = {40, 2.5f, 24}, .b = {28}},
+    {.ac = -1, .sky = 1, .secs = 8, .cam = PASS, .a = {-62, 4, -250}, .b = {-34, 13, -176}, .c = {34, 6, -218}, .name = "Main hangar", .what = "Built in the war"},
     {.ac = AC_SPITFIRE, .sky = 1, .secs = 13, .x = 1200, .high = 520, .z = 700, .heading = 290, .speed = 100,
      .cam = WITH, .on = RAIDER, .a = {7, 3.5f, 24}, .b = {0.35f, 0, 1.2f}, .name = "Dogfight", .what = "Spitfire and Bf 109",
      .cast = {{CAST_109, {0, 3, 100}, 0, 100, 0.45f, 22}}, .hunt = 0.01f, .fire = 2.5f, .keep = 95},
+    {.ac = -1, .sky = 1, .secs = 8, .cam = PASS, .a = {12, 3, -160}, .b = {66, 4, -158}, .c = {42, 2, -188}, .name = "Clubhouse and cafe", .what = "A wartime hut"},
     {.ac = AC_PITTS, .sky = 1, .secs = 15, .x = 700, .high = 330, .z = 420, .heading = 300, .speed = 58, .move = {{0.8f, 1, 0, true}, {14}},
      .cam = ROUND, .a = {60, 5, 15}, .b = {0, 2.5f}},
+    {.ac = -1, .sky = 1, .secs = 10, .cam = PASS, .a = {640, 75, -60}, .b = {-60, 40, 20}, .c = {-420, 0, 57}, .name = "Runway 26", .what = "On wartime concrete"},
     {.ac = AC_SPITFIRE, .sky = 1, .secs = 15, .x = 997, .high = 180, .z = -341, .heading = RW26, .speed = 80,
      .cam = RAID, .a = {-250, 8, -160}, .b = {190}, .name = "Air raid", .what = "Heinkels over Shobdon",
      .cast = {{CAST_HEINKEL, {0, -30, 260}, 0, 66, 0, 32, true}, {CAST_HEINKEL, {30, -16, 200}, 0, 66, 0, 16, true}}, .hunt = 0.01f, .fire = 8, .keep = 200},
     {.ac = AC_TYPHOON, .sky = 2, .secs = 10, .x = 1500, .high = 420, .z = 300, .heading = 280, .speed = 190, .move = {{2.5f, 0, 1, true}, {7.6f}},
      .cam = ROUND, .a = {215, 9, 27}, .b = {0, 5}},
+    {.ac = AC_GLIDER, .sky = 1, .secs = 10, .x = 500, .high = 46, .z = -300, .heading = RW26, .speed = 27,
+     .cam = PASS, .a = {395, 4, -150}, .b = {330, 9, -140}, .c = {346, 4, -205}, .name = "Gliding club", .what = "Hangar and trailers"},
     {.ac = AC_GLIDER, .sky = 2, .secs = 13, .x = 520, .high = 260, .z = 420, .heading = 285, .speed = 27, .move = {{0, 0, 0.35f}, {6, 0, 0}},
      .cam = ROUND, .a = {120, 11, 22}, .b = {0, 4}},
     {.ac = AC_SPITFIRE, .sky = 1, .secs = 14, .x = 3600, .high = 480, .z = 1500, .heading = 290, .speed = 71,
      .cam = ROUND, .on = DAKOTA, .a = {30, 9, 40}, .b = {0, 7}, .name = "Escort", .what = "A Dakota on its way home",
      .cast = {{CAST_109, {51, 2, -165}, 0, 96, 0, 12, true}, {CAST_DAKOTA, {32, -3, 14}, 0, 70, 0, 100}}, .hunt = 7.4f, .fire = 8, .keep = 90},
+    {.ac = -1, .sky = 1, .secs = 8, .cam = PASS, .a = {112, 10, -148}, .b = {172, 5, -194}, .c = {224, 3, -236}, .name = "Helicopter hangar", .what = "East apron"},
     {.ac = AC_747, .sky = 0, .secs = 11, .x = 1500, .high = 620, .z = 900, .heading = 300, .speed = 105, .move = {{3, 0, 0.3f}, {7}},
      .cam = ROUND, .a = {40, 9, 95}, .b = {0, 14}},
     {.ac = AC_MUSTANG, .sky = 2, .secs = 10.5f, .x = 900, .high = 460, .z = 900, .heading = 250, .speed = 100,
@@ -162,8 +170,8 @@ void demoNext(void)
         fl.rpm = a->rpmMax * 0.9f;
         ct.throttle = a->glider ? 0 : s->land ? 0.35f : a->jets && !a->agile ? 0.6f : 1;
         ct.brake = false;
-        ct.flaps = s->land;
-        fl.flapPos = s->land ? 1.0f / a->flapSteps : 0;
+        ct.flaps = s->land && a->flapSteps;
+        fl.flapPos = s->land && a->flapSteps ? 1.0f / a->flapSteps : 0;
         if (s->high && a->retract && !s->land) { ct.gearDown = false; fl.gearPos = 0; }
     }
     if (cast) combatStage(s->cast, cast);

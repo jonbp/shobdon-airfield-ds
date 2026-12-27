@@ -47,15 +47,15 @@ Positions and footprints are from OpenStreetMap unless marked *traced* (from May
 
 | Structure | Size (m) | Height [E] | Looks like |
 |---|---|---|---|
-| Main hangar | 73 x 35 | 12 | WW2 shed, low gable, big doors facing west. Off-white and grey walls. Roof in three bands: rust, dark grey, white. Probably an RAF T2 [E] |
-| Clubhouse and Hotspur Cafe | 35 x 8 | 3.9 | **WW2 Nissen-type hut**, black curved roof, white ends, white dormer windows |
-| Control tower | 5 x 4 | 7 | Narrow dark base, wider teal cab leaning outwards, balcony, yellow runway number boards |
+| Main hangar | 73 x 35 | 12 | WW2 shed, low gable, big sliding doors facing west, on a rail that sticks out on both sides. Off-white and grey walls. Roof in three bands: rust, dark grey, white. Probably an RAF T2 [E] |
+| Clubhouse and Hotspur Cafe | 35 x 8 | 3.9 | **WW2 Nissen-type hut**, black curved roof, white ends, white dormer windows along the south side. West end: two windows and a black porch. East end: one window. A stove pipe, a vent and two tall aerial masts |
+| Control tower | 5 x 4 | 7 | Narrow dark base, wider teal cab leaning outwards, roof rising to the south, balcony, yellow runway number boards, aerials |
 | Low building by the tower | 15 x 6 | 3.2 | Dark timber, pale grey roof. Use unknown |
 | Gliding club cabin | 8 x 4 | 2.7 | Cream portable cabin |
 | Microlight office (*traced*) | 14 x 8 | 2.8 | Tan flat-roofed cabins by the apron gate |
-| Small east hangar | 22 x 19 | 6.5 | Pale modern shed. Operator unknown |
+| Small east hangar | 22 x 19 | 6.5 | Modern teal shed with white trim (2020 photo). Operator unknown |
 | Tiger Helicopters offices | 19 x 16 | 6.5 | Blue walls and roof |
-| Tiger Helicopters hangar | 75 x 21 | 7.5 | Long pale steel shed, rows of rooflights |
+| Tiger Helicopters hangar | 75 x 21 | 7.5 | Long **teal** steel shed with two wide grey doors facing the apron, pale roof with rows of rooflights (2020 photo) |
 | Glider hangar (*traced*) | 40 x 26 | 7 | Pale and grey gable roof. Gliding club use is inferred |
 | Older shed beside it (*traced*) | 25 x 12 | 4.5 | Dull grey-brown. Use unknown |
 | Three farm sheds | 80 x 22 each | 5.5 | Long grey sheds, not part of the airfield |
@@ -128,7 +128,7 @@ All landmark heights above ground are estimates.
 1. All building heights, and the widths of the grass taxiways.
 2. Which building is the gliding club's hangar. The evidence is circumstantial.
 3. Whether the hangar approved in 2023 exists.
-4. Current paint colours. The latest ground photos I saw are from 2020 and the imagery is from May 2023.
+4. Current paint colours. The latest ground photos I saw are from 2020 and the imagery is from May 2023. The game uses the colours of 2020.
 5. The uses of the small east hangar and the low building beside the tower.
 
 Geograph and Historic England blocked some automated page requests, so I used Geograph photos republished by ABCT and the British Listed Buildings copy of the Arches listing.
@@ -143,7 +143,8 @@ Geograph and Historic England blocked some automated page requests, so I used Ge
 - [Wikipedia: Shobdon Airfield](https://en.wikipedia.org/wiki/Shobdon_Airfield), [UK Airfield Guide](https://www.ukairfieldguide.net/airfields/Shobdon), [ABCT](https://abct.org.uk/airfields/airfield-finder/shobdon-pembridge)
 - Planning: [P232178, light aircraft hangar](https://www.herefordshire.gov.uk/info/200142/planning_services/planning_application_search/details?id=232178), [news report](https://www.sunshineradio.co.uk/ludlow/news/local-news/new-hangar-approved-for-shobdon-airfield/), [010706, Tiger hangar](https://www.herefordshire.gov.uk/info/200142/planning_services/planning_application_search/details?id=010706)
 - [Shobdon Arches listing](https://britishlistedbuildings.co.uk/101082094-shobdon-arches-shobdon), [T2 hangar dimensions](https://www.challoner.com/aviation/hangars/type-t2.html)
-- Photos viewed, not copied: Geograph (Richard Webb, Andy Dolman, Peter Evans, Ian Capper; CC BY-SA 2.0) and Airport-Data.com (Chris Hall; all rights reserved)
+- Photos viewed on 27 December 2026 for shapes and colours, not copied: 17 Geograph photos of 2007 to 2020 on [Wikimedia Commons](https://commons.wikimedia.org/w/index.php?search=Shobdon+airfield&ns6=1) (CC BY-SA 2.0), above all nos. 6199512, 6199513, 6707287, 6707559, 6707578 and 5210600
+- Photos viewed earlier, not copied: Geograph (Richard Webb, Andy Dolman, Peter Evans, Ian Capper; CC BY-SA 2.0) and Airport-Data.com (Chris Hall; all rights reserved)
 - Esri World Imagery (Vantor, 24 May 2023), viewed for measurement and colour only
 
 **Attribution the game needs:** "Contains data © OpenStreetMap contributors, available under the Open Database Licence (ODbL)", with a link to https://www.openstreetmap.org/copyright. The JSON is partly derived from OSM, so ODbL share-alike applies if it is published. Do not ship the plates, photos or aerial images.
