@@ -83,8 +83,10 @@ if "panel" in art:
 
 if "title_bottom" in art:
     a, p = art["title_bottom"]
-    box = np.array(p)[a[28:172, 24:232]]
-    ok(np.ptp(box.reshape(-1, 3), axis=0).max() <= 16 and box.max() <= 80, "title_bottom: text area is not calm and dark")
+    calm = np.ones(a.shape, bool)
+    calm[130:168, 76:180] = False                            # the JBP logo and address
+    box = np.array(p)[a[28:172, 24:232][calm[28:172, 24:232]]]
+    ok(np.ptp(box, axis=0).max() <= 16 and box.max() <= 80, "title_bottom: text area is not calm and dark")
 
 for c in ("highwing", "canopy", "biplane", "glider", "warbird", "airliner", "fastjet"):
     if f"cockpit_{c}" in art:

@@ -1,10 +1,12 @@
 """title_top.png and title_bottom.png."""
+import re
+
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from aircraft3d import TONES, render, rot, trainer, trainer_mat
-from make_fonts import FONT16
-from gfxlib import C, Canvas, bayer, index_image, snap
+from make_fonts import FONT8, FONT16
+from gfxlib import C, Canvas, bayer, bez, draw_text, index_image, parse_glyph, snap, text_width
 from scene import Scene
 from wordmark import wordmark
 
@@ -98,6 +100,52 @@ def wings(cv, cx, cy, s, c1, c2, c3):
     cv.rect(cx - 2 * s, cy + 2.7 * s, cx + 2 * s, cy + 4 * s, c1)
 
 
+# The JBP logo of jonbp.co.uk: three discs, each without a quarter, in an 83 x 33 box.  Where they overlap, the colours multiply.
+JBP = (
+    ((153, 153, 255), "M2.936 16.5C1.169 16.5 -.297 17.947 .052 19.68C1.526 26.993 7.988 32.5 15.736 32.5C24.573 32.5 31.736 25.337 31.736 16.5"
+     "C31.736 8.752 26.229 2.291 18.916 .816C17.183 .467 15.736 1.933 15.736 3.7L15.736 13.3C15.736 15.067 14.303 16.5 12.536 16.5Z"),
+    ((93, 178, 205), "M54.136 16.5C55.903 16.5 57.369 17.947 57.02 19.68C55.545 26.993 49.084 32.5 41.336 32.5C32.499 32.5 25.336 25.337 25.336 16.5"
+     "C25.336 8.752 30.843 2.291 38.156 .816C39.889 .467 41.336 1.933 41.336 3.7L41.336 13.3C41.336 15.067 42.769 16.5 44.536 16.5Z"),
+    ((33, 203, 155), "M79.736 16.5C81.503 16.5 82.969 15.053 82.62 13.32C81.145 6.007 74.684 .5 66.936 .5C58.099 .5 50.936 7.663 50.936 16.5"
+     "C50.936 24.248 56.443 30.71 63.756 32.184C65.489 32.533 66.936 31.067 66.936 29.3L66.936 19.7C66.936 17.933 68.369 16.5 70.136 16.5Z"))
+JBP_AT = (102, 133, 52, 20)                                  # where it goes: at 5/8 its discs are 20 pixels across and 16 apart
+
+
+def brand(rgb, x, y, w, h):
+    """The logo as an 8-bit game would have it: whole pixels, a dark outline, light from above and a dithered shadow."""
+    ss, e, k = 16, 3, .625                                   # e: room around it for the outline
+    H, W = h + 2 * e, w + 2 * e
+    ink, inside = np.full((H, W, 3), 255.), np.zeros((H, W), bool)
+    for c, d in JBP:
+        pts = []
+        for op, arg in re.findall(r"([MCL])([^MCLZ]*)", d):
+            v = [float(t) for t in re.findall(r"-?[\d.]+", arg)]
+            p = list(zip(v[::2], v[1::2]))
+            pts += bez(pts[-1], *p) if op == "C" else p
+        im = Image.new("L", (W * ss, H * ss))
+        ImageDraw.Draw(im).polygon([(((px - .264) * k + e) * ss, ((py - .5) * k + e) * ss) for px, py in pts], fill=1)
+        m = np.asarray(im, float).reshape(H, ss, W, ss).mean((1, 3)) >= .5
+        ink[m] *= np.array(c) / 255
+        inside |= m
+    ink[inside & ~np.roll(inside, 1, 0)] *= .5
+    ink[inside & ~np.roll(inside, 1, 0)] += 127
+    fall = np.clip(((np.arange(H) - e) / (h - 1) - .45) * 1.5, 0, 1)[:, None]
+    ink[fall > bayer(H, W)] *= .74
+    line = inside.copy()
+    for ax, by in ((0, 1), (0, -1), (1, 1), (1, -1)):
+        line |= np.roll(inside, by, ax)
+    line |= np.roll(line, 1, 0)                              # a pixel deeper below
+    a = rgb[y - e:y + h + e, x - e:x + w + e]
+    a[line] = (8, 16, 24)
+    a[inside] = ink[inside]
+    # the year the game first came out, as in LICENSE, and the address below
+    font = dict(FONT8, **{"\xa9": parse_glyph("0111110 1000001 1001101 1010001 1001101 1000001 0111110")})
+    s = "\xa9 2026 jonbp.co.uk"
+    t = np.zeros(rgb.shape[:2], np.uint8)
+    draw_text(t, x + w // 2 - text_width(s, font, space=4) // 2, y + h + 6, s, 1, font, space=4)
+    rgb[t > 0] = (136, 160, 160)                             # the dim text of the menus
+
+
 def build_bottom():
     W, H, ss = 256, 192, 6
     cv = Canvas(W, H, ss, (16, 48, 56))
@@ -145,6 +193,7 @@ def build_bottom():
     cv.poly([(92.6, 9), (163.4, 9), (168.8, 17), (163.4, 25), (92.6, 25), (87.2, 17)], (24, 72, 56))
     wings(cv, 128, 17, 1.0, (240, 224, 176), (216, 176, 104), (152, 40, 32))
     out, _ = cv.down()
+    brand(out, *JBP_AT)
     index_image(out, "title_bottom.png")
 
 

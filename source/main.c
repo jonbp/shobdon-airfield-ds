@@ -527,7 +527,7 @@ int main(void)
     gameStart();
     uiLoadTop("nitro:/gfx/title_top.bin");
     uiLoadSub("nitro:/gfx/title_bottom.bin");
-    uiCentre(95, "Touch or press START", K_WHITE, true);    // (the credits for the map are in Options: creditsDraw() in menu.c)
+    uiCentre(84, "Touch or press START", K_WHITE, true);    // (the logo and address below are in the picture; the credits for the map are in Options: creditsDraw() in menu.c)
     uiFlush(0, 0, 256, 192);
     uiTopLayer(true, false);
     hudClear();

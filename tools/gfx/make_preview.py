@@ -85,11 +85,7 @@ def panel(faces, needles):
 
 def menu():
     p = load("title_bottom.png")
-    text(p, 72, 34, "SELECT AIRCRAFT", (248, 232, 184), FONT16, 5)
-    for i, s in enumerate(("Cessna 152", "Ikarus C42", "Chipmunk", "Pitts Special", "Glider", "Warbird")):
-        if i == 1:
-            ImageDraw.Draw(p).rectangle([40, 57 + i * 17, 216, 71 + i * 17], fill=(32, 80, 64))
-        text(p, 48, 61 + i * 17, s, (248, 248, 232))
+    text(p, 64, 84, "Touch or press START", (248, 248, 240), FONT16, 4)
     return p
 
 
