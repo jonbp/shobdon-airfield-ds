@@ -1,13 +1,27 @@
-// Platform layer for the headless melonDS frontend (no networking, camera, mic or saves).
+// Platform layer for the headless melonDS frontend (no internet, camera, mic or saves; local wireless between the consoles of one run).
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstdarg>
 #include <cstdio>
+#include <cstdlib>
 #include <functional>
 #include <mutex>
 #include <thread>
 
 #include "Platform.h"
+#include "net/LocalMP.h"
+
+static melonDS::LocalMP* air;                                // the wireless link; NULL while there is one console only
+void linkSetup(int consoles)
+{
+    if (consoles < 2) return;
+    air = new melonDS::LocalMP();
+    air->SetRecvTimeout(getenv("AIRWAIT") ? atoi(getenv("AIRWAIT")) : 60);     // real milliseconds a console waits for another to catch up
+}
+static std::atomic<bool> heard[16];
+bool linkHeard(int inst) { return heard[inst].exchange(false); }
+void linkLeave(int inst) { if (air) air->End(inst); }
 
 namespace melonDS::Platform
 {
@@ -81,15 +95,16 @@ void WriteNDSSave(const u8*, u32, u32, u32, void*) {}
 void WriteGBASave(const u8*, u32, u32, u32, void*) {}
 void WriteFirmware(const Firmware&, u32, u32, void*) {}
 void WriteDateTime(int, int, int, int, int, int, void*) {}
-void MP_Begin(void*) {}
-void MP_End(void*) {}
-int MP_SendPacket(u8*, int, u64, void*) { return 0; }
-int MP_RecvPacket(u8*, u64*, void*) { return 0; }
-int MP_SendCmd(u8*, int, u64, void*) { return 0; }
-int MP_SendReply(u8*, int, u64, u16, void*) { return 0; }
-int MP_SendAck(u8*, int, u64, void*) { return 0; }
-int MP_RecvHostPacket(u8*, u64*, void*) { return 0; }
-u16 MP_RecvReplies(u8*, u64, u16, void*) { return 0; }
+#define WHO ((int)(intptr_t)who)
+void MP_Begin(void* who) { if (air) air->Begin(WHO); }
+void MP_End(void* who) { if (air) air->End(WHO); }
+int MP_SendPacket(u8* d, int n, u64 t, void* who) { return air ? air->SendPacket(WHO, d, n, t) : 0; }
+int MP_RecvPacket(u8* d, u64* t, void* who) { return air ? air->RecvPacket(WHO, d, t) : 0; }
+int MP_SendCmd(u8* d, int n, u64 t, void* who) { return air ? air->SendCmd(WHO, d, n, t) : 0; }
+int MP_SendReply(u8* d, int n, u64 t, u16 aid, void* who) { return air ? air->SendReply(WHO, d, n, t, aid) : 0; }
+int MP_SendAck(u8* d, int n, u64 t, void* who) { return air ? air->SendAck(WHO, d, n, t) : 0; }
+int MP_RecvHostPacket(u8* d, u64* t, void* who) { heard[WHO] = true; return air ? air->RecvHostPacket(WHO, d, t) : 0; }
+u16 MP_RecvReplies(u8* d, u64 t, u16 mask, void* who) { return air ? air->RecvReplies(WHO, d, t, mask) : 0; }
 int Net_SendPacket(u8*, int, void*) { return 0; }
 int Net_RecvPacket(u8*, void*) { return 0; }
 void Camera_Start(int, void*) {}

@@ -46,6 +46,7 @@ bool gameFieldOk(int field);            // usable by the selected mission
 bool gameLong(int ac, const Runway *r); // it can use this runway
 bool gameFits(int ac, int field);       // there is a runway long enough for it, and hard enough
 bool gameAcOk(int ac);                  // usable by the selected mission
+float gameEdge(void);                   // how far the scenery goes, m from the middle
 int gameBase(int ac);                   // the airfield it flies from when the chosen one will not do
 void gameSay(const char *s, float secs, int pal);
 void gameToast(const char *s);          // one-second answer to a button press; messages wait for it
@@ -58,10 +59,10 @@ extern const Airfield *nearField;       // nearest airfield and how far away it 
 extern float nearDist;
 
 // guidance (coach.c)
-typedef struct { bool on, hoop, field; float x, y, z; char name[24]; } Target;     // field: a whole airfield, not a runway end
+typedef struct { bool on, hoop, field; float x, y, z; char name[24]; bool mate; } Target;     // field: a whole airfield, not a runway end; mate: somebody we fly with, or the meeting point
 extern Target tgt;                      // where the player should go next
 extern bool optTips;
-typedef struct { float t; u32 keys; bool map; } YHold;     // how long Y has been held, what is pressed with it, and whether the map is open
+typedef struct { float t; u32 keys; bool map, radio; } YHold;     // how long Y has been held, what is pressed with it, and whether the map or the radio page is open
 extern YHold yHold;                                         // main.c
 extern bool airLever;                                       // main.c: glider airbrakes locked open
 void coachStart(void);
@@ -81,10 +82,18 @@ void hudMenu(void);
 extern const char buildDate[], buildId[], buildTools[], buildCompiler[];     // version.c
 
 // menus
-void menuInit(void);
 bool menuFrame(u32 down, u32 rep, const touchPosition *t);  // true when FLY is chosen
 void menuEnter(void);
 void pauseEnter(void);
 int pauseFrame(u32 down, u32 rep, const touchPosition *t);  // 0 nothing, 1 resume, 2 restart, 3 menu
 void resultEnter(void);
 int resultFrame(u32 down, u32 rep, const touchPosition *t); // 0 nothing, 2 again, 3 menu, 4 carry on
+extern bool menuTogether;                                   // the player has asked for a flight with others: lobby.c takes over from the flight plan
+void lobbyEnter(void);                                      // in place of menuEnter, while mpOn or to begin with
+bool lobbyFrame(u32 down, u32 rep, const touchPosition *t); // true when the host says go
+// for lobby.c: parts of the flight plan's pages
+void backdrop(const char *title, const char *right);
+bool pageFrame(u32 down, u32 rep, const touchPosition *t);
+void pageHangar(void);
+void pageField(void);
+void planStep(int what, int d);

@@ -4,7 +4,7 @@
 // In every string, *stars* switch to the highlight colour; round the name of a button (*A*, *START*) they draw the button itself.
 // The 8 px font has solid arrows at ^ (up), ~ (down), { (left) and } (right); \x7f is the degree sign.
 extern u8 *sub;
-enum { K_WHITE = 224, K_DIM, K_BAR, K_AMBER, K_SKY, K_GROUND, K_LINE, K_GREEN, K_RED, K_BLACK, K_DARK, K_PLANE, K_GOLD, K_ROUTE, K_WATER, K_SHADE };
+enum { K_WHITE = 224, K_DIM, K_BAR, K_AMBER, K_SKY, K_GROUND, K_LINE, K_GREEN, K_RED, K_BLACK, K_DARK, K_PLANE, K_GOLD, K_ROUTE, K_WATER, K_SHADE, K_PLAYER };         // K_PLAYER + 0..3: the players' colours when flying together
 
 bool uiInit(void);
 bool uiLoadSub(const char *file);               // full-screen picture + palette into `sub`

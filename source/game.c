@@ -6,6 +6,7 @@
 #include "bail.h"
 #include "combat.h"
 #include "game.h"
+#include "mp.h"
 #include "photo.h"
 #include "traffic.h"
 #include "world.h"
@@ -67,6 +68,7 @@ static float planeY(const Airfield *a, float x, float z) { return a->p0 + a->p1 
 
 bool gameFieldOk(int f)
 {
+    if (mpOn && mpGame.limit) return f == 0;
     if (setup.mission == M_CIRCUIT || setup.mission == M_TOUR || setup.mission == M_DEFEND || setup.mission == M_ESCORT) return f == 0;
     return true;
 }
@@ -79,9 +81,20 @@ bool gameFits(int ac, int f)
     for (int i = 0; i < a->nrw; i++) if (gameLong(ac, &a->rw[i])) return true;
     return false;
 }
+float gameEdge(void)                                        // m from the middle of the map: the small version has less of it, and so have those who fly with it
+{
+#ifdef LITE
+    return 10000;
+#else
+    return mpOn && mpGame.limit ? 10000 : WORLD_HALF;
+#endif
+}
+
 bool gameAcOk(int ac)
 {
+    if (!craftThere(ac)) return false;
     if (combatOn()) return aircraft[ac].guns > 0;
+    if (mpOn && (!mpHost() || mpGame.limit)) return gameFits(ac, mpGame.limit ? 0 : mpGame.field);        // the airfield is not ours to choose
     if (setup.mission == M_SOAR) return aircraft[ac].glider;
     if (aircraft[ac].glider) return setup.mission != M_CIRCUIT && setup.mission != M_TOUR && setup.mission != M_PHOTO;
     return gameFieldOk(1) || gameFits(ac, 0);               // tied to Shobdon: nothing that needs more runway than there is
@@ -160,7 +173,10 @@ void gameStart(void)
     if (setup.end >= a->nrw * 2) setup.end = 1;
     runwayEnd(setup.end, &x, &z, &h, &L, &ux, &uz);
     // a solid cloud layer must leave room for the mission
+    float along, across;                                    // flying together: not all in the same place
+    bool turn;
     weatherInit(setup.wx, h, setup.mission == M_TOUR || setup.mission == M_PHOTO ? 660 : combatOn() ? 1500 : 0);
+    mpPlace(&along, &across, &turn);
     memset(&ct, 0, sizeof ct);
     memset(&result, 0, sizeof result);
     ct.gearDown = true;
@@ -193,6 +209,8 @@ void gameStart(void)
         g = groundHeight(cx, cz, NULL);
         if (g < a->p0) g = a->p0;
         combatPlace((fvec){cx + ux * 380 + uz * 70, g + 470, cz + uz * 380 - ux * 70}, h);
+        if (turn) h += h < 3.1415927f ? 3.1415927f : -3.1415927f, ux = -ux, uz = -uz;       // the other side comes the other way
+        cx += ux * along - uz * across; cz += uz * along + ux * across;
         flightInit(&fl, ac, cx, g + high, cz, h, setup.mission == M_ESCORT ? 84 : 98, false);
         fl.v.x += wx.vx; fl.v.z += wx.vz;
         ct.throttle = 1;
@@ -200,10 +218,11 @@ void gameStart(void)
         fl.gearPos = 0;
         fl.rpm = ac->rpmMax * 0.9f;
         g_started = true;
-        gameSay(setup.mission == M_DEFEND ? "Bombers are heading for the hangars. Hold *A* to fire the guns." :
+        gameSay(mpOn ? "Here they come! Hold *A* to fire the guns." : setup.mission == M_DEFEND ? "Bombers are heading for the hangars. Hold *A* to fire the guns." :
                 setup.mission == M_ESCORT ? "The Dakota ahead is on its way to Shobdon. Look after it!" : "Raiders are on their way. Hold *A* to fire the guns.", 3, 0);
     } else {
         float in = ac->jets ? ac->len - ac->noseF + 5 : 12;     // the tail over the tarmac too
+        in += CLAMP(along, 0, L * 0.4f);
         flightInit(&fl, ac, x + ux * in, planeY(a, x + ux * in, z + uz * in), z + uz * in, h, 0, true);
         ct.brake = !ac->glider;
         if (ac->jets && ac->flapSteps) { ct.flaps = (ac->flapSteps + 1) / 2; fl.flapPos = (float)ct.flaps / ac->flapSteps; }        // set for take-off
@@ -284,6 +303,21 @@ static void finish(bool landed)
     r->points = p;
     r->stars = p >= 85 ? 3 : p >= 65 ? 2 : p >= 40 ? 1 : 0;
     r->line = r->gearUp ? "Landed with the gear up" : !tdRunway ? "Down safely, but off the runway" : p >= 85 ? "A beautiful landing!" : p >= 65 ? "Nice landing" : p >= 40 ? "Safely down" : "Down in one piece";
+}
+
+// Flying together nobody waits for anybody: after a landing or a crash we simply go on.
+static void over(bool landed)
+{
+    finish(landed);
+    if (!mpOn || mpGame.phase == MP_OVER) return;
+    g_over = false;
+    if (!landed) { mpAgain(); return; }
+    char b[80];
+    if (combatOn()) { fight.hurt = 0; snprintf(b, sizeof b, "Patched up and rearmed. Off you go again!"); }
+    else { snprintf(b, sizeof b, "%s: %d out of 100", result.line, result.points); mpLanded(nearField, result.points); }
+    if (fl.ac->glider) mpAgain();                           // back on the cable
+    gameContinue();
+    gameSay(b, 5, 2);
 }
 
 static void touchdown(void)
@@ -388,7 +422,7 @@ void gameStep(int vb)
     if (fl.crash) {
         crashT += dt;
         combatStep(dt, vb, false);
-        if (crashT > 2.5f && !g_over) finish(false);
+        if (crashT > 2.5f && !g_over) over(false);
         return;
     }
     g_time += dt;
@@ -404,12 +438,13 @@ void gameStep(int vb)
     trafficStep(dt);
     photoStep(dt);
     combatStep(dt, vb, trigger);
-    if (fight.won && fight.left <= 0 && !fl.crash && !g_over) { finish(true); return; }
+    if (fight.won && fight.left <= 0 && !fl.crash && !g_over) { over(true); return; }
     if (fl.crash) {
         audioStop();
         audioPlay(SND_CRASH, 127);
         toastT = 0;
         gameSay(crashText(fl.crash), 6, 3);
+        if (mpOn && combatOn()) mpDown(netMe, MP_NONE); else if (mpOn) mpCrashed();
         return;
     }
     if (!g_started && fl.agl > 6) { g_started = true; scoredTouch = false; }
@@ -433,8 +468,8 @@ void gameStep(int vb)
     wasWinch = fl.winch;
     float gs = fSqrt(fl.v.x * fl.v.x + fl.v.z * fl.v.z);
     stopT = g_started && fl.onGround && gs < 1.2f ? stopT + dt : 0;
-    if (stopT > 1.0f && !g_over) { finish(true); audioPlay(SND_CHIME, 100); }
-    const float lim = WORLD_HALF - 1500, hard = WORLD_HALF - 200;       // edge of the scenery
+    if (stopT > 1.0f && !g_over) { over(true); audioPlay(SND_CHIME, 100); }
+    const float lim = gameEdge() - 1500, hard = gameEdge() - 200;       // edge of the scenery
     if (fabsf(x) > lim || fabsf(z) > lim) gameSay("Edge of the map. Turn back.", 1, 3);
     fl.x = CLAMP(fl.x, -hard, hard); fl.z = CLAMP(fl.z, -hard, hard);
 }

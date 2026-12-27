@@ -4,10 +4,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "asset.h"
 #include "audio.h"
 #include "combat.h"
 #include "traffic.h"
 #include "game.h"
+#include "mp.h"
 #include "photo.h"
 #include "ui.h"
 
@@ -25,7 +27,7 @@ static int wantField, gaveField = -1;                       // the airfield the 
 static void syncField(void) { if (setup.field != gaveField) { wantField = setup.field; gaveField = -1; } }
 static void tick(void) { audioPlay(SND_TICK, 60); }
 
-static void backdrop(const char *title, const char *right)
+void backdrop(const char *title, const char *right)
 {
     uiRect(0, 0, 256, 192, K_DARK);
     uiRect(0, 0, 256, 18, K_BAR);
@@ -157,7 +159,7 @@ static void controlsDraw(void)                              // only what this ai
     else { key("*A* / *B*", "More / less power"); key("*B*", "On the ground: brake"); }
     key("*L* / *R*", guns ? "Rudder: fine aiming" : a->glider ? "Rudder. Use it in every turn." : "Rudder. Steers on the ground.");
     key("*X*", "Change the view");
-    key("*SELECT*", "Instruments / map");
+    key("*SELECT*", mpOn ? "Instruments / map / radio" : "Instruments / map");
     key("*START*", "Pause");
     uiRect(8, cy + 1, 240, 1, K_BAR);
     cy += 5;
@@ -171,7 +173,7 @@ static void controlsDraw(void)                              // only what this ai
     else if (lens) key("*Right*", "Arrow to the next place");
     if (a->glider) key("*Left*", "Lock the airbrakes open / shut");
     else if (guns ? a->jets : true) key("*Left*", guns ? "Airbrakes open / shut" : a->jets ? "Brake. In the air: airbrakes" : "Parking brake on / off");
-    key("*A* / *B*", "With the map open: zoom");
+    key("*A* / *B*", mpOn ? "Flare / smoke. On the map: zoom" : "With the map open: zoom");
     if (cy < 157) uiText(8, 158, "The panel's keys and lever work by touch.", K_DIM);
     uiButton(78, 169, 100, 22, "*B* Back", true);
     uiButton(184, 169, 68, 22, "*A* Icons", false);
@@ -282,7 +284,7 @@ static void fieldCursor(void)
 
 static void fieldOpen(void)
 {
-    FILE *f = fopen("nitro:/gfx/overview.bin", "rb");
+    FILE *f = assetOpen("nitro:/gfx/overview.bin");
     static u16 pal[256];
     page = PAGE_FIELD;
     fsel = setup.field;
@@ -293,7 +295,7 @@ static void fieldOpen(void)
         for (int y = 0; y < 192; y++) if (fread(sub + y * 256, 1, 192, f) != 192) break;
         for (int i = 0; i < 224; i++) BG_PALETTE_SUB[i] = pal[i];
     }
-    if (f) fclose(f);
+    if (f) assetClose(f);
     for (int i = numAirfields - 1; i >= 0; i--) {
         uiRect(fieldX(i) - 2, fieldY(i) - 2, 5, 5, K_BLACK);
         uiRect(fieldX(i) - 1, fieldY(i) - 1, 3, 3, !fieldFits(i) ? K_SHADE : i ? K_WHITE : K_RED);
@@ -416,7 +418,7 @@ static void hangarClose(void) { free(icons); icons = NULL; page = PAGE_NONE; red
 static void hangarOpen(void)
 {
     static u16 pal[256];
-    FILE *f = fopen("nitro:/gfx/hangar.bin", "rb");
+    FILE *f = assetOpen("nitro:/gfx/hangar.bin");
     page = PAGE_HANGAR;
     hwas = setup.ac;
     hangarNo = NULL;
@@ -426,7 +428,7 @@ static void hangarOpen(void)
     icons = malloc(NUM_AIRCRAFT * ICON_W * ICON_H);
     if (!f || !icons || fread(pal, 2, 256, f) != 256 || fread(icons, ICON_W * ICON_H, NUM_AIRCRAFT, f) != NUM_AIRCRAFT) { free(icons); icons = NULL; }      // (names alone will do)
     else for (int i = 0; i < 224; i++) BG_PALETTE_SUB[i] = pal[i];
-    if (f) fclose(f);
+    if (f) assetClose(f);
     for (int i = 0; i < NUM_AIRCRAFT; i++) hangarCell(i);
     hangarFacts();
     uiFlush(0, 0, 256, 192);
@@ -448,7 +450,7 @@ static void hangarFrame(u32 down, u32 rep, const touchPosition *t)
         else if (t->py >= 20 && t->py < 20 + NUM_GROUP * CELL_H) {
             int i = hangarAt((t->py - 20) / CELL_H, CLAMP((t->px - 3) / CELL_W, 0, 4));
             if (i >= 0 && !gameAcOk(i)) {
-                hangarNo = combatOn() ? "That one has no guns" : aircraft[i].glider ? "Not in a glider" : "Shobdon is too short for it";
+                hangarNo = combatOn() ? "That one has no guns" : aircraft[i].glider ? "Not in a glider" : "The runway is too short for it";
                 audioPlay(SND_THUD, 50);
                 hangarFacts();
                 uiFlush(0, 0, 256, 20);
@@ -472,7 +474,7 @@ static void hangarFrame(u32 down, u32 rep, const touchPosition *t)
 
 static void pageOpen(int p);
 // Runs a page opened from the flight plan or the pause menu; false when there is none.
-static bool pageFrame(u32 down, u32 rep, const touchPosition *t)
+bool pageFrame(u32 down, u32 rep, const touchPosition *t)
 {
     if (!page) return false;
     if (page == PAGE_FIELD) { fieldFrame(down, rep, t); return true; }
@@ -517,7 +519,7 @@ static void pageOpen(int p)
 // ---------------------------------------------------------------- flight plan
 static void draw(void)
 {
-    backdrop("Flight plan", NULL);
+    backdrop("Flight plan", "*SELECT* Fly together");
     char b[128];
     for (int r = 0; r < R_BUTTONS; r++) {
         int y = ROW_Y + r * ROW_H;
@@ -587,6 +589,15 @@ static void change(int r, int d)
     }
 }
 
+bool menuTogether;
+void pageHangar(void) { hangarOpen(); }
+void pageField(void) { fieldOpen(); }
+void planStep(int what, int d)                              // for the lobby: 0 the aircraft, 1 the airfield, 2 the time of day, 3 the weather
+{
+    static const u8 row[4] = {R_AC, R_FIELD, R_SKY, R_WX};
+    change(row[what], d);
+}
+
 void menuEnter(void) { uiSubPalette(); page = PAGE_NONE; inMenu = redraw = true; }
 
 bool menuFrame(u32 down, u32 rep, const touchPosition *t)
@@ -613,6 +624,7 @@ bool menuFrame(u32 down, u32 rep, const touchPosition *t)
         }
     }
     if (down & KEY_START) press = B_FLY;
+    if ((down & KEY_SELECT) || ((down & KEY_TOUCH) && t->py < 19)) { menuTogether = true; tick(); lobbyEnter(); return false; }
     if (press >= 0) {
         sel = R_BUTTONS; bsel = press;
         if (press == B_FLY) { audioPlay(SND_CHIME, 70); inMenu = false; draw(); return true; }
@@ -636,10 +648,12 @@ static bool armed;                                          // Restart and Fligh
 
 static void pauseDraw(void)
 {
-    static const char *const item[NPAUSE] = {"*B* Resume", "Controls", "Options", "Restart this flight", "Back to flight plan"};
+    const char *const item[NPAUSE] = {"*B* Resume", "Controls", "Options", mpOn ? "Start again" : "Restart this flight", !mpOn ? "Back to flight plan" : mpHost() ? "All to the lobby" : "Leave the others"};
     char b[64];
-    backdrop("Paused", missions[setup.mission].name);
-    if (fl.winch) snprintf(b, sizeof b, "Now: climbing on the winch");
+    backdrop(mpOn ? "Hands off" : "Paused", mpOn ? combatOn() ? "Fight" : "Flying together" : missions[setup.mission].name);
+    if (mpOn && combatOn()) snprintf(b, sizeof b, "Blue %d, Red %d. The first to %d wins.", mpGame.score[0], mpGame.score[1], mpGame.goal);
+    else if (mpOn) snprintf(b, sizeof b, "The others fly on, and so does your aircraft.");
+    else if (fl.winch) snprintf(b, sizeof b, "Now: climbing on the winch");
     else if (combatOn() && !fight.wave) snprintf(b, sizeof b, "The raiders are on their way");
     else if (setup.mission == M_RAIDS) snprintf(b, sizeof b, "Raid %d, %d points, best so far %d", fight.wave, fight.score, fight.best);
     else if (setup.mission == M_DEFEND) snprintf(b, sizeof b, "Raid %d of %d, %d hangars left", fight.wave, fight.waves, fight.standing);
@@ -750,9 +764,52 @@ static void resultLine(const char *name, const char *verdict, bool good, const c
     lineY += 13;
 }
 
+static void sharedResult(void)                              // the score of a fight with others
+{
+    int me = netMe < 0 ? 0 : netMe, side = mpTeam(me);
+    char b[96];
+    armed = false;
+    backdrop(mpGame.winner == side ? "Victory!" : "Defeat", "Fight");
+    snprintf(b, sizeof b, mpGame.rivals ? "Blue %d : %d Red" : "%d : %d", mpGame.score[0], mpGame.score[1]);
+    uiCentre(24, b, K_WHITE, true);
+    uiText(20, 47, "Pilot", K_DIM); uiText(128, 47, "Shot down", K_DIM); uiText(200, 47, "Lost", K_DIM);
+    int y = 60;
+    for (int i = 0; i < NET_PLAYERS; i++) {
+        if (!(netMask >> i & 1)) continue;
+        if (i == me) uiRect(8, y - 3, 240, 14, K_BAR);
+        uiRect(12, y, 5, 8, mpGame.rivals ? mpTeam(i) ? K_RED : K_SKY : K_PLAYER + i);
+        uiText(22, y, mpName(i), K_WHITE);
+        snprintf(b, sizeof b, "%d", ship[i].kills); uiText(148, y, b, K_WHITE);
+        snprintf(b, sizeof b, "%d", ship[i].losses); uiText(208, y, b, K_WHITE);
+        y += 15;
+    }
+    if (mpGame.rivals) {                                    // what the table does not account for
+        int rest[2] = {mpGame.score[0], mpGame.score[1]};
+        for (int i = 0; i < NET_PLAYERS; i++) if (netMask >> i & 1) rest[mpTeam(i)] -= ship[i].kills;
+        if (rest[0] > 0 || rest[1] > 0) {
+            snprintf(b, sizeof b, "CPU pilots and crashes: Blue %d, Red %d", rest[0] > 0 ? rest[0] : 0, rest[1] > 0 ? rest[1] : 0);
+            uiText(12, 119, b, K_DIM);
+        }
+    }
+    int acc = fight.shots ? fight.hits * 100 / fight.shots : 0;
+    uiRect(0, 131, 256, 1, K_BAR);
+    snprintf(b, sizeof b, "%d%% of your rounds were on target.", acc);
+    uiText(12, 136, b, K_WHITE);
+    if (mpHost()) snprintf(b, sizeof b, "Once more, or to the lobby to change sides?"); else snprintf(b, sizeof b, "*%s* decides what comes next.", mpName(0));
+    uiText(12, 149, b, K_WHITE);
+    rn = 0;
+    if (mpHost()) { rname[rn] = "Fly again"; ract[rn++] = 2; rname[rn] = "To the lobby"; ract[rn++] = 3; }
+    else { rname[rn] = "Leave"; ract[rn++] = 3; }
+    rsel = 0;
+    rwait = 40;
+    uiFlush(0, 0, 256, 192);
+    resultButtons();
+}
+
 void resultEnter(void)
 {
     uiSubPalette();
+    if (mpOn) { sharedResult(); return; }
     const Result *r = &result;
     char b[112];
     bool lost = r->fight && fight.lost;
@@ -825,6 +882,7 @@ int resultFrame(u32 down, u32 rep, const touchPosition *t)
     if ((down & KEY_TOUCH) && t->py >= 160) { rsel = CLAMP(t->px * rn / 256, 0, rn - 1); act = ract[rsel]; }
     if (down & (KEY_A | KEY_START)) act = ract[rsel];
     if (down & KEY_B) { rsel = rn - 1; act = 3; }
+    if (act && mpOn && !mpHost() && !armed) { armed = true; act = 0; rname[0] = "Sure? Press again"; resultButtons(); tick(); return 0; }       // (the trigger may still be busy)
     if (old != rsel) resultButtons();
     if (act || old != rsel) tick();
     return act;

@@ -3,6 +3,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include "asset.h"
 #include "scene.h"
 #include "textures.h"
 #include "world.h"
@@ -56,14 +57,16 @@ u16 mulColour(u16 a, u16 b)
 
 static void *loadFile(const char *path, u32 *size)
 {
-    FILE *f = fopen(path, "rb");
+    const void *here = assetData(path, NULL);
+    if (here) return (void *)here;
+    FILE *f = assetOpen(path);
     if (!f) return NULL;
     fseek(f, 0, SEEK_END);
     u32 n = ftell(f);
     rewind(f);
     void *p = memalign(32, (n + 31) & ~31);
     if (p && fread(p, 1, n, f) != n) { free(p); p = NULL; }
-    fclose(f);
+    assetClose(f);
     if (p) DC_FlushRange(p, n);
     if (size) *size = n;
     return p;
@@ -123,10 +126,10 @@ bool sceneInit(void)
     modelData = loadFile("nitro:/models.bin", NULL);
     if (!modelData) return false;
     models = (const ModelHdr *)(modelData + 1);
-    FILE *f = fopen("nitro:/craft.bin", "rb");               // from the Citation on they come from the card when they are chosen; room for the largest, wheels up and down
+    FILE *f = assetOpen("nitro:/craft.bin");               // from the Citation on they come from the card when they are chosen; room for the largest, wheels up and down
     u32 n, big = 0;
     if (!f || fread(&n, 4, 1, f) != 1 || n != NUM_CRAFT * 2 || fread(craftHdr, sizeof *craftHdr, n, f) != n) return false;
-    fclose(f);
+    assetClose(f);
     for (int i = 0; i < NUM_CRAFT * 2; i += 2) if (craftHdr[i].len + craftHdr[i + 1].len > big) big = craftHdr[i].len + craftHdr[i + 1].len;
     craftData = memalign(32, (big + 31) & ~31);
     if (!craftData) return false;
@@ -1209,14 +1212,15 @@ static void callModel(int i)
     polyCount += models[i].faces * 6 / 10;
 }
 
+bool craftThere(int ac) { return ac < AC_CITATION || craftHdr[(ac - AC_CITATION) * 2].len; }      // (the small version has no jets)
 static void callCraft(int n, bool up)
 {
     const ModelHdr *h = &craftHdr[n * 2];
     if (craftIn != n) {
-        FILE *f = fopen("nitro:/craft.bin", "rb");
+        FILE *f = assetOpen("nitro:/craft.bin");
         u32 size = h[0].len + h[1].len;
         craftIn = f && !fseek(f, h[0].ofs, SEEK_SET) && fread(craftData, 1, size, f) == size ? n : -1;
-        if (f) fclose(f);
+        if (f) assetClose(f);
         DC_FlushRange(craftData, size);
         if (craftIn < 0) return;
     }
@@ -1272,6 +1276,82 @@ void foeDraw(int model, float x, float y, float z, fvec r, fvec u, fvec f, bool 
         }
     }
     MATRIX_POP = 1;
+}
+
+// The other players' aircraft.  Those that are not in `models` each get memory of their own while the link is open.
+static struct { u8 *data; u8 ac; bool failed; } heldCraft[4];
+bool craftHold(int slot, int ac)
+{
+    if (ac < AC_CITATION) return true;
+    if (!craftThere(ac)) return false;
+    if (heldCraft[slot].ac == ac) return !heldCraft[slot].failed;
+    const ModelHdr *h = &craftHdr[(ac - AC_CITATION) * 2];
+    u32 size = h[0].len + h[1].len;
+    free(heldCraft[slot].data);
+    heldCraft[slot].ac = ac;
+    heldCraft[slot].data = memalign(32, (size + 31) & ~31);
+    FILE *f = heldCraft[slot].data ? assetOpen("nitro:/craft.bin") : NULL;
+    heldCraft[slot].failed = !f || fseek(f, h[0].ofs, SEEK_SET) || fread(heldCraft[slot].data, 1, size, f) != size;
+    if (f) assetClose(f);
+    if (!heldCraft[slot].failed) DC_FlushRange(heldCraft[slot].data, size);
+    return !heldCraft[slot].failed;
+}
+void craftDrop(void)
+{
+    for (int i = 0; i < 4; i++) free(heldCraft[i].data);
+    memset(heldCraft, 0, sizeof heldCraft);
+}
+
+void shipDraw(int slot, int ac, bool up, float x, float y, float z, fvec r, fvec u, fvec f, bool props, float ground)
+{
+    bool ours = ac >= AC_CITATION && heldCraft[slot].ac == ac && !heldCraft[slot].failed;
+    int m = ac >= AC_CITATION ? AC_CESSNA : ac == AC_SPITFIRE && up ? 7 : ac;        // (no memory for it: better a Cessna than nothing)
+    const Aircraft *a = &aircraft[ac];
+    const ModelHdr *h = ours ? &craftHdr[(ac - AC_CITATION) * 2] : &models[m];
+    const u32 *list = ours ? (u32 *)(heldCraft[slot].data + (up ? h[0].len : 0)) : (u32 *)((u8 *)modelData + h->ofs);
+    int big = ours ? h[up].scale : 1;
+    bool low = ground < 1e8f;
+    if (low) {                                              // over the runway, as in aircraftDraw
+        float dx = fabsf(x - FX2F(cam.pos.x)), dz = fabsf(z - FX2F(cam.pos.z)), high = y - ground;
+        projection(depthK((int)((FX2F(cam.pos.y) - ground) * 16), (int)(dx > dz ? dx + dz * 0.4f : dz + dx * 0.4f) + 40, RW_ROWS + 8) - 1);
+        if (high < 45 && !sky->night) {                     // and its shadow
+            float w = a->span * 0.5f, k = a->chord * 0.5f, L = a->jets ? a->len * 0.5f : 3.4f, b = a->jets ? a->belly : 0.45f, l = 1 / fSqrt(f.x * f.x + f.z * f.z + 0.01f), s = f.x * l, c = -f.z * l;
+            const float q[2][4][2] = {{{-w, k}, {-w, -k}, {w, -k}, {w, k}}, {{-b, L * 0.7f}, {-b, -L * 1.3f}, {b, -L * 1.3f}, {b, L * 0.7f}}};
+            MATRIX_PUSH = 0;
+            MATRIX_SCALE = inttof32(64); MATRIX_SCALE = inttof32(64); MATRIX_SCALE = inttof32(64);
+            GFX_TEX_FORMAT = 0;
+            glPolyFmt(POLY_ALPHA(wx.base ? 6 : 12 - (int)(high * 0.2f)) | POLY_CULL_NONE | POLY_ID(30));
+            GFX_COLOR = RGB15(2, 3, 2);
+            GFX_BEGIN = GL_QUADS;
+            for (int j = 0; j < 2; j++) for (int e = 0; e < 4; e++)
+                v3((int)((x - FX2F(cam.pos.x) + c * q[j][e][0] + s * q[j][e][1]) * 4), (int)((ground + 0.25f + high * 0.004f - FX2F(cam.pos.y)) * 4), (int)((z - FX2F(cam.pos.z) + s * q[j][e][0] - c * q[j][e][1]) * 4));
+            polyCount += 2;
+            MATRIX_POP = 1;
+        }
+    }
+    MATRIX_PUSH = 0;
+    loadModelMatrix(x, y, z, r, u, f);
+    GFX_TEX_FORMAT = 0;
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_BACK | POLY_FOG | POLY_FORMAT_LIGHT0 | POLY_ID(12 + slot));
+    if (big > 1) { MATRIX_PUSH = 0; for (int k = 0; k < 3; k++) MATRIX_SCALE = inttof32(big); }
+    glCallList(list);
+    if (big > 1) MATRIX_POP = 1;
+    polyCount += (ours ? h[up].faces : h->faces) * 6 / 10;
+    if (props && h->propR) {
+        glPolyFmt(POLY_ALPHA(8) | POLY_CULL_NONE | POLY_FOG | POLY_ID(31));
+        GFX_COLOR = RGB15(20, 20, 22);
+        GFX_BEGIN = GL_TRIANGLES;
+        for (int e = ours && a->propX ? -1 : 0; e <= 1; e += 2) {
+            int R = h->propR, px = ours ? (int)(e * a->propX * 1024) : 0;
+            for (int i = 0; i < 6; i++) {
+                int a0 = i * 5461, a1 = a0 + 5461;
+                v3(px, h->propY, h->propZ); v3(px + ((cosLerp(a0) * R) >> 12), h->propY + ((sinLerp(a0) * R) >> 12), h->propZ); v3(px + ((cosLerp(a1) * R) >> 12), h->propY + ((sinLerp(a1) * R) >> 12), h->propZ);
+            }
+            polyCount += 6;
+        }
+    }
+    MATRIX_POP = 1;
+    if (low) projection(64);
 }
 
 void airmanDraw(int part, float x, float y, float z, fvec r, fvec u, fvec f, float wide, float tall)

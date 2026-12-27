@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "combat.h"
+#include "mp.h"
 #include "game.h"
 #include "photo.h"
 
@@ -78,7 +79,8 @@ static void findTarget(void)
 {
     const char *n;
     tgt.on = g_started && !fl.onGround && !fl.crash;
-    tgt.hoop = tgt.field = false;
+    tgt.hoop = tgt.field = tgt.mate = false;
+    if (tgt.on && !landing && mpTarget(&tgt)) return;       // flying together: the player has asked for a friend, or the meeting point
     if (combatOn() && !fl.onGround) { if (!fl.crash) combatTarget(&tgt); else tgt.on = false; return; }
     if (gameGate(0, &tgt.x, &tgt.y, &tgt.z, &n)) {
         tgt.hoop = true;
@@ -216,6 +218,12 @@ static int chooseTip(char *b, int n)                        // returns the tone;
     }
     if (wx.base && (float)fl.y > wx.base - 20 && (float)fl.y < wx.top + 40) SAY(1, "In the cloud. Go below %d ft to see the ground, or climb on through.", (int)(FT(wx.base) / 100) * 100);
     if (wx.base && (float)fl.y >= wx.top + 40 && overT < 8) { overT += 8 / 60.0f; SAY(2, "Out on top! The map shows what is below: *SELECT*."); }
+    if (mpOn) {
+        static const char *const how[4] = {"*SELECT* swaps the instruments for a map, and once more for the radio.", "Touch the map to choose a place where everybody can meet.",
+                                           "To show the others where you are, hold *Y* and press *A* for a flare.", "To trail coloured smoke, hold *Y* and press *B*."};
+        for (int i = 0; i < 4; i++) if (intro[i] < 6) { intro[i] += 8 / 60.0f; SAY(0, "%s", how[i]); }
+        return 0;
+    }
     static const char *const once[4] = {"*SELECT* swaps the instruments for a map.", "*X* changes the view.",
                                         "The arrow at the top points to the nearest airfield.", "To land, come down near an airfield. Tips will help."};
     for (int i = 0; i < 4; i++) if (intro[i] < 6) { intro[i] += 8 / 60.0f; SAY(0, "%s", once[i]); }

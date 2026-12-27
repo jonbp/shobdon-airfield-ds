@@ -1,6 +1,8 @@
 #include <malloc.h>
 #include <stdio.h>
 #include <string.h>
+#include "asset.h"
+#include "mp.h"
 #include "ui.h"
 
 u8 *sub;
@@ -29,10 +31,10 @@ void uiHudPalette(void)                                     // bank 15: the titl
 bool uiInit(void)
 {
     sub = memalign(32, 256 * 192);
-    FILE *f = fopen("nitro:/gfx/fonts.bin", "rb");
+    FILE *f = assetOpen("nitro:/gfx/fonts.bin");
     if (!sub || !f) return false;
     bool ok = fread(font8, 1, sizeof font8, f) == sizeof font8 && fread(font16, 1, sizeof font16, f) == sizeof font16;
-    fclose(f);
+    assetClose(f);
     for (int i = 0; i < 96; i++) { w8[i] = glyphWidth(font8[i], 8); w16[i] = glyphWidth(font16[i], 16); }
     w8['*' - 32] = w16['*' - 32] = 0;                       // stars are markup
 
@@ -58,15 +60,16 @@ void uiSubPalette(void)
         RGB15(31, 31, 30), RGB15(17, 20, 20), RGB15(4, 13, 11), RGB15(31, 24, 5), RGB15(8, 18, 28), RGB15(17, 11, 5), RGB15(31, 31, 31), RGB15(10, 28, 12),
         RGB15(29, 6, 4), RGB15(0, 0, 0), RGB15(3, 6, 7), RGB15(31, 8, 2), RGB15(28, 22, 11), RGB15(30, 6, 24), RGB15(7, 13, 18), RGB15(8, 9, 10)};
     for (int i = 0; i < 16; i++) BG_PALETTE_SUB[224 + i] = c[i];
+    for (int i = 0; i < NET_PLAYERS; i++) BG_PALETTE_SUB[K_PLAYER + i] = mpColour[i];
 }
 
 bool uiLoadSub(const char *file)
 {
-    FILE *f = fopen(file, "rb");
+    FILE *f = assetOpen(file);
     if (!f) return false;
     u16 pal[256];
     bool ok = fread(pal, 2, 256, f) == 256 && fread(sub, 1, 256 * 192, f) == 256 * 192;
-    fclose(f);
+    assetClose(f);
     for (int i = 0; i < 224; i++) BG_PALETTE_SUB[i] = pal[i];
     uiSubPalette();
     return ok;
@@ -74,7 +77,7 @@ bool uiLoadSub(const char *file)
 
 bool uiLoadTop(const char *file)
 {
-    FILE *f = fopen(file, "rb");
+    FILE *f = assetOpen(file);
     if (!f) return false;
     static u16 buf[256] ALIGN(32);
     bool ok = fread(buf, 2, 256, f) == 256;
@@ -86,7 +89,7 @@ bool uiLoadTop(const char *file)
         ok &= fread(buf, 1, 256, f) == 256;
         for (int x = 0; x < 128; x++) TOPBMP[y * 128 + x] = buf[x];
     }
-    fclose(f);
+    assetClose(f);
     return ok;
 }
 

@@ -37,3 +37,10 @@ bool combatFriend(float *x, float *z, float *heading);  // the Dakota, for the m
 void combatPlace(fvec at, float heading);               // where the escort begins, before combatStart
 int combatTip(char *b, int n);
 int combatPoints(void);                                 // 0..100
+// flying together (mp.c): there the raiders' slots are everybody else's, players and CPU pilots
+void combatStruck(int slot, int by, float n);           // us, or a CPU pilot of ours
+void combatLost(int slot);                              // somebody else has been shot down
+void combatOver(bool won);
+bool combatFiring(void);
+void combatFlare(fvec at, int player);                  // a signal in the player's colour
+void combatTrail(int slot, fvec at, int player, float dt);      // coloured smoke

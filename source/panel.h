@@ -8,3 +8,9 @@ void panelPress(int key);                               // light a key up briefl
 void mapEnter(void);
 void mapKeep(const Flight *f);                          // while the map is closed: keeps its surroundings loaded
 void mapDraw(const Flight *f, int zoomDelta);
+bool mapPoint(int px, int py, float *x, float *z);      // the place under the stylus; false: not on the map
+void radioEnter(void);                                  // flying together: what to say to the others
+void radioDraw(void);
+void radioPick(int d);
+int radioChosen(void);
+int radioTouch(int px, int py);

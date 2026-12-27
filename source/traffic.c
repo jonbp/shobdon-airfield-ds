@@ -6,6 +6,7 @@
 #include <string.h>
 #include "audio.h"
 #include "combat.h"
+#include "mp.h"
 #include "textures.h"
 #include "traffic.h"
 #include "world.h"
@@ -186,7 +187,7 @@ void trafficStart(void)
     memset(plane, 0, sizeof plane);
     memset(&me, 0, sizeof me);
     nq = 0; quiet = 0.5f;
-    if (combatOn()) return;
+    if (combatOn() || mpOn) return;                         // (every console would have others)
     const Runway *r = &airfields[0].rw[0];
     int end = (r->bx - r->ax) * wx.vx + (r->bz - r->az) * wx.vz > 0;        // into the wind ...
     if (wx.w->windKt < 4) end = 1;

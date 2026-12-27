@@ -10,10 +10,15 @@
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
+#include "asset.h"
 #include "photo.h"
 #include "world.h"
 
+#ifdef LITE
+#define NREG 36                                             // all there are (tools/lite/build.py); they stay where they are, in the program
+#else
 #define NREG 40
+#endif
 typedef struct { Mesh mesh[85]; u32 ofs[86]; u16 obj[66]; } Region;     // mirrors the file layout
 _Static_assert(sizeof(Mesh) == 80, "mesh record");
 _Static_assert(sizeof(Region) == 7276, "region header");
@@ -23,7 +28,9 @@ typedef struct { u8 type, x, z, rot, a, b, h, var; } Obj;               // as st
 TexSlot texSlot[NTEX];
 u16 farCol[FARCOL * FARCOL];
 Mesh *l4mesh;
+#ifndef LITE
 static int fd = -1;
+#endif
 static u32 *l4ofs, *regOfs;
 static Region *reg;                                         // [NREG]
 static s16 regId[NREG];
@@ -59,14 +66,30 @@ static volatile bool hurry;
 #define SIG_WORK 0x5C01
 static u8 *iobuf;
 #define IOBUF 1024
+#ifndef LITE
 static struct { u32 key, pos; } tagTab[256][4];             // what is in the ring: tile key -> position (counted since the start)
 static u8 *ring;
 static u32 ringSize, ringHead;
+#endif
 static volatile s32 hereX, hereZ, aheadX, aheadZ;           // metres from the NW corner
 static volatile bool regionNews;                            // another region header has arrived
+#ifndef LITE
 static int reach = 256;                                     // how far to read ahead, 256 = normal
+#endif
 int dbgSlow, dbgReads, dbgAhead;                            // test: extra microseconds per read; counters
 
+#ifdef LITE                                                 // the scenery is a part of the program, and what is not there has no length
+static const u8 *pack;
+static bool readAt(u32 ofs, void *dst, u32 len) { memcpy(dst, pack + ofs, len); return true; }
+static const u8 *fetch(u32 key, u32 ofs, u32 len) { (void)key; return len ? pack + ofs : NULL; }
+static bool lacks(int kind, int slot, int node, int id)
+{
+    if (kind == K_TEX) return reg[slot].ofs[node] == reg[slot].ofs[node + 1];
+    if (kind == K_L4) return l4ofs[id] == l4ofs[id + 1];
+    return kind == K_REGION;
+}
+#else
+static bool lacks(int kind, int slot, int node, int id) { (void)kind; (void)slot; (void)node; (void)id; return false; }
 static bool readAt(u32 ofs, void *dst, u32 len)
 {
     dbgReads++;
@@ -100,6 +123,7 @@ static const u8 *fetch(u32 key, u32 ofs, u32 len)           // a tile's compress
     tagTab[q][w].key = key; tagTab[q][w].pos = ringHead - n;
     return ring + at;
 }
+#endif
 
 // Interpolated height inside a mesh record; u,v in 0..4 cells (20.12), triangles split like the renderer.
 static s32 meshHeight(const Mesh *m, s32 u, s32 v, int *gx, int *gz)
@@ -200,6 +224,9 @@ static void doJob(Job *j)
     j->ok = true;
 }
 
+#ifdef LITE
+static bool readAhead(void) { return false; }
+#else
 static bool readAhead(void)                                 // one more tile along the flight path; false if all are here
 {
     static s32 last[4];
@@ -231,11 +258,14 @@ static bool readAhead(void)                                 // one more tile alo
     full = true;
     return false;
 }
+#endif
 
+static volatile u8 halt;                                    // 1: the loader is to stand still, 2: it does
 static int loaderMain(void *arg)
 {
     (void)arg;
     while (1) {
+        if (halt) { halt = 2; while (halt) cothread_yield_irq(IRQ_VBLANK); }
         Job *j = NULL;
         for (int i = 0; i < NJOB; i++) if (job[i].state == J_QUEUED && (!j || (s32)(job[i].seq - j->seq) < 0)) j = &job[i];
         if (j) { doJob(j); __asm__ volatile("" ::: "memory"); j->state = J_DONE; }
@@ -247,6 +277,15 @@ static int loaderMain(void *arg)
 // ---------------------------------------------------------------- start-up
 bool worldInit(void)
 {
+#ifdef LITE
+    pack = assetData("world.bin", NULL);
+    const u32 *hdr = (const u32 *)pack;
+    if (!pack || memcmp(hdr, "SHBW", 4) || hdr[1] != 2 || hdr[2] != REGIONS || hdr[7] != NREG) return false;
+    l4mesh = (Mesh *)(pack + hdr[3]);
+    l4ofs = (u32 *)(pack + hdr[4]);
+    regOfs = (u32 *)(pack + hdr[5]);
+    reg = (Region *)(pack + hdr[6]);
+#else
     u32 hdr[6];
     fd = open("nitro:/world.bin", O_RDONLY);
     if (fd < 0 || !readAt(0, hdr, sizeof hdr) || memcmp(hdr, "SHBW", 4) || hdr[1] != 2 || hdr[2] != REGIONS)
@@ -255,18 +294,21 @@ bool worldInit(void)
     l4ofs = malloc(401 * 4);
     regOfs = malloc((REGIONS * REGIONS + 1) * 4);
     reg = memalign(32, NREG * sizeof(Region));
+#endif
     job = memalign(32, NJOB * sizeof(Job));
     objs = memalign(32, OWIN * OWIN * sizeof(ObjSlot));
     iobuf = memalign(32, IOBUF);
     if (!l4mesh || !l4ofs || !regOfs || !reg || !job || !objs || !iobuf)
         return false;
+#ifndef LITE
     if (!readAt(hdr[3], l4mesh, 400 * sizeof(Mesh)) || !readAt(hdr[4], l4ofs, 401 * 4) ||
         !readAt(hdr[5], regOfs, (REGIONS * REGIONS + 1) * 4))
         return false;
+#endif
     u8 *ov = malloc(512 + 192 * 192);                       // the whole map at 853 m per pixel
-    int f = open("nitro:/gfx/overview.bin", O_RDONLY);
-    if (!ov || f < 0 || read(f, ov, 512 + 192 * 192) != 512 + 192 * 192) return false;
-    close(f);
+    FILE *f = assetOpen("nitro:/gfx/overview.bin");
+    if (!ov || !f || fread(ov, 1, 512 + 192 * 192, f) != 512 + 192 * 192) return false;
+    assetClose(f);
     for (int j = 0; j < FARCOL; j++)
         for (int i = 0; i < FARCOL; i++) {
             int r = 0, g = 0, b = 0, n = 0, x = i * 192 / 80, y = j * 192 / 80;
@@ -279,20 +321,27 @@ bool worldInit(void)
     memset((void *)regMap, 0xFF, sizeof regMap);
     memset(nodeTex, 0xFF, sizeof nodeTex);
     memset(l4map, 0xFF, sizeof l4map);
+#ifndef LITE
     memset(tagTab, 0xFF, sizeof tagTab);
+#endif
     for (int i = 0; i < NREG; i++) regId[i] = -1;
     for (int i = 0; i < NTEX4; i++) l4id[i] = -1;
     for (int i = 0; i < NTEX; i++) texSlot[i].region = -1;
     for (int i = 0; i < NJOB; i++) job[i].state = J_FREE;
     for (int i = 0; i < OWIN * OWIN; i++) objs[i].id = -1;
     for (int i = 0; i < REGIONS * 8; i++) mod10[i] = i % OWIN;
+#ifdef LITE
+    const u32 *id = regOfs + REGIONS * REGIONS + 1;
+    for (int i = 0; i < NREG; i++) regId[i] = id[i], regMap[id[i]] = i;
+#endif
     return true;
 }
 
 bool worldStart(void)                                       // once everything else has its memory: the ring takes a share of the rest
 {
+#ifndef LITE
     for (ringSize = 4 << 20; ringSize >= 256 << 10; ringSize >>= 1) {
-        void *volatile spare = malloc(ringSize + (112 << 10));      // leave some for files, the hangar and the C library (volatile: or the compiler does away with the whole test)
+        void *volatile spare = malloc(ringSize + (56 << 10));       // leave some for files, the hangar and the C library (volatile: or the compiler does away with the whole test)
         if (!spare) continue;
         free(spare);
         ring = memalign(32, ringSize);
@@ -302,9 +351,30 @@ bool worldStart(void)                                       // once everything e
     if (ringSize > 2 << 20) reach = 400;                    // (a DSi has memory for a much wider area)
     else if (ringSize < 1 << 20) reach = 200;
     ringHead = ringSize;                                    // so that no position counts as filled yet
+#endif
     loader = cothread_create_priority(loaderMain, NULL, 8192, -1, COTHREAD_DETACHED);
     return loader > 0;
 }
+
+#ifdef LITE
+void worldShare(bool lend) { (void)lend; }
+#else
+void worldShare(bool lend)
+{
+    static u32 whole;
+    if (!whole) whole = ringSize;
+    u32 want = lend && whole > 1 << 20 && whole <= 2 << 20 ? whole >> 1 : whole;    // (a DSi has plenty)
+    if (want == ringSize) return;
+    halt = 1;
+    cothread_send_signal(SIG_WORK);
+    while (halt != 2) cothread_yield_irq(IRQ_VBLANK);
+    free(ring);
+    while (!(ring = memalign(32, want))) want >>= 1;
+    ringSize = ringHead = want;
+    memset(tagTab, 0xFF, sizeof tagTab);
+    halt = 0;
+}
+#endif
 
 static bool loading;                                        // behind a loading screen
 static void push(bool on) { if (on != hurry) { hurry = on; cothread_set_priority(loader, on ? 1 : -1); } }
@@ -325,6 +395,7 @@ static bool inHand(int kind, int id, int node)              // is the loader on 
 
 static void ask(int kind, int slot, int node, int id, int prio)
 {
+    if (lacks(kind, slot, node, id)) return;
     if (prio < PRIO_IDLE) unmet++;
     int k = nwant < NREQ ? nwant : NREQ - 1;
     if (nwant == NREQ && want[k].prio <= prio) return;
@@ -515,11 +586,22 @@ bool worldMapTile(int tag, int level, int ci, int cj, u8 *out)
         j->ofs = l4ofs[id]; j->len = l4ofs[id + 1] - l4ofs[id]; j->key = 2000000 + id;
     } else {
         int sh = 3 - level, m = (1 << sh) - 1, id = (cj >> sh) * REGIONS + (ci >> sh), s = regMap[id];
+#ifdef LITE
+        if (s == 0xFF) { static const u16 plain[16] = {RGB15(9, 14, 8)}; memset(out, 0, 8192); mapTileDone(tag, level, ci, cj, plain, true); return true; }
+#endif
         if (s == 0xFF) { ask(K_REGION, 0, 0, id, 0); return false; }        // (the header says where the picture is)
         regUsed[s] = g_frame;
         int node = level == 3 ? NODE_L3 : level == 2 ? NODE_L2(ci & m, cj & m) : level == 1 ? NODE_L1(ci & m, cj & m) : NODE_L0(ci & m, cj & m);
         j->ofs = regOfs[id] + reg[s].ofs[node]; j->len = reg[s].ofs[node + 1] - reg[s].ofs[node]; j->key = id * 85 + node;
     }
+#ifdef LITE                                                 // nothing there: a plain tile (the large picture of level 4 comes second, and may be missing as well)
+    if (!j->len || (level == 4 && j->len < 2560)) {
+        static const u16 plain[16] = {RGB15(9, 14, 8)};
+        memset(out, 0, 8192);
+        mapTileDone(tag, level, ci, cj, plain, true);
+        return true;
+    }
+#endif
     post(j, K_MAP, tag, 0);
     cothread_send_signal(SIG_WORK);
     return true;
