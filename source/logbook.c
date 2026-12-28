@@ -3,7 +3,7 @@
 #include "game.h"
 
 Logbook logbook;
-_Static_assert(NUM_AIRCRAFT <= LOG_CRAFT, "make room in the logbook, at the end of the file (save.c)");
+_Static_assert(NUM_AIRCRAFT <= LOG_CRAFT && NUM_MISSION <= MEDALS, "make room in the logbook, at the end of the file (save.c)");
 
 u16 fieldId(const Airfield *a)
 {
@@ -44,4 +44,13 @@ bool logLanding(const Airfield *a, int points)
     f->id = fieldId(a);
     enter(&f->landings, &f->best, points);
     return first;
+}
+
+u8 medals[MEDALS];
+int medalStars(int m, int assist) { return medals[m] >> assist * 2 & 3; }
+bool medalWon(int n)
+{
+    if (n <= medalStars(setup.mission, setup.assist)) return false;
+    medals[setup.mission] = (medals[setup.mission] & ~(3 << setup.assist * 2)) | n << setup.assist * 2;
+    return true;
 }

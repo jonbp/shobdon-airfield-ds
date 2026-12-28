@@ -10,6 +10,26 @@ All notable changes to Shobdon Airfield DS are listed here. The format is based 
 
 ## [Unreleased]
 
+### Added
+
+- Other aircraft at every airfield, not only at Shobdon. They fly circuits, travel from one airfield to another, take off, land, taxi back
+  and wait their turn, and go round again if you are on the runway. Airliners use the four airfields with a runway long enough for them. You
+  hear their calls on the radio, with where they are going
+- Seasons: fresh green in spring, brown and gold in autumn, and snow on fields, trees and roofs in winter. They follow the date in your
+  console, or choose one under *Options*. In winter, *Rain* turns into *Snow*
+- Stars to collect: the flight plan shows your best result in each mission, for each kind of handling, and a page behind the logbook (X)
+  lists them all. They are saved
+
+### Changed
+
+- The aircraft in the circuit at Shobdon has a pilot of its own now, where it used to repeat one recorded flight
+- Towns at night: street lamps stand among the houses on the map now, so every village, town and city has its own shape in the dark, and
+  Birmingham is lit from one side to the other. They appear one by one as you come closer
+
+### Fixed
+
+- The lights of towns at night no longer come and go in whole groups, flicker, or hang above the horizon as orange blocks
+
 ## [1.1.0] - 2026-12-28
 
 ### Added

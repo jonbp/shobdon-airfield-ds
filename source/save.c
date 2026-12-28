@@ -17,6 +17,7 @@
 #include "photo.h"
 #include "race.h"
 #include "save.h"
+#include "season.h"
 #include "traffic.h"
 #include "world.h"
 
@@ -33,6 +34,7 @@ typedef struct {
     Logbook log;
     RaceBook race;
     u8 armed, racks[23][RACKS];                             // armed: the racks have been saved; room for more types
+    u8 medals[MEDALS], season;
 } Save;
 #define HEAD 12                                             // magic, seq and sum
 typedef union { Save s; u32 w[SLOT / 4]; } Copy;
@@ -63,6 +65,8 @@ static u32 gather(void)
     s->log = logbook;
     s->race = raceBook;
     s->armed = 1; memcpy(s->racks, racks, sizeof racks);
+    memcpy(s->medals, medals, MEDALS);
+    s->season = optSeason;
     return sumOf(&page_);
 }
 
@@ -82,6 +86,8 @@ static void spread(void)                                    // the other way rou
     raceCheck();
     if (s->armed) memcpy(racks, s->racks, sizeof racks);
     rackCheck();
+    memcpy(medals, s->medals, MEDALS);
+    TAKE(optSeason, s->season, NUM_SEASON + 1);
     planCheck();
 }
 

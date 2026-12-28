@@ -56,6 +56,7 @@ typedef struct {
 #define PAL_DIGIT_GRASS 63
 #define PAL_L4      64
 #define PAL_TEX     96
+#define PAL_RAW     256                 // the same again as they come from the card, in the colours of summer: see worldSeason()
 
 extern TexSlot texSlot[NTEX];
 extern Mesh *l4mesh;                    // 400 entries
@@ -72,6 +73,7 @@ bool worldSettled(void);                // everything the last picture asked for
 void worldHurry(bool on);               // loading screen: let the loader have the processor first
 void worldStop(void);                   // the game is being left: nothing more is read from the card
 void worldShare(bool lend);             // give up half of the memory for scenery, for the wireless link and the others' aircraft; and take it back
+bool worldSeason(void);                 // is it another season by now?  Then everything takes on its colours in the next few frames
 void worldRest(void);                   // give way to the loader for a moment (while hurrying)
 bool worldErrand(void (*what)(void));   // the loader does this between two reads, so that nobody else waits for the card; false: it still has another to do
 
@@ -86,6 +88,7 @@ void requestL4(int idx, int prio);
 
 // Height of the finest loaded terrain mesh; also returns the surface slope if n != NULL.
 float groundHeight(float x, float z, vec3 *n);
+int groundOn(int x, int z, int level);  // the same on the mesh of one level, as it is drawn far away; whole metres, x and z from the NW corner
 
 // Moving map: fetches a chunk's 128x128 4bpp picture into `out`.  False if the loader is busy: ask again next frame.
 // mapTileDone() (panel.c) is called when it has arrived.

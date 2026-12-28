@@ -9,6 +9,7 @@
 #include "mp.h"
 #include "photo.h"
 #include "panel.h"
+#include "season.h"
 #include "ui.h"
 #include "world.h"
 
@@ -280,7 +281,7 @@ void mapEnter(void)
     memset(sub, K_DARK, 256 * 192);
     for (int i = 0; i < 224; i++) BG_PALETTE_SUB[i] = 0;
     uiFlush(0, 0, 256, 192);
-    for (int i = 0; i < 224; i++) BG_PALETTE_SUB[i] = mpal[i >> 4][i & 15];
+    for (int i = 0; i < 224; i++) BG_PALETTE_SUB[i] = seasonal(mpal[i >> 4][i & 15]);
     uiSubPalette();
     mapOn = true;
     phase = held = 0;
@@ -307,7 +308,7 @@ void mapTileDone(int b, int level, int ci, int cj, const u16 *pal, bool ok)     
     if (!ok) return;                                        // it will be asked for again
     mt[b].lvl = level; mt[b].ci = ci; mt[b].cj = cj;
     for (int k = 0; k < 16; k++) mpal[b][k] = pal[k];
-    if (mapOn) for (int k = 0; k < 16; k++) BG_PALETTE_SUB[b * 16 + k] = pal[k];
+    if (mapOn) for (int k = 0; k < 16; k++) BG_PALETTE_SUB[b * 16 + k] = seasonal(pal[k]);
 }
 
 // Keeps the tiles around the aircraft in memory, and those it is about to need.  True if everything on show is there.

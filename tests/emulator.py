@@ -28,6 +28,11 @@ def slot():
             f.close()                                       # also gives the lock back
 
 
+def summer(script):
+    """The countryside goes by the date: a script that does not set the clock gets a day in June."""
+    return script if "clock " in script else "clock 2026 6 15 12 0\n" + script
+
+
 def run(args, timeout):
     with slot():
         return subprocess.run(["nice", "-n", "15", *args], capture_output=True, text=True, timeout=timeout)

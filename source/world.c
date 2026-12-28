@@ -11,6 +11,8 @@
 #include <string.h>
 #include <unistd.h>
 #include "photo.h"
+#include "season.h"
+#include "textures.h"
 #include "world.h"
 
 #define NREG 40
@@ -61,7 +63,7 @@ static u8 *iobuf;
 #define IOBUF 1024
 static struct { u32 key, pos; } tagTab[256][4];             // what is in the ring: tile key -> position (counted since the start)
 static u8 *ring;
-static u32 ringSize, ringHead;
+static u32 ringSize, ringHead, ringAt;                     // ringHead: bytes written since the start; ringAt: where in the ring that is
 static volatile s32 hereX, hereZ, aheadX, aheadZ;           // metres from the NW corner
 static volatile bool regionNews;                            // another region header has arrived
 static int reach = 256;                                     // how far to read ahead, 256 = normal
@@ -79,7 +81,10 @@ static const u8 *cached(u32 key)
 {
     u32 q = setOf(key);
     for (int w = 0; w < 4; w++)
-        if (tagTab[q][w].key == key) return ringHead - tagTab[q][w].pos <= ringSize ? ring + (tagTab[q][w].pos & (ringSize - 1)) : NULL;
+        if (tagTab[q][w].key == key) {
+            u32 back = ringHead - tagTab[q][w].pos;         // (the ring may have any size: no masks)
+            return back > ringSize ? NULL : ring + (back > ringAt ? ringAt + ringSize - back : ringAt - back);
+        }
     return NULL;
 }
 
@@ -87,10 +92,10 @@ static const u8 *fetch(u32 key, u32 ofs, u32 len)           // a tile's compress
 {
     const u8 *hit = cached(key);
     if (hit) return hit;
-    u32 n = (len + 31) & ~31, at = ringHead & (ringSize - 1);
+    u32 n = (len + 31) & ~31, at = ringAt;
     if (n > 16384) return NULL;
     if (at + n > ringSize) ringHead += ringSize - at, at = 0;
-    ringHead += n;                                          // whatever was there is gone from now on
+    ringHead += n; ringAt = at + n;                         // whatever was there is gone from now on
     if (!readAt(ofs, ring + at, len)) return NULL;
     u32 q = setOf(key), w = 0;
     for (u32 i = 0; i < 4; i++) {                           // its own old entry, or else the oldest
@@ -303,7 +308,7 @@ __attribute__((cold)) bool worldInit(void)
 
 __attribute__((cold)) bool worldStart(void)                                       // once everything else has its memory: the ring takes a share of the rest
 {
-    for (ringSize = 4 << 20; ringSize >= 256 << 10; ringSize >>= 1) {
+    for (ringSize = 4 << 20; ringSize >= 256 << 10; ringSize -= 8 << 10) {
         void *volatile spare = malloc(ringSize + (56 << 10));       // leave some for files, the hangar and the C library (volatile: or the compiler does away with the whole test)
         if (!spare) continue;
         free(spare);
@@ -311,9 +316,9 @@ __attribute__((cold)) bool worldStart(void)                                     
         if (ring) break;
     }
     if (!ring) return false;
-    if (ringSize > 2 << 20) reach = 400;                    // (a DSi has memory for a much wider area)
+    if (ringSize > 3 << 20) reach = 400;                    // (a DSi has memory for a much wider area)
     else if (ringSize < 1 << 20) reach = 200;
-    ringHead = ringSize;                                    // so that no position counts as filled yet
+    ringHead = ringSize; ringAt = 0;                        // so that no position counts as filled yet
     loader = cothread_create_priority(loaderMain, NULL, 8192, -1, COTHREAD_DETACHED);
     return loader > 0;
 }
@@ -329,12 +334,12 @@ void worldShare(bool lend)
 {
     static u32 whole;
     if (!whole) whole = ringSize;
-    u32 want = lend && whole > 1 << 20 && whole <= 2 << 20 ? whole >> 1 : whole;    // (a DSi has plenty)
+    u32 want = lend && whole > 1 << 20 && whole <= 3 << 20 ? 1 << 20 : whole;       // (a DSi has plenty)
     if (want == ringSize) return;
     worldStop();
     free(ring);
     while (!(ring = memalign(32, want))) want >>= 1;
-    ringSize = ringHead = want;
+    ringSize = ringHead = want; ringAt = 0;
     memset(tagTab, 0xFF, sizeof tagTab);
     halt = 0;
 }
@@ -382,7 +387,7 @@ int regionSlot(int ri, int rj, int dist)
     return s;
 }
 
-u16 farShade(int x, int z, int light) { return mulColour(farCol[((z + 8) >> 4) * FARCOL + ((x + 8) >> 4)], lightLut[light]); }
+u16 farShade(int x, int z, int light) { return mulColour(seasonal(farCol[((z + 8) >> 4) * FARCOL + ((x + 8) >> 4)]), lightLut[light]); }
 const Mesh *regionMesh(int slot, int node) { return &reg[slot].mesh[node]; }
 
 int nodeTexture(int slot, int node)
@@ -586,12 +591,26 @@ void worldFrame(void)
     nwant = unmet = 0;                                      // the next picture asks afresh
 }
 
+// The palettes are in video memory twice: as they are shown, and as they came from the card.
+#define PALETTE ((u16 *)0x06890000)
+static int tinted = PAL_TEX + NTEX;                         // those from here on still have the colours of another season
+bool worldSeason(void) { if (!seasonNew()) return false; tinted = 0; return true; }
+static void tintPal(int p)
+{
+    if (p < PAL_L4 && p > TEX_BUSH && p != TEX_GRASS && p != PAL_DIGIT_GRASS) return;       // (bricks know no seasons)
+    bool strip = season == WINTER && p < PAL_L4 && p > TEX_BUSH;     // a runway mown in the grass shows through the snow, or nobody would find it
+    for (int k = 0; k < 16; k++) {
+        u16 c = PALETTE[(PAL_RAW + p) * 16 + k], s = seasonal(c);
+        PALETTE[p * 16 + k] = strip ? (c >> 2 & 0x1CE7) + (s >> 2 & 0x1CE7) + (s >> 1 & 0x3DEF) : s;
+    }
+}
+
 void worldVBlank(bool hidden)
 {
     int todo = 0;
     for (int i = 0; i < NJOB; i++) todo += job[i].state == J_DONE && (job[i].kind == K_TEX || job[i].kind == K_L4);
     // the 3D engine reads its textures again from line 214 on: leave them alone unless there is time
-    if (!todo || (!hidden && (REG_VCOUNT < 192 || REG_VCOUNT > 205))) return;
+    if ((!todo && tinted >= PAL_TEX + NTEX) || (!hidden && (REG_VCOUNT < 192 || REG_VCOUNT > 205))) return;
     VRAM_A_CR = VRAM_B_CR = VRAM_C_CR = VRAM_D_CR = VRAM_ENABLE | VRAM_A_LCD;
     VRAM_F_CR = VRAM_ENABLE | VRAM_F_LCD;
     for (int i = 0; i < NJOB; i++) {
@@ -604,10 +623,11 @@ void worldVBlank(bool hidden)
         if (s < 0) continue;                                // no longer needed
         u32 size = tex ? 8192 : 2048;
         u8 *dst = (u8 *)0x06800000 + (tex ? VRAM_TEX + s * 8192 : VRAM_L4 + s * 2048);
-        u16 *pal = (u16 *)0x06890000 + ((tex ? PAL_TEX : PAL_L4) + s) * 16;
+        int pal = (tex ? PAL_TEX : PAL_L4) + s;
         DC_FlushRange(j->data, size);
         dmaCopyWords(3, j->data, dst, size);
-        for (int k = 0; k < 16; k++) pal[k] = j->pal[k];
+        for (int k = 0; k < 16; k++) PALETTE[(PAL_RAW + pal) * 16 + k] = j->pal[k];
+        tintPal(pal);
         if (tex) {
             dropTex(s);
             texSlot[s].region = j->slot;
@@ -621,6 +641,7 @@ void worldVBlank(bool hidden)
             l4used[s] = g_frame;
         }
     }
+    for (; tinted < PAL_TEX + NTEX && (hidden || REG_VCOUNT < 208); tinted++) tintPal(tinted);
     VRAM_A_CR = VRAM_ENABLE | VRAM_A_TEXTURE_SLOT0;
     VRAM_B_CR = VRAM_ENABLE | VRAM_B_TEXTURE_SLOT1;
     VRAM_C_CR = VRAM_ENABLE | VRAM_C_TEXTURE_SLOT2;
@@ -629,6 +650,16 @@ void worldVBlank(bool hidden)
 }
 
 // ---------------------------------------------------------------- queries
+int groundOn(int x, int z, int L)
+{
+    int s = L < 4 ? regMap[(z >> 12) * REGIONS + (x >> 12)] : 0xFF, m = (512 << L) - 1;
+    if (s == 0xFF) L = 4, m = 8191;
+    int i = (x & 4095) >> (9 + L), j = (z & 4095) >> (9 + L);
+    const Mesh *k = L == 4 ? &l4mesh[(z >> 13) * 20 + (x >> 13)]
+        : &reg[s].mesh[L == 3 ? NODE_L3 : L == 2 ? NODE_L2(i, j) : L == 1 ? NODE_L1(i, j) : NODE_L0(i, j)];
+    return meshHeight(k, (x & m) << (5 - L), (z & m) << (5 - L), NULL, NULL) >> 12;
+}
+
 float groundHeight(float x, float z, vec3 *n)
 {
     float lim = WORLD_HALF - 1.0f;

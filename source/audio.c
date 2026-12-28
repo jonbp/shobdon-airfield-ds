@@ -5,6 +5,7 @@
 #include "common.h"
 #include "audio.h"
 #include "scene.h"
+#include "season.h"
 
 static u8 *data;
 static struct { u32 ofs, len; } *tab;
@@ -100,7 +101,7 @@ void audioFlight(const Flight *f, float throttle, bool inside)
     float gs = fSqrt(f->v.x * f->v.x + f->v.z * f->v.z);
     soundSetVolume(chRum, f->onGround ? (int)CLAMP(gs * (f->surface == SURF_RUNWAY ? 1.4f : 3.0f), 0, 90) : 0);
     soundSetFreq(chRum, (u16)(5000 + CLAMP(gs, 0, 50) * 120));
-    int wet = wx.w && wx.w->rain && f->y < wx.base ? (int)((inside ? 30 : 18) + CLAMP(f->ias * 0.3f, 0, 22)) : 0;
+    int wet = wx.w && wx.w->rain && season != WINTER && f->y < wx.base ? (int)((inside ? 30 : 18) + CLAMP(f->ias * 0.3f, 0, 22)) : 0;
     if (chRain < 0 && wet) chRain = start(SND_RAIN, 11025, 0, true);
     if (chRain >= 0) soundSetVolume(chRain, wet);
     bool warn = f->stalled || (f->alpha > (a->clmax - a->cl0) / a->cla * 0.86f && !f->onGround && f->ias > 8);

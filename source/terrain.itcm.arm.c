@@ -11,13 +11,12 @@ static int nleaf;
 int lodScale = 256, statLeaves, statVisible, statNoTex, statNoTexNear;     // how many chunks lack a picture, and the nearest (m)
 
 // Level of the leaf covering each L0 chunk around the camera, for skirt decisions.
-#define LM 96
-static u8 lmap[LM][LM];
-static int lmx, lmz;                    // L0 chunk coordinate of lmap[0][0]
+u8 lmap[LM][LM] __attribute__((aligned(4)));
+int lmx, lmz;                           // L0 chunk coordinate of lmap[0][0]
 
 static s32 planeX, planeXs, planeY, planeYs;    // frustum side planes (cos/sin of half angles)
 
-static bool visible(s32 cx, s32 cy, s32 cz, s32 rad)
+bool visible(s32 cx, s32 cy, s32 cz, s32 rad)
 {
     cx -= cam.mx; cy -= cam.my; cz -= cam.mz;
     s32 d = -(cx * (cam.b[0] >> 2) + cy * (cam.b[1] >> 2) + cz * (cam.b[2] >> 2)) >> 10;

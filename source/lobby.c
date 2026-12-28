@@ -147,7 +147,7 @@ static const char *what(int r, char *b, int n)
     case L_GOAL: snprintf(b, n, "shoot down %d", mpGame.goal); break;
     case L_FIELD: snprintf(b, n, "%s", airfields[setup.field].name); break;
     case L_SKY: planTime(b, n); break;
-    case L_WX: snprintf(b, n, "%s", weathers[setup.wx].name); break;
+    case L_WX: snprintf(b, n, "%s", weatherAt(setup.wx)->name); break;
     case L_AC: snprintf(b, n, "%s", aircraft[setup.ac].name); break;
     case L_TEAM: snprintf(b, n, "%s", ship[me].team ? "Red" : "Blue"); break;
     }

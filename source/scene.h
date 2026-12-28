@@ -33,6 +33,7 @@ typedef struct {
 } Weather;
 extern const Weather weathers[];
 #define NUM_WEATHER 8
+const Weather *weatherAt(int idx);      // as it is at this time of year: rain falls as snow in winter
 enum { WX_MIST = 5, WX_LOW, WX_RAIN };
 #define NUM_SKY 4
 typedef struct { const Weather *w; float dir, vx, vz, driftX, driftZ, t, base, top; } WeatherState;      // base, top: the solid cloud layer (0 = none)

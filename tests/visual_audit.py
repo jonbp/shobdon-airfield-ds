@@ -92,7 +92,7 @@ for i, (n, s) in enumerate(scenarios.SCEN.items()):
 def run(name):
     d = f"{OUT}/{name}"
     os.makedirs(d, exist_ok=True)
-    open(d + "/script.txt", "w").write(SCEN[name])
+    open(d + "/script.txt", "w").write(emulator.summer(SCEN[name]))
     p = emulator.run([ROOT + "/build/dsrun", ROOT + "/ShobdonAirfieldDS.nds", d + "/script.txt", d, "--elf", ROOT + "/build/ShobdonAirfieldDS.elf", "--jit", "--fast"], 300)
     open(d + "/log.txt", "w").write(p.stdout + p.stderr)
     return name, p.stdout + p.stderr

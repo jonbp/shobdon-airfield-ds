@@ -14,11 +14,13 @@
 #include "photo.h"
 #include "race.h"
 #include "save.h"
+#include "season.h"
 #include "ui.h"
+#include "world.h"
 
 enum { R_MISSION, R_AC, R_FIELD, R_RWY, R_SKY, R_WX, R_ASSIST, R_BUTTONS, NROW };
 enum { B_CONTROLS, B_FLY, B_LOG, B_OPTIONS };
-enum { PAGE_NONE, PAGE_CONTROLS, PAGE_OPTIONS, PAGE_FIELD, PAGE_HANGAR, PAGE_ICONS, PAGE_CREDITS, PAGE_LOG, PAGE_STAMPS, PAGE_RACK };        // opened on top of the flight plan or the pause page
+enum { PAGE_NONE, PAGE_CONTROLS, PAGE_OPTIONS, PAGE_FIELD, PAGE_HANGAR, PAGE_ICONS, PAGE_CREDITS, PAGE_LOG, PAGE_STAMPS, PAGE_STARS, PAGE_RACK };        // opened on top of the flight plan or the pause page
 static int sel = R_BUTTONS, bsel = B_FLY, page;
 static bool redraw, inMenu;
 static const char *const rowName[NROW - 1] = {"Mission", "Aircraft", "Airfield", "Runway", "Time", "Weather", "Handling"};
@@ -80,7 +82,7 @@ static void rowValue(int r, char *b, int n)
     case R_FIELD: snprintf(b, n, "%s", a->name); break;
     case R_RWY: if (combatOn()) rackText(setup.ac, b, n); else runwayText(b, n, a, setup.end); break;
     case R_SKY: planTime(b, n); break;
-    case R_WX: snprintf(b, n, "%s", weathers[setup.wx].name); break;
+    case R_WX: snprintf(b, n, "%s", weatherAt(setup.wx)->name); break;
     case R_ASSIST: snprintf(b, n, "%s", assistName[setup.assist]); break;
     }
 }
@@ -115,7 +117,7 @@ static const char *help(char *h, int n)
                                           "It levels itself, resists stalling and helps you land. For rolls and loops, hold *L* + *R*."};
     const Aircraft *a = &aircraft[setup.ac];
     const Airfield *f = &airfields[setup.field];
-    const Weather *w = &weathers[setup.wx];
+    const Weather *w = weatherAt(setup.wx);
     char t[32], t2[48];
     switch (sel) {
     case R_AC:
@@ -157,8 +159,8 @@ static const char *help(char *h, int n)
         return assist[setup.assist];
     case R_BUTTONS:
         if (bsel == B_CONTROLS) return "See what every button does.";
-        if (bsel == B_LOG) return "Your hours and landings, and a passport with a stamp for every airfield. *X* opens it too.";
-        if (bsel == B_OPTIONS) return "Music, flying tips, radio calls, the D-pad, engine failures and the credits.";
+        if (bsel == B_LOG) return "Your hours and landings, your stars, and a passport with a stamp for every airfield. *X* opens it too.";
+        if (bsel == B_OPTIONS) return "Music, flying tips, radio calls, the seasons, the D-pad, engine failures and the credits.";
     }
     if (raceOn() && raceBest(setup.ac)) {
         snprintf(h, n, "Two laps, all turns to the left. Your best in this aircraft: %s. Cups won: %d.", raceClock(t, sizeof t, raceBest(setup.ac)), raceBook.cups);
@@ -168,8 +170,8 @@ static const char *help(char *h, int n)
 }
 
 // ---------------------------------------------------------------- controls and options pages
-enum { O_MUSIC, O_TIPS, O_RADIO, O_DPAD, O_FAIL, NOPT };
-#define OPT_H 29
+enum { O_MUSIC, O_TIPS, O_RADIO, O_SEASON, O_DPAD, O_FAIL, NOPT };
+#define OPT_H 20
 static int osel;
 static int cy, cstep;
 static void key(const char *k, const char *does) { uiText(8, cy, k, K_WHITE); uiText(92, cy, does, K_WHITE); cy += cstep; }
@@ -229,22 +231,22 @@ static void iconsDraw(void)                                 // the key to the ba
 
 static void optionsDraw(void)
 {
-    const char *const name[NOPT] = {"Music", "Flying tips", "Radio calls", "D-pad Down", "Engine failures"};
-    const char *const val[NOPT] = {optMusic ? "On" : "Off", optTips ? "On" : "Off", optRadio ? "On" : "Off", setup.invert ? "Nose down" : "Nose up", optFail ? "Now and then" : "Never"};
-    const char *const text[NOPT] = {"Plays on the title screen and the flight plan.", "Tell you what to do next while you fly.", "What you and the others say near an airfield.", "Nose up is like pulling back on a real stick.", "Yours may stop, from your next flight on."};
+    const char *const name[NOPT] = {"Music", "Flying tips", "Radio calls", "Season", "D-pad Down", "Engine failures"};
+    const char *const val[NOPT] = {optMusic ? "On" : "Off", optTips ? "On" : "Off", optRadio ? "On" : "Off", seasonName[optSeason], setup.invert ? "Nose down" : "Nose up", optFail ? "Now and then" : "Never"};
+    const char *const text[NOPT] = {"Plays on the title screen and the flight plan.", "Tell you what to do next while you fly.", "What you and the others say near an airfield.", "What the countryside looks like. By the date: it follows the clock in your console.", "Nose up is like pulling back on a real stick.", "Yours may stop at any time, from your next flight on."};
     char b[48];
     if (saveTrouble()) snprintf(b, sizeof b, "Not saved: %s", saveTrouble());
     backdrop("Options", saveTrouble() ? b : NULL);
     for (int i = 0; i < NOPT; i++) {
         int y = 23 + i * OPT_H;
         bool on = i == osel;
-        uiRect(6, y, 244, OPT_H - 3, on ? K_BAR : K_DARK);
-        uiFrame(6, y, 244, OPT_H - 3, on ? K_GOLD : K_BAR);
+        uiRect(6, y, 244, OPT_H - 2, on ? K_BAR : K_DARK);
+        uiFrame(6, y, 244, OPT_H - 2, on ? K_GOLD : K_BAR);
         uiTextBig(14, y, name[i], on ? K_GOLD : K_WHITE);
         uiTextBig(190 - uiWidthBig(val[i]) / 2, y, val[i], K_WHITE);
-        uiText(138, y + 4, "{", on ? K_AMBER : K_DIM); uiText(238, y + 4, "}", on ? K_AMBER : K_DIM);
-        uiText(14, y + 16, text[i], on ? K_WHITE : K_DIM);
+        uiText(138, y + 5, "{", on ? K_AMBER : K_DIM); uiText(238, y + 5, "}", on ? K_AMBER : K_DIM);
     }
+    if (osel < NOPT) uiWrap(10, 146, 238, text[osel], K_WHITE);
     uiButton(78, 169, 100, 22, "*B* Back", osel == NOPT);
     uiButton(182, 169, 72, 22, "*X* Credits", osel == NOPT + 1);
 }
@@ -382,7 +384,7 @@ static void fieldOpen(void)
     uiFlush(0, 0, 256, 192);
     if (f && fread(pal, 2, 256, f) == 256) {
         for (int y = 0; y < 192; y++) if (fread(sub + y * 256, 1, 192, f) != 192) break;
-        for (int i = 0; i < 224; i++) BG_PALETTE_SUB[i] = pal[i];
+        for (int i = 0; i < 224; i++) BG_PALETTE_SUB[i] = seasonal(pal[i]);
     }
     if (f) fclose(f);
     for (int i = numAirfields - 1; i >= 0; i--) {
@@ -582,8 +584,26 @@ static void logDraw(void)
         snprintf(b, sizeof b, "%d", c->landings); uiText(200 - uiWidth(b), y, b, k);
         if (c->landings) { snprintf(b, sizeof b, "%d", c->best); uiText(241 - uiWidth(b), y, b, c->best >= 85 ? K_AMBER : k); }
     }
+    uiButton(2, 169, 72, 22, "*X* Stars", false);
     uiButton(78, 169, 100, 22, "*B* Back", false);
     uiButton(182, 169, 72, 22, "*A* Stamps", true);
+}
+
+static void starsDraw(void)                                 // the best result in every mission, for each kind of handling
+{
+    char b[32];
+    int n = 0;
+    for (int m = 0; m < NUM_MISSION; m++) for (int k = 0; k < 3; k++) n += medalStars(m, k);
+    snprintf(b, sizeof b, "%d of %d", n, NUM_MISSION * 9);
+    backdrop("Stars", b);
+    for (int k = 0; k < 3; k++) uiText(125 + k * 49 - uiWidth(assistName[2 - k]) / 2, 22, assistName[2 - k], K_GOLD);
+    for (int m = 0; m < NUM_MISSION; m++) {
+        int y = 33 + m * 10;
+        if (m == setup.mission) uiRect(4, y - 1, 248, 10, K_BAR);
+        uiText(8, y, missions[m].name, K_WHITE);
+        for (int k = 0; k < 3; k++) stars(109 + k * 49, y, medalStars(m, 2 - k), 3);
+    }
+    uiButton(78, 169, 100, 22, "*B* Back", true);
 }
 
 enum { INK_PAPER = 1, INK_FAINT, INK_CURSOR, INK_1, INKS = 5 };
@@ -663,6 +683,8 @@ bool pageFrame(u32 down, u32 rep, const touchPosition *t)
         return true;
     }
     if (page == PAGE_STAMPS) { stampsFrame(down, rep, t, back); return true; }
+    if (page == PAGE_STARS) { if (back || (down & KEY_A)) pageOpen(PAGE_LOG); return true; }
+    if (page == PAGE_LOG && ((down & KEY_X) || ((down & KEY_TOUCH) && t->py >= 167 && t->px <= 70))) { pageOpen(PAGE_STARS); return true; }
     if (page == PAGE_LOG && (more || (down & KEY_A))) { pageOpen(PAGE_STAMPS); return true; }
     if (page == PAGE_CONTROLS && (more || (down & KEY_A))) { pageOpen(PAGE_ICONS); return true; }
     if (page == PAGE_OPTIONS) {
@@ -677,6 +699,11 @@ bool pageFrame(u32 down, u32 rep, const touchPosition *t)
         if (flip == O_MUSIC) { optMusic ^= 1; if (!optMusic) musicStop(); else if (inMenu) musicStart(); }
         if (flip == O_TIPS) optTips ^= 1;
         if (flip == O_RADIO) optRadio ^= 1;
+        if (flip == O_SEASON) {
+            int d = (down & KEY_LEFT) || ((down & KEY_TOUCH) && t->px < 164) ? NUM_SEASON : 1;
+            optSeason = (optSeason + d) % (NUM_SEASON + 1);
+            if (worldSeason()) skySelect(setup.sky, setup.wx);
+        }
         if (flip == O_DPAD) setup.invert ^= 1;
         if (flip == O_FAIL) optFail ^= 1;
         if (flip >= 0 || old != osel) { draw_ = true; tick(); }
@@ -691,7 +718,7 @@ static void pageOpen(int p)
     if (page == PAGE_NONE) osel = 0;                        // coming back from Credits keeps the place
     page = p;
     if (p == PAGE_CONTROLS) controlsDraw(); else if (p == PAGE_ICONS) iconsDraw(); else if (p == PAGE_CREDITS) creditsDraw();
-    else if (p == PAGE_LOG) logDraw(); else if (p == PAGE_STAMPS) stampsDraw(); else optionsDraw();
+    else if (p == PAGE_LOG) logDraw(); else if (p == PAGE_STAMPS) stampsDraw(); else if (p == PAGE_STARS) starsDraw(); else optionsDraw();
     uiFlush(0, 0, 256, 192);
     tick();
 }
@@ -710,6 +737,7 @@ static void draw(void)
         uiText(88, y + 4, b, fix ? K_DIM : K_WHITE);
         if (fix) uiText(246 - uiWidth("fixed"), y + 4, "fixed", K_DIM);
         else { uiText(74, y + 4, "{", on ? K_AMBER : K_DIM); uiText(240, y + 4, "}", on ? K_AMBER : K_DIM); }
+        if (r == R_MISSION) stars(200, y + 3, medalStars(setup.mission, setup.assist), 3);      // the best so far, with this much help
         if (r == R_AC && !fix) stars(178, y + 3, aircraft[setup.ac].stars, 5);
     }
     uiRect(0, 134, 256, 1, K_GOLD);
@@ -1057,10 +1085,12 @@ void resultEnter(void)
     char b[112];
     bool lost = r->fight && fight.lost;
     backdrop(r->landed && !lost ? "Flight complete" : "Flight over", missions[setup.mission].name);
+    if (r->landed && (r->race || photoOn())) stars(136, 5, r->stars, 3);        // (these pages are full)
     if (r->fight) {
         int acc = fight.shots ? fight.hits * 100 / fight.shots : 0;
         uiCentre(23, r->line, r->landed && !lost ? K_WHITE : K_RED, true);
         stars(76, 44, r->stars, 3);
+        if (r->best) uiText(70 - uiWidth("New best"), 45, "New best", K_GREEN);
         bool raids = setup.mission == M_RAIDS;
         snprintf(b, sizeof b, raids ? "%d points" : "%d out of 100", r->points);
         uiText(116, 45, b, K_AMBER);
@@ -1091,6 +1121,7 @@ void resultEnter(void)
     } else if (r->landed) {
         uiCentre(23, r->line, K_WHITE, true);
         stars(76, 44, r->stars, 3);
+        if (r->best) uiText(70 - uiWidth("New best"), 45, "New best", K_GREEN);
         snprintf(b, sizeof b, "%d out of 100", r->points);
         uiText(116, 45, b, K_AMBER);
         lineY = 60;

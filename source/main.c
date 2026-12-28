@@ -14,6 +14,7 @@
 #include "mp.h"
 #include "photo.h"
 #include "save.h"
+#include "season.h"
 #include "panel.h"
 #include "terrain.h"
 #include "traffic.h"
@@ -632,6 +633,7 @@ static void controls(float dt, u32 held, u32 down, const touchPosition *t)
 static void startFlight(void)
 {
     if (setup.now && !mpOn) setup.sky = gameSkyNow();
+    worldSeason();
     skySelect(setup.sky, setup.wx);
     gameStart();
     trafficStart();
@@ -668,6 +670,7 @@ int main(void)
     setup.ac = 1;
     setup.end = 1;
     saveOpen(&view);
+    worldSeason();
     skySelect(setup.sky, setup.wx);
     gameStart();
     titleEnter();
@@ -825,6 +828,7 @@ int main(void)
             uiTopLayer(false, true);
             hudClear();
             audioStop();
+            trafficEnd();
             skySelect(setup.sky, setup.wx);
             gameStart();
             if (menuTogether) { lobbyEnter(); lobbyFrame(0, 0, &t); } else { menuEnter(); menuFrame(0, 0, &t); }

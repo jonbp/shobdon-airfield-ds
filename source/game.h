@@ -25,6 +25,7 @@ typedef struct {
     u8 shot[12];
     const Airfield *stamp;              // an airfield we have never landed at before
     bool race;                          // across the finishing line: the rest is in race.h
+    bool best;                          // more stars than ever before in this mission, with this much help
 } Result;
 
 extern Flight fl;
@@ -93,6 +94,10 @@ const LogField *logAt(const Airfield *a);                   // NULL: never lande
 int logStamps(void);                                        // how many of the airfields we have landed at
 void logFly(float dt);
 bool logLanding(const Airfield *a, int points);             // a: NULL if it was not on a runway.  True: the first time there
+#define MEDALS 24
+extern u8 medals[MEDALS];                                   // the most stars in every mission: two bits for each kind of handling
+int medalStars(int mission, int assist);
+bool medalWon(int stars);                                   // in the current mission.  True: more than ever before
 
 // top-screen text (hud.c)
 void hudFlight(bool marker);

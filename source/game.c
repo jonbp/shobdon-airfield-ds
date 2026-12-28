@@ -339,10 +339,10 @@ static int touchPoints(const Result *r)                     // the landing itsel
          + (tdDist > 0 && tdDist < TOUCH_ZONE ? 20 : 8);    // touchdown zone
 }
 
-static void finish(bool landed)
+static void judge(bool landed)
 {
-    g_over = true;
     Result *r = &result;
+    r->stars = 0;
     r->landed = landed;
     r->seconds = (int)g_time;
     r->gates = gate - missed;
@@ -388,6 +388,13 @@ static void finish(bool landed)
     r->points = p;
     r->stars = p >= 85 ? 3 : p >= 65 ? 2 : p >= 40 ? 1 : 0;
     r->line = r->gearUp ? "Landed with the gear up" : !tdRunway && fl.dead ? "Safely down in a field" : !tdRunway ? "Down safely, but off the runway" : p >= 85 ? "A beautiful landing!" : p >= 65 ? "Nice landing" : p >= 40 ? "Safely down" : "Down in one piece";
+}
+
+static void finish(bool landed)
+{
+    g_over = true;
+    judge(landed);
+    result.best = !mpOn && medalWon(result.stars);
 }
 
 // Flying together nobody waits for anybody: after a landing or a crash we simply go on.

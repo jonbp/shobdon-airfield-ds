@@ -170,6 +170,13 @@ press DOWN
 press A
 until optRadio 1 == 0 5
 press DOWN
+press RIGHT
+until optSeason 1 == 1 5
+until season 4 == 0 20
+press LEFT
+until optSeason 1 == 0 5
+until season 4 == 1 20
+press DOWN
 press A
 until setup+28 4 == 1 5
 press DOWN
@@ -195,15 +202,19 @@ press B
 until page 4 == 0 5
 touch 215 180
 until page 4 == 2 5
-touch 200 40
+touch 200 33
 until optMusic 1 == 1 5
-touch 200 65
+touch 200 53
 until optTips 1 == 1 5
-touch 200 95
+touch 200 73
 until optRadio 1 == 1 5
-touch 200 123
+touch 200 93
+until optSeason 1 == 1 5
+touch 40 93
+until optSeason 1 == 0 5
+touch 200 113
 until setup+28 4 == 0 5
-touch 200 152
+touch 200 133
 until optFail 1 == 0 5
 touch 128 180
 until page 4 == 0 5
@@ -494,8 +505,8 @@ SCEN["title_loading"] = "wait 60\nuntil titleAt 4 == 2 1500\n" + PLAN
 for n, x, z, h, hit in (("parked_hit", 118, -127, 1.6, 6), ("parked_beside", 138, -107, 1.6, 0), ("parked_over", 118, -127, 8, 0)):
     y = F[0]["p"][0] + F[0]["p"][1] * (x - F[0]["x"]) + F[0]["p"][2] * (z - F[0]["z"]) + h
     SCEN[n] = start(0, 1, 0, 1) + f"takeoff 28 262.7 3000\nwait 120\npoke fl+8 d {x}\npoke fl+24 d {z}\npoke fl+16 d {y:.2f}\nwait 16\nuntil fl+200 4 == {hit} 1\n"
-# The program must leave room for 2 MB of scenery (worldStart in source/world.c); with less, loading falls behind on a DS
-SCEN["memory"] = "wait 60\nuntil g_state 4 == 0 900\nuntil ringSize 4 == 2097152 1\n"
+# The program must leave room for a good 1.9 MB of scenery (worldStart in source/world.c): every kilobyte it grows by comes out of that
+SCEN["memory"] = "wait 60\nuntil g_state 4 == 0 900\npeek ringSize 4 ring\nuntil ringSize 4 > 1950000 1\n"
 
 # Poor weather: the test pilot lands in mist, under low cloud and in rain; and up through the solid layer into the sunshine
 for n, wx in (("mist", 5), ("low_cloud", 6), ("rain", 7)):
@@ -522,9 +533,51 @@ SCEN["raids"] = fight(8) + "fight 5000\nuntil fight+60 4 > 0 1\npoke fl+16 d 900
 # The crew of a bomber that is shot down jump; B follows them
 SCEN["parachutes"] = FIGHT + "until foe 1 == 1 600\npoke foe+80 f 1\nfight 3000\nuntil fight 4 > 0 1\nhold B\nwait 120\nshot down\nrel\nwait 30\nuntil g_state 4 == 2 1\n"
 
-# Other traffic: calls on the radio, goes round again for somebody on the runway, does not hit an aircraft that waits; flying into one ends the flight
-SCEN["traffic_go_around"] = start(0, 1, 0, 1, wx=1) + "until nq 4 > 0 600\nuntil nrec 4 > 250 1\npoke plane+20 f 303\nuntil plane+28 f > 0 2400\nwait 500\nshot over\nuntil plane+28 f == 0 9000\nuntil fl+200 4 == 0 1\nuntil g_started 1 == 0 1\n"
-SCEN["traffic_collision"] = start(0, 1, 0, 1, wx=1) + pose(-596, 3061, 401, 95, 41).replace("poke dbgHold 4 0\n", "poke plane+20 f 142\npoke dbgHold 4 0\n") + "until fl+200 4 == 9 60\nwait 30\nshot bang\nuntil g_state 4 == 4 600\nwait 40\nshot result\n"
+# Other traffic.  A pilot is 144 bytes: x, y, z at +28, heading +40, what it is doing +100 (0 hold, 1 line up, 2 roll, 3 climb, 4 cruise, 5 circuit, 6 final, 7 down, 8 vacate, 9 taxi), next gate +101,
+# landings to come +102, speed +108, height +112.  tests/traffic_test.c watches them for whole hours, at every airfield
+def inbound(i, field, dist, v=33, ac=None):                 # number i comes in to land
+    a, b, el = end(field, 1)
+    L = math.hypot(b[0] - a[0], b[1] - a[1])
+    dx, dz = (b[0] - a[0]) / L, (b[1] - a[1]) / L
+    at = {1: "1 1", 20: "f 0", 28: f"f {a[0] - dx * dist:.1f}", 36: f"f {a[1] - dz * dist:.1f}", 40: f"f {math.atan2(dx, -dz):.4f}", 44: "f 0", 100: "1 6", 102: "1 1", 108: f"f {v}",
+          112: f"f {el + (dist + (300 if v > 50 else 130)) * 0.056 + 1:.1f}"}
+    at[0] = at.pop(1)
+    return "poke dbgHold 4 1\nwait 3\n" + "".join(f"poke pilot+{i * 144 + o} {w}\n" for o, w in at.items()) + "poke dbgHold 4 0\n"
+
+
+def beside(field, off, t=60):                               # standing in the grass, out of everybody's way
+    a, b, el = end(field, 1)
+    L = math.hypot(b[0] - a[0], b[1] - a[1])
+    dx, dz = (b[0] - a[0]) / L, (b[1] - a[1]) / L
+    return pose(a[0] + dx * t - dz * off, a[1] + dz * t + dx * off, el + 1.5, math.degrees(math.atan2(dx, -dz)) + (62 if off < 0 else -62), 0) + "poke ct+12 f 0\npoke g_started 1 0\n"
+
+
+# goes round again for somebody on the runway; lands if there is nobody, and taxis back; does not hit an aircraft that waits; flying into one ends the flight
+SCEN["traffic_go_around"] = start(0, 1, 0, 1, wx=1) + "until nq 4 > 0 600\n" + inbound(1, 0, 1300) + "until pilot+244 1 == 5 2400\nuntil pilot+245 1 == 0 1\nuntil fl+200 4 == 0 1\nwait 300\nshot over\nuntil g_started 1 == 0 1\n"
+for n, f, off, i, v in (("shobdon", 0, -60, 1, 33), ("welshpool", 1, -60, 1, 33), ("birmingham", 8, 140, 0, 70)):
+    SCEN["traffic_land_" + n] = start(0, 1, f, 1) + beside(f, off) + ("until pilot 1 == 1 1\nuntil pilot+1 1 > 7 1\n" if v > 50 else "") + inbound(i, f, 1100, v) + \
+        f"until pilot+{i * 144 + 100} 1 == 7 2700\nshot down\nuntil pilot+{i * 144 + 100} 1 == 8 2400\nuntil pilot+{i * 144 + 100} 1 == 9 600\nshot taxi\nuntil fl+200 4 == 0 1\npeek dbgFps 4 fps\n"
+# an airliner's model comes from the card in the middle of a flight, as Birmingham gets near; its memory is free again in the flight plan, and for a jet of our own
+SCEN["traffic_jet"] = start(0, 1, 0, 1) + "until pilot+1 1 < 7 1\n" + pose(77202 - 7000, -23720, 500, 90, 50) + "until pilot+1 1 > 7 3000\nuntil pilot 1 == 1 1200\nuntil fl+200 4 == 0 1\npeek dbgFps 4 fps\npress START\nuntil g_state 4 == 3 30\n" \
+    "touch 128 175\nwait 5\ntouch 128 175\nuntil g_state 4 == 1 900\nwait 60\npoke setup+4 4 9\npoke setup+8 4 8\npoke setup+12 4 1\npress START\nuntil g_state 4 == 2 900\nwait 200\nshot ours\nuntil pilot 1 == 1 1\nuntil pilot+1 1 == 8 1\nuntil fl+200 4 == 0 1\n"
+# the one that waits beside the runway leaves for another airfield when the player is out of the way
+SCEN["traffic_leaves"] = start(0, 1, 1, 1) + "until pilot+388 1 == 0 1\nuntil pilot+391 1 != 1 1\n" + beside(1, -60) + "until pilot+388 1 == 1 6000\nuntil pilot+388 1 == 2 1200\nshot roll\nuntil pilot+388 1 == 3 1800\nuntil pilot+388 1 == 4 3000\nuntil pilot+390 1 == 1 1\n"
+SCEN["traffic_collision"] = start(0, 1, 0, 1, wx=1) + pose(-596, 3061, 401, 90, 41).replace("poke dbgHold 4 0\n", "poke pilot+144 1 1\npoke pilot+172 f -568\npoke pilot+180 f 3061\npoke pilot+256 f 401\n"
+    "poke pilot+164 f 0\npoke pilot+184 f -1.5708\npoke pilot+188 f 0\npoke pilot+244 1 5\npoke pilot+245 1 3\npoke dbgHold 4 0\n") + "until fl+200 4 == 9 60\nwait 30\nshot bang\nuntil g_state 4 == 4 600\nwait 40\nshot result\n"
+
+# Stars: the best result of each mission counts, for each way of handling, and it is still there after the console has been off.  One byte for a mission, two bits for a handling level
+SCEN["stars"] = [
+    "wait 60\nuntil medals+2 1 == 0 1\n" + final(1) + "until result+4 4 > 0 1\nuntil medals+2 1 > 15 1\nuntil medals+2 1 < 64 1\nuntil result+73 1 == 1 1\nshot best\n" + "wait 100\nuntil saveJob 1 == 0 60\nuntil failed 1 == 0 1\n",
+    "wait 100\nuntil medals+2 1 > 15 1\npoke medals+2 1 63\n" + final(1) + "until medals+2 1 == 63 1\nuntil result+73 1 == 0 1\nshot no_better\n" + "wait 100\nuntil saveJob 1 == 0 60\nuntil failed 1 == 0 1\n",
+    "wait 100\nuntil medals+2 1 == 63 1\npress A\nuntil g_state 4 == 1 900\nwait 30\nshot plan\npress X\nuntil page 4 == 7 5\npress X\nuntil page 4 == 9 5\nshot page\npress B\nuntil page 4 == 7 5\ntouch 40 180\nuntil page 4 == 9 5\npress B\npress B\nuntil page 4 == 0 5\n"]
+# Seasons: by the date, or as chosen, also in the middle of a flight; and that is saved
+for when, n in (("2026 2 28", 3), ("2026 3 1", 0), ("2026 5 31", 0), ("2026 6 1", 1), ("2026 8 31", 1), ("2026 9 1", 2), ("2026 11 30", 2), ("2026 12 1", 3)):
+    SCEN["season_" + when.replace(" ", "_")] = f"clock {when} 12 0\nwait 100\nuntil season 4 == {n} 1\n"
+SCEN["season_choice"] = [
+    "clock 2026 6 15 12 0\n" + start(0, 1, 0, 1, wx=7) + "wait 60\nuntil season 4 == 1 1\nshot summer\npress START\nuntil g_state 4 == 3 30\ntouch 128 115\nuntil page 4 == 2 5\n" + "touch 200 93\nwait 3\n" * 4 +
+    "until optSeason 1 == 4 5\nuntil season 4 == 3 20\npress B\nwait 5\ntouch 128 55\nuntil g_state 4 == 2 60\nwait 60\nshot winter\nuntil fl+200 4 == 0 1\npress START\nuntil g_state 4 == 3 30\npress DOWN\n" + "wait 100\nuntil saveJob 1 == 0 60\nuntil failed 1 == 0 1\n",
+    "clock 2026 6 15 12 0\nwait 100\nuntil optSeason 1 == 4 1\nuntil season 4 == 3 1\n"]
+SCEN["season_snow"] = "clock 2026 1 14 12 0\n" + start(0, 1, 0, 1, wx=7) + "takeoff 28 262.7 3000\nwait 200\nshot snow\npeek dbgFps 4 fps\n"
 
 # Sightseeing: photograph Croft Castle, go home, land, look at the album
 SCEN["photo"] = start(9, 1, 0, 1, wx=0) + "press X\npress X\n" + pose(4949, -4300, 420, 0, 40) + "wait 60\nhold Y\nwait 40\nshot lens\nhold Y+A\nwait 6\nrel\nuntil album 1 == 3 1\nwait 60\nshot taken\npress Y+RIGHT\nwait 30\nuntil album 1 == 3 1\n" + \
@@ -649,7 +702,7 @@ SCEN["arms_dry"] = armed(3, "homing") + "until foe 1 == 1 900\nwait 30\npoke lef
 SCEN["arms_empty"] = armed(1) + "until nown 1 == 0 1\nwait 60\nhold A\nwait 120\nrel\n" + NEXT + "until fight+16 4 == 0 1\nuntil fl+200 4 == 0 1\nshot tip\n"
 # The page: a Cessna carries 200 kg.  Whatever is too heavy is passed over, and what was chosen is still there after the console has been off
 SCEN["arms_page"] = [
-    "wait 60\npoke setup 4 5\npoke setup+4 4 1\npoke setup+28 4 1\n" + MENU_ + "wait 30\n" + "press DOWN\n" * 4 + "press A\nuntil page 4 == 9 5\nshot page\n"
+    "wait 60\npoke setup 4 5\npoke setup+4 4 1\npoke setup+28 4 1\n" + MENU_ + "wait 30\n" + "press DOWN\n" * 4 + "press A\nuntil page 4 == 10 5\nshot page\n"
     "press DOWN\nuntil racks+4 1 == 0 2\npress RIGHT\ntouch 200 85\nwait 2\nuntil racks+5 1 == 8 1\ntouch 200 96\nwait 2\nuntil racks+5 1 == 8 1\npress LEFT\npress DOWN\nuntil racks+4 1 == 0 1\nshot full\n"
     "press B\nuntil page 4 == 0 5\nwait 5\nshot plan\n" + SAVED,
     "wait 100\nuntil racks+4 1 == 0 1\nuntil racks+5 1 == 8 1\nuntil racks+24 1 == 3 1\n"]
@@ -705,7 +758,7 @@ SCEN["race_order"] = start(11, 1, 0, 1) + "until raceT f > 0 700\n" + pose(-804,
     pose(0, 0, 200, 262, 50) + "wait 60\nuntil passed 4 == 0 1\n" + pose(-1900, 700, 215, 200, 50) + "wait 60\nuntil passed 4 == 1 1\n" + \
     pose(-804, 2564, 245, 90, 50) + "wait 60\nuntil passed 4 == 2 1\n"          # a hoop flown out of turn does not count
 SCEN["race_crash"] = start(11, 6, 0, 1) + "until raceT f > 0 700\n" + pose(-1900, 700, 140, 200, 90) + "hold UP\nuntil g_state 4 == 4 1800\nrel\nuntil fight+40 1 == 1 1\nwait 60\nshot result\nuntil raceBook+1 1 == 0 1\nuntil raceBook+96 2 == 0 1\nuntil result+4 4 == 0 1\n"
-# again from the pause menu; after that a flight in which the circuit is busy, as the racers have borrowed its memory
+# again from the pause menu; after that a flight in which the circuit is busy again
 SCEN["race_restart"] = start(11, 5, 0, 1) + RACE_UP + "wait 300\nrel\npress START\nuntil g_state 4 == 3 30\nwait 10\nshot pause\npress DOWN\npress DOWN\npress DOWN\npress A\nuntil armed 1 == 1 5\npress A\nuntil g_state 4 == 2 900\n" + \
     "until raceT f < 0 1\nuntil passed 4 == 0 1\npress START\nwait 5\ntouch 128 175\nwait 5\ntouch 128 175\nuntil g_state 4 == 1 900\nwait 60\npoke setup 4 1\npoke setup+4 4 1\npress START\nuntil g_state 4 == 2 900\nwait 900\nshot circuit\nuntil fl+200 4 == 0 1\n"
 SCEN["no_card"] = "wait 60\nuntil saveFile 4 == 0 1\n" + MENU_ + "press X\nuntil page 4 == 7 5\nshot logbook\npress B\npress RIGHT\npress RIGHT\npress A\nuntil page 4 == 2 5\nshot options\npress B\npress B\nuntil g_state 4 == 0 200\nwait 60\n" + MENU_
@@ -719,7 +772,7 @@ for i, (when, light) in enumerate({"2026 12 27 6 0": 3, "2026 12 27 8 20": 0, "2
 HIT, WRECK = "until fl+200 4 > 0 1800\nrel\n", "until fight+40 1 == %d 1\n"
 FALLEN = "until fl+168 f < 0.5 300\nuntil fl+168 f > -3 1\n"
 SCEN["crash_fire"] = start(0, 1, 0, 1) + pose(-1500, 900, 250, 90, 60) + "hold UP\n" + HIT + WRECK % 1 + "until npuff 4 > 12 5\nwait 12\nshot fireball\nwait 120\nuntil g_state 4 == 2 1\nshot burning\npeek dbgFps 4 fps\nuntil g_state 4 == 4 200\nwait 100\nuntil npuff 4 > 20 1\nshot result\n" + \
-    "press A\nuntil g_state 4 == 2 900\nuntil fight+40 1 == 0 1\nuntil npuff 4 == 0 1\nuntil fl+200 4 == 0 1\nuntil nrec 4 > 200 1\nwait 60\nshot again\n"
+    "press A\nuntil g_state 4 == 2 900\nuntil fight+40 1 == 0 1\nuntil npuff 4 == 0 1\nuntil fl+200 4 == 0 1\nuntil pilot+144 1 == 1 1\nwait 60\nshot again\n"
 SCEN["crash_cockpit"] = start(0, 1, 0, 1).replace("press X\npress X\n", "") + pose(-1500, 900, 150, 90, 60) + "hold UP\n" + HIT + "wait 20\nshot outside\n"
 SCEN["crash_skip"] = start(0, 1, 0, 1) + pose(-1500, 900, 250, 90, 60) + "hold UP\n" + HIT + "wait 20\npress A\nwait 30\nuntil g_state 4 == 2 1\nwait 30\npress A\nuntil g_state 4 == 4 10\n"     # not in the first second: that may still be the throttle
 SCEN["crash_glider"] = start(0, 3, 0, 1) + pose(-1500, 900, 250, 90, 35) + "hold UP\n" + HIT + WRECK % 2 + "wait 12\nshot dust\nuntil g_state 4 == 4 200\n"
@@ -730,6 +783,10 @@ SCEN["crash_jumbo"] = start(0, 10, 0, 1) + pose(-3000, 1500, 400, 90, 120) + "ho
 SCEN["crash_fight"] = start(5, 6, 0, 1) + "wait 60\n" + pose(-1500, 900, 250, 90, 90) + "hold UP\n" + HIT + WRECK % 1 + "wait 20\nshot fireball\nuntil g_state 4 == 4 400\n"
 SCEN["crash_shot"] = start(5, 6, 0, 1) + "wait 60\npoke fight+24 f 99\npoke fl+16 d 420\npoke fight+36 f 0.01\nuntil fight+40 1 == 1 1800\nuntil npuff 4 > 12 5\nwait 20\nshot parachute\n"
 SCEN["crash_aloft"] = start(0, 1, 0, 1) + pose(-1500, 900, 900, 90, 60) + "poke fl+72 f 200\nwait 5\n" + HIT + WRECK % 0 + "until g_state 4 == 4 200\n"      # overstressed up there: no ground, no fire
+# street lamps: plenty over Birmingham, few in the hills, all there soon after a jump and none by day
+SCEN["lamps_city"] = start(0, 1, 0, 1, sky=3) + pose(60000, -23720, 700, 90, 50) + "wait 120\nuntil statLamps 4 > 500 1\nwait 300\nuntil statLamps 4 < 1000 1\nuntil dbgFps 4 > 55 60\nshot city\n"
+SCEN["lamps_hills"] = start(0, 1, 0, 1, sky=3) + pose(-40000, -10000, 900, 270, 50) + "wait 300\nuntil statLamps 4 < 200 1\nshot hills\n"
+SCEN["lamps_day"] = start(0, 1, 0, 1, sky=1) + pose(60000, -23720, 700, 90, 50) + "wait 120\nuntil statLamps 4 == 0 1\nshot day\n"
 
 
 def hud_boxes():
@@ -771,7 +828,7 @@ def run(name):
             bad += [x for x in [script(card[1])] if x]
             continue
         n = i or ""
-        open(f"{d}/script{n}.txt", "w").write(script)
+        open(f"{d}/script{n}.txt", "w").write(emulator.summer(script))
         p = emulator.run([ROOT + "/build/dsrun", ROOT + "/ShobdonAirfieldDS.nds", f"{d}/script{n}.txt", d, "--elf", ROOT + "/build/ShobdonAirfieldDS.elf", "--jit", "--fast", *card], 400)
         log = [x for x in p.stdout.splitlines() if x.startswith("[")]
         open(f"{d}/log{n}.txt", "w").write(p.stdout + p.stderr)

@@ -76,7 +76,7 @@ static int npuff;
 static struct { Round r[MAXROUND]; Puff p[MAXPUFF]; } store;        // neither is needed when nobody has guns, flares or smoke: see combatRoom
 #define rnd store.r
 #define puff store.p
-_Static_assert(sizeof store >= COMBAT_ROOM && sizeof store.r >= ROUND_ROOM, "traffic.c and race.c count on that");
+_Static_assert(sizeof store.r >= ROUND_ROOM, "race.c counts on that");
 void *combatRoom(void) { nrnd = npuff = 0; return &store; }
 
 static u32 seed = 77;
@@ -730,7 +730,6 @@ void combatStart(void)
     memset(hangar, 0, sizeof hangar);
     memset(duo, 0, sizeof duo);
     nrnd = npuff = 0;
-    if (combatOn() || mpOn) trafficForget();
     brisk = mpOn ? 1 : combatPace(fl.ac);
     armsStart(combatOn() && !mpOn);
     nfoe = mpOn ? MAXFOE : 4;
@@ -1084,7 +1083,6 @@ void combatWreck(fvec v)
     const Aircraft *a = fl.ac;
     float V = len(v), size = pyre.big = 0.7f + (a->jets ? a->len : a->span) * 0.055f;
     bool slow = V < 9;
-    if (!combatOn() && !mpOn) trafficForget();              // the smoke goes where the recorded circuit was (the racers are in the other half)
     fight.wreck = slow || (a->glider && !combatOn()) ? WRECK_DUST : WRECK_FIRE;
     fl.rpm = 0;
     pyre.trail = 0;

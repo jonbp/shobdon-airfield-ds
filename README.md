@@ -11,10 +11,10 @@ the Welsh Marches, from the Cardigan Bay coast to Birmingham, streamed from the 
 - **13 missions:** free flight, a first circuit, landing practice, a tour, soaring, sightseeing, an engine failure, an air race and five
   fighting missions, one of them against a giant airship
 - **12 weapons** for any aircraft, from machine guns and rockets to a Tesla coil and a black hole
-- **28 airfields**, four times of day (or whatever it is now) and eight kinds of weather
+- **28 airfields**, four times of day (or whatever it is now), four seasons and eight kinds of weather
 - **A logbook** of your hours and landings, and a passport with a stamp for every airfield you have landed at
 - **2 to 4 players** over local wireless: free flight or a fight, with up to eight CPU pilots
-- Other aircraft in the circuit, radio calls, a moving map and working instruments on the touch screen
+- Other aircraft at every airfield and on their way between them, radio calls, a moving map and working instruments on the touch screen
 
 The ROM is about 430 MB. Play it in [melonDS](https://melonds.kuribo64.net) or from the SD card of a DSi that runs homebrew.
 
@@ -121,9 +121,11 @@ time.
 ## Logbook and saving
 
 *Logbook* in the flight plan, or X, shows your hours, landings and best landing in every aircraft, and your passport. An airfield gives
-its stamp for a full stop on one of its runways.
+its stamp for a full stop on one of its runways. X again shows your stars: the best result of every mission, for each kind of handling.
 
-Your flight plan, options, logbook, photographs, weapons, race times and best score are kept in `ShobdonAirfieldDS.sav`, next to the game on the SD card. There
+The countryside follows the date in your console, with snow in December, January and February. *Season* in *Options* sets another one.
+
+Your flight plan, options, stars, logbook, photographs, weapons, race times and best score are kept in `ShobdonAirfieldDS.sav`, next to the game on the SD card. There
 is nothing to press: the game saves in the menus, after a flight, when you pause and when you take a picture. If you switch off in the
 middle of a flight, the flying time since the last of these is lost. If it cannot save, *Options* and *Logbook* say so at the top.
 
@@ -168,6 +170,7 @@ cd tools/map
 ../.venv/bin/python dem.py
 ../.venv/bin/python airfields.py
 ../.venv/bin/python build_world.py                   # about 4 minutes
+../.venv/bin/python build_lights.py                  # where the lamps are at night
 cd ../..
 tools/.venv/bin/python tools/assets/build_assets.py
 ```
@@ -183,6 +186,8 @@ Then compile the ROM, which uses the BlocksDS container:
 ```sh
 cc -O2 -Isource tests/flight_test.c source/flight.itcm.arm.c source/aircraft_data.c -lm -o build/flight_test
 build/flight_test                                    # the flight model against published performance
+cc -O2 -Itests/host tests/traffic_test.c source/flight.itcm.arm.c source/aircraft_data.c -lm -o build/traffic_test
+build/traffic_test                                   # the other aircraft: half an hour at every airfield; needs the scenery
 
 tests/headless/build.sh                              # fetches melonDS and builds the test runner; needs CMake
 python3 tests/scenarios.py [filter]                  # whole flights and menus, played with real button presses
@@ -197,6 +202,9 @@ tools/.venv/bin/python tests/music_test.py           # the music against its wri
   coarser picture stands in until the sharp one arrives.
 - **Flight model** (`source/flight.itcm.arm.c`): forces and moments at 120 steps a second, with stalls, ground effect, torque and tyre grip.
 - **Runways** lie on the ground without flickering thanks to a scaled projection (`projection` in `source/scene.c`).
+- **Other aircraft** (`source/traffic.c`): five pilots who each know their runway, the circuit and what is in the way. They think eight times a
+  second. From far away an aircraft is three flat shapes, and further off a dot.
+- **Seasons** (`source/season.c`) change only the colours: the palettes in video memory are worked out again from the summer ones.
 - **The King's Cup** (`source/race.c`): the others and the ghost follow one smooth curve through the hoops. The handicaps come from races
   flown by the test pilot in `tests/headless`.
 - **Raiders** (`source/combat.c`) fly with limited turn rates, and bullets are real projectiles. The airship (`source/airship.c`) takes part as

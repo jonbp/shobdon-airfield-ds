@@ -16,7 +16,7 @@ MENU, FLY, PAUSE, RESULT = 1, 2, 3, 4                       # g_state
 OFF, SCAN, JOIN, CLIENT, HOST, LOST = range(6)              # netState
 SHIP = 136                                                  # bytes in a Ship
 os.environ.setdefault("AIRWAIT", "25")                      # ms of real time a console waits for another; 25 is what the melonDS app has
-RING = 2 << 20                                              # bytes of scenery in memory; half of it while the wireless is on
+RING = 1950000                                              # bytes of scenery in memory, at least; half of it while the wireless is on
 
 TOGETHER = "wait 60\npress START\nuntil g_state 4 == 1 900\nwait 60\npress SELECT\nwait 20\n"
 
@@ -80,11 +80,11 @@ CASES["late"] = [                                           # the others are fly
     TOGETHER + f"press DOWN\npress A\nuntil netState 4 == {SCAN} 300\nsync hosting\nsync joined\nsync flying\nsync third\nuntil nfound 4 == 1 600\npress A\nuntil netMe 4 > 0 900\nwait 40\nshot room\npress START\nuntil g_state 4 == {FLY} 900\nwait 60\nshot joined\nsync end\n"]
 CASES["leaves"] = [                                         # one goes, and comes back
     host(2) + START + "wait 60\nuntil netMask 1 == 1 1500\nsync gone\nuntil netMask 1 == 3 1500\nsync back\nwait 60\nuntil g_state 4 == 2 1\nsync end\n",
-    join() + FLYING + "wait 60\n" + LAST + f"shot pause\npress A\nwait 10\nshot sure\npress A\nuntil g_state 4 == {MENU} 900\nuntil netState 4 == {OFF} 60\nuntil ringSize 4 == {RING} 60\nwait 30\nshot left\nsync gone\n"
+    join() + FLYING + "wait 60\n" + LAST + f"shot pause\npress A\nwait 10\nshot sure\npress A\nuntil g_state 4 == {MENU} 900\nuntil netState 4 == {OFF} 60\nuntil ringSize 4 > {RING} 60\nwait 30\nshot left\nsync gone\n"
     + f"press DOWN\npress A\nuntil netState 4 == {SCAN} 300\nuntil nfound 4 == 1 600\nwait 30\npress A\nuntil netMe 4 > 0 900\nsync back\nsync end\n"]
 CASES["host_leaves"] = [                                    # the client is told, and can fly alone afterwards with all its memory
     host(2) + START + "wait 60\nsync end\noff\n",
-    join() + FLYING + f"wait 60\nsync end\nuntil g_state 4 == {MENU} 1500\nuntil netState 4 == {OFF} 60\nwait 30\nshot told\nuntil ringSize 4 == {RING} 60\npress B\nwait 30\nshot plan\npress START\nuntil g_state 4 == {FLY} 900\ntakeoff 28 262.7 3000\nuntil mpOn 1 == 0 1\n"]
+    join() + FLYING + f"wait 60\nsync end\nuntil g_state 4 == {MENU} 1500\nuntil netState 4 == {OFF} 60\nwait 30\nshot told\nuntil ringSize 4 > {RING} 60\npress B\nwait 30\nshot plan\npress START\nuntil g_state 4 == {FLY} 900\ntakeoff 28 262.7 3000\nuntil mpOn 1 == 0 1\n"]
 CASES["host_lobby"] = [                                     # everybody back to the lobby, another game, off again
     host(2) + START + "wait 60\n" + LAST + f"shot pause\npress A\nwait 10\npress A\nuntil g_state 4 == {MENU} 900\nsync lobby\nwait 60\nshot lobby\n" + fight(0, 2, 5) + "wait 30\nsync changed\n" + f"press START\nuntil g_state 4 == {FLY} 900\nwait 60\nsync end\n",
     join() + FLYING + f"until g_state 4 == {MENU} 1500\nsync lobby\nsync changed\nuntil mpGame+2 1 == 1 60\nshot lobby\nuntil g_state 4 == {FLY} 900\nwait 60\nsync end\n"]
@@ -137,7 +137,7 @@ def run(name):
     paths = []
     for i, s in enumerate(CASES[name]):
         paths.append(f"{d}/{'abcd'[i]}.txt")
-        open(paths[-1], "w").write(s)
+        open(paths[-1], "w").write(emulator.summer(s))
     links = [x for p in paths[1:] for x in ("--link", p)]
     p = emulator.run([ROOT + "/build/dsrun", rom, paths[0], d, "--elf", elf, "--jit", "--fast", *links], 300)
     open(d + "/log.txt", "w").write(p.stdout + p.stderr)

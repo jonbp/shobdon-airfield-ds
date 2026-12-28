@@ -27,9 +27,8 @@ static inline float combatPace(const Aircraft *a) { return CLAMP(a->vcruise * 0.
 static inline bool combatOn(void) { return isFight(setup.mission); }
 #define NUM_HANGAR 4
 void combatStart(void);
-#define COMBAT_ROOM 5200
-#define ROUND_ROOM 2640                 // the first part of it, which a crash leaves alone
-void *combatRoom(void);                 // so many bytes, for as long as nobody fires, smokes or sends up a flare
+#define ROUND_ROOM 2640
+void *combatRoom(void);                 // so many bytes, for as long as nobody fires; a crash leaves them alone
 void combatStep(float dt, int vb, bool trigger);        // once per frame, after the flight model
 void combatWreck(fvec v);                               // our aircraft has hit something at this speed, whatever the mission: fire or dust
 void combatAfter(float dt, int vb);                     // lets it burn on behind the result page

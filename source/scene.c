@@ -4,6 +4,8 @@
 #include <stdio.h>
 #include <string.h>
 #include "scene.h"
+#include "season.h"
+#include "terrain.h"
 #include "textures.h"
 #include "world.h"
 
@@ -25,6 +27,7 @@ int numAirfields;
 static Struct *structs;
 Place *places;
 int numPlaces;
+static const u16 *litBlock;                                 // where there are houses: see tools/map/build_lights.py
 static u32 *modelData;
 typedef struct { u32 ofs, faces; s16 propY, propZ, propR; u16 scale; u32 len; } ModelHdr;       // scale: how many times larger it is to be drawn
 static const ModelHdr *models;
@@ -87,7 +90,7 @@ ONCE bool texturesInit(void)
         const u16 *s = (const u16 *)(body + h[i].ofs);
         u16 *v = (u16 *)(0x06800000 + at);
         for (u32 k = 0; k < size / 2; k++) v[k] = s[k];
-        for (int k = 0; k < 16; k++) ((u16 *)0x06890000)[(PAL_STATIC + i) * 16 + k] = h[i].pal[k];
+        for (int k = 0; k < 16; k++) ((u16 *)0x06890000)[(PAL_STATIC + i) * 16 + k] = ((u16 *)0x06890000)[(PAL_RAW + PAL_STATIC + i) * 16 + k] = h[i].pal[k];
         texInfo[i].fmt = TEXFMT(at, h[i].w, h[i].h) | (h[i].clear ? BIT(29) : BIT(16) | BIT(17));
         texInfo[i].pal = (PAL_STATIC + i) * 2;
         texInfo[i].w = h[i].w; texInfo[i].h = h[i].h;
@@ -103,7 +106,7 @@ ONCE bool texturesInit(void)
     for (int k = 0; k < 16; k++) {
         u16 c = h[TEX_DIGITS].pal[k];
         ((u16 *)0x06890000)[PAL_DIGIT_TAR * 16 + k] = k >= 3 && k < 8 ? mulColour(c, RGB15(27, 27, 28)) : c;
-        ((u16 *)0x06890000)[PAL_DIGIT_GRASS * 16 + k] = k >= 3 && k < 8 ? grassBits[k - 3] : c;
+        ((u16 *)0x06890000)[PAL_DIGIT_GRASS * 16 + k] = ((u16 *)0x06890000)[(PAL_RAW + PAL_DIGIT_GRASS) * 16 + k] = k >= 3 && k < 8 ? grassBits[k - 3] : c;
     }
     free(d);
     return at <= VRAM_L4;
@@ -121,6 +124,8 @@ ONCE bool sceneInit(void)
     if (!d) return false;
     numPlaces = *(u32 *)d;
     places = (Place *)(d + 4);
+    litBlock = loadFile("nitro:/lights.bin", NULL);
+    if (!litBlock) return false;
     modelData = loadFile("nitro:/models.bin", NULL);
     if (!modelData) return false;
     models = (const ModelHdr *)(modelData + 1);
@@ -153,9 +158,10 @@ static u32 lampFog;                                         // POLY_FOG in poor 
 static int grey(u16 c) { return ((c & 31) * 5 + (c >> 5 & 31) * 9 + (c >> 10 & 31) * 2) >> 4; }
 static u16 shadeOf(int l, float k) { int v = (int)(l * k + 0.5f); return RGB15(CLAMP(v, 0, 31), CLAMP(v, 0, 31), CLAMP(v + (v > 2), 0, 31)); }
 
+#define SNOW RGB15(29, 30, 31)                              // on every roof
 ONCE void skySelect(int idx, int weather)
 {
-    const Weather *w = &weathers[weather];
+    const Weather *w = weatherAt(weather);
     under = over = skies[idx];
     if (w->base) {                                          // the sun is behind the clouds: grey, flat light
         float k = (under.night == 1 ? 0.72f : 0.9f) * (w->rain && under.night < 2 ? 0.88f : 1);
@@ -189,6 +195,7 @@ ONCE void skySelect(int idx, int weather)
     for (int i = 0; i < 10; i++) for (int k = 0; k < 2; k++) {
         u16 c = mulColour(mulColour(roofDef[i].tint, objTint), k ? RGB15(31, 31, 31) : RGB15(24, 24, 25));
         roofCol[i].tex = roofDef[i].tex; roofCol[i].lit[k] = c; roofCol[i].plain[k] = mulColour(texMean[roofDef[i].tex], c);
+        if (season == WINTER) roofCol[i].tex = TEX_NONE, roofCol[i].lit[k] = roofCol[i].plain[k] = mulColour(mulColour(SNOW, objTint), k ? RGB15(31, 31, 31) : RGB15(26, 26, 28));
     }
     static const u16 leaf[4] = {C(31, 31, 31), C(26, 29, 26), C(31, 30, 24), C(27, 31, 27)};
     for (int i = 0; i < 4; i++) leafCol[i] = mulColour(leaf[i], objTint);
@@ -327,7 +334,7 @@ void skyDraw(void)
 }
 
 // ---------------------------------------------------------------- clouds and weather
-const Weather weathers[NUM_WEATHER] = {
+const Weather weathers[NUM_WEATHER + 1] = {
     {"Calm and clear", 2, 0, 0, 3, 1.0f, -1, 0, 0, 0, "Smooth air."},
     {"Gentle breeze", 8, 2, 2, 6, 2.2f, -1, 0, 0, 0, "Smooth air."},
     {"Soaring day", 10, 3, 3, 9, 4.2f, 290, 0, 0, 0, "Strong rising air under the clouds, good for gliders."},
@@ -336,7 +343,9 @@ const Weather weathers[NUM_WEATHER] = {
     {"Mist", 3, 0, 0, 0, 0.3f, -1, 2600, 0, 0, "You can see about a mile. It thins out as you climb."},
     {"Low cloud", 9, 2, 3, 0, 0.0f, -1, 8000, 460, 0, "Solid cloud from 1500 ft hides the hills. There is sunshine above it."},
     {"Rain", 14, 6, 5, 0, 0.0f, 250, 5200, 720, 2, "Dark clouds, a poor view and wet runways, which make braking slower."},
+    {"Snow", 14, 6, 5, 0, 0.0f, 250, 5200, 720, 2, "Dark clouds, thick flakes and slippery runways, which make braking slower."},     // (the last one in winter)
 };
+const Weather *weatherAt(int idx) { return &weathers[idx + (idx == WX_RAIN && season == WINTER)]; }
 WeatherState wx;
 #define CELL 2600
 #define CLOUD_BASE (above ? wx.top - 150 : 1150.0f)         // over the solid layer, billows stand out of it
@@ -376,7 +385,7 @@ bool cloudNear(float x, float z, float *cx, float *cz, float *size)
 ONCE void weatherInit(int idx, float rh, float lowest)
 {
     memset(&wx, 0, sizeof wx);
-    wx.w = &weathers[idx];
+    wx.w = weatherAt(idx);
     float d = wx.w->windFrom >= 0 ? wx.w->windFrom / DEG : wx.w->windFrom == -1 ? rh + 0.15f : rh + 1.25f;
     wx.dir = d;
     float s = wx.w->windKt * 0.5144f;
@@ -532,10 +541,12 @@ ONCE void rainDraw(float vx, float vy, float vz)
     const int zoom = CLAMP(cam.fovScale, 4096, 9 * 4096);   // a long lens would make boulders of the drops: it looks at some that are as much further away
     int vb = CLAMP((int)(sceneClock - last), 0, 6);
     last = sceneClock;
-    float rv[3] = {wx.vx, -9.0f, wx.vz};
+    const bool snow = season == WINTER;
+    float rv[3] = {wx.vx, snow ? -1.8f : -9.0f, wx.vz};
     ox += (s32)(rv[0] * vb * 68.27f); oy += (s32)(rv[1] * vb * 68.27f); oz += (s32)(rv[2] * vb * 68.27f);
     float rel[3] = {(rv[0] - vx) * 0.028f, (rv[1] - vy) * 0.028f, (rv[2] - vz) * 0.028f};        // travelled while the eye takes it in, m
     float l = fSqrt(rel[0] * rel[0] + rel[1] * rel[1] + rel[2] * rel[2]), k = l > 1.7f ? 1.7f / l : 1;
+    if (snow) k = l > 0.13f ? (0.1f + l * 0.25f) / l : 1;   // flakes, and streaks only at speed
     if (zoom > 6000) k *= 1.9f;                             // from the tower they fall straight down, past a pale sky: longer and brighter, or nobody sees them
     int d[3], e[3];
     for (int i = 0; i < 3; i++) d[i] = (int)(rel[i] * k * 4096);
@@ -548,7 +559,7 @@ ONCE void rainDraw(float vx, float vy, float vz)
     // Solid, not see-through: the hardware hazes finished pixels, and a translucent streak would switch that off for whatever
     // lies behind it.  The anti-aliasing softens them.
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(36));
-    GFX_COLOR = mixCol(sky->fog, RGB15(31, 31, 31), (sky->night == 2 ? 2 : 5) * (zoom > 6000 ? 2 : 1));
+    GFX_COLOR = mixCol(sky->fog, RGB15(31, 31, 31), (sky->night == 2 ? 2 : 5) * (zoom > 6000 || snow ? 2 : 1));
     GFX_BEGIN = GL_TRIANGLES;
     static s16 drop[NDROP * 9];                          // where they are in the block, 1/256 m
     if (!drop[0]) { u32 h = 99; for (int i = 0; i < NDROP * 9; i++) drop[i] = (h = h * 1664525u + 1013904223u) >> 13 | 1; }
@@ -567,7 +578,7 @@ ONCE void rainDraw(float vx, float vy, float vz)
         int sx = (e[0] * dep + cx * e[2]) >> 8, sy = (e[1] * dep + cy * e[2]) >> 8;             // its direction on the screen
         int ax = sx < 0 ? -sx : sx, ay = sy < 0 ? -sy : sy, len = ax > ay ? ax + (ay * 3 >> 3) : ay + (ax * 3 >> 3);
         if (len < 4) continue;
-        int k = div32((4096 + dep * 12), len), px = -sy * k >> 12, py = sx * k >> 12;            // about a pixel wide at any distance
+        int k = div32((4096 + dep * (snow ? 34 : 12)), len), px = -sy * k >> 12, py = sx * k >> 12;            // about a pixel wide at any distance
         int near = (dep - e[2]) * zoom >> 12, far = dep * zoom >> 12;
         v3(cx - px, cy - py, -far); v3(cx + px, cy + py, -far); v3(cx + e[0], cy + e[1], -near);
         polyCount++;
@@ -648,61 +659,11 @@ ONCE void worldEdgeDraw(void)
             float gx = ax ? a : sg * (WORLD_HALF - 2), gz = ax ? sg * (WORLD_HALF - 2) : a;
             int y = ((int)groundHeight(gx, gz, NULL) - 12 - cam.my) >> 1, e = (sg * WORLD_HALF - m[ax]) >> 1, o = e + sg * (far >> 1), t = (a - along) >> 1;
             int ci = CLAMP(((int)gx + WORLD_HALF + 1024) >> 11, 0, FARCOL - 1), cj = CLAMP(((int)gz + WORLD_HALF + 1024) >> 11, 0, FARCOL - 1);
-            GFX_COLOR = mulColour(lightLut[23], farCol[cj * FARCOL + ci]);
+            GFX_COLOR = mulColour(lightLut[23], seasonal(farCol[cj * FARCOL + ci]));
             if (ax) { v3(t, y, e); v3(t, y, o); } else { v3(e, y, t); v3(o, y, t); }
         }
         MATRIX_POP = 1;
         polyCount += 13;
-    }
-}
-
-// ---------------------------------------------------------------- town lights
-#define NLIT 28
-void nightLights(void)
-{
-    typedef struct { s32 x, y, z; u8 rank; u16 seed; } Lit;
-    static Lit list[2][NLIT];
-    static int count[2], cur, scan, fill;
-    if (sky->night != 2) { scan = fill = count[0] = count[1] = 0; return; }
-    // a slice of the place list per frame; the finished selection replaces the old one
-    int cx = (cam.mx + WORLD_HALF) >> 2, cz = (cam.mz + WORLD_HALF) >> 2, stop = scan + 64;
-    if (stop > numPlaces) stop = numPlaces;
-    for (; scan < stop && fill < NLIT; scan++) {            // the list runs from cities down to villages
-        const Place *p = &places[scan];
-        int dx = p->x - cx, dz = p->z - cz, r = p->rank == 0 ? 6000 : p->rank == 1 ? 4500 : 2600;
-        if (p->rank > 2 || dx > r || dx < -r || dz > r || dz < -r) continue;
-        Lit *l = &list[!cur][fill++];
-        l->x = p->x * 4 - WORLD_HALF; l->z = p->z * 4 - WORLD_HALF;
-        l->y = (s32)groundHeight(l->x, l->z, NULL) + 5;
-        l->rank = p->rank; l->seed = scan * 7919 + 13;
-    }
-    if (scan >= numPlaces || fill >= NLIT) { cur = !cur; count[cur] = fill; scan = fill = 0; }
-    const Lit *lit = list[cur];
-    int n = count[cur];
-    static const u16 tint[4] = {RGB15(31, 24, 10), RGB15(31, 28, 18), RGB15(29, 20, 8), RGB15(30, 30, 26)};
-    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(5) | lampFog);
-    GFX_TEX_FORMAT = 0;
-    GFX_BEGIN = GL_TRIANGLES;
-    for (int i = 0; i < n; i++) {
-        int dx = lit[i].x - cam.mx, dz = lit[i].z - cam.mz, dy = lit[i].y - cam.my;
-        int depth = -(dx * (cam.b[0] >> 2) + dz * (cam.b[2] >> 2)) >> 10;
-        int side = (dx * (cam.r[0] >> 2) + dz * (cam.r[2] >> 2)) >> 10;
-        int cnt = lit[i].rank == 0 ? 60 : lit[i].rank == 1 ? 34 : 9, spread = lit[i].rank == 0 ? 2400 : lit[i].rank == 1 ? 900 : 260;
-        if (depth < -300 || (side < 0 ? -side : side) > (depth * 3 >> 2) + spread * 2) continue;
-        int s = 1 + (((3 + ((depth < 200 ? 200 : depth) >> 5)) * 4096) / cam.fovScale), ux = (cam.r[0] * s) >> 12, uz = (cam.r[2] * s) >> 12;
-        u32 h = lit[i].seed;
-        MATRIX_PUSH = 0;
-        MATRIX_TRANSLATE = dx << 8; MATRIX_TRANSLATE = dy << 8; MATRIX_TRANSLATE = dz << 8;
-        MATRIX_SCALE = inttof32(64); MATRIX_SCALE = inttof32(64); MATRIX_SCALE = inttof32(64);     // 1/4 m units
-        for (int k = 0; k < cnt && polyCount < POLY_LIMIT - 420; k++) {
-            h = h * 1103515245 + 12345;
-            int a = h >> 16 & 32767, r = ((h >> 8 & 255) * (k + 4) * spread / (cnt + 4)) >> 8;
-            int x = (cosLerp(a) * r) >> 10, z = (sinLerp(a) * r) >> 10;
-            GFX_COLOR = inCloud(tint[k & 3]);
-            v3(x - ux, 0, z - uz); v3(x + ux, 0, z + uz); v3(x, s * 2, z);
-            polyCount++;
-        }
-        MATRIX_POP = 1;
     }
 }
 
@@ -747,6 +708,214 @@ static void light(int x, int y, int z, int s, u16 col)
     v3(x - rx + ux, y - ry + uy, z - rz + uz); v3(x - rx - ux, y - ry - uy, z - rz - uz);
     v3(x + rx - ux, y + ry - uy, z + rz - uz); v3(x + rx + ux, y + ry + uy, z + rz + uz);
     polyCount++;
+}
+
+// ---------------------------------------------------------------- town lights
+// Lamps stand in three grids: one in every 128 m among the houses, one in 512 m and one in 2 km, each seen four times as far as the one
+// before.  They are prepared in parts of 8 x 8 squares.  A lamp never moves, and its rank in its part says how far it is seen, so towns
+// grow out of the dark a light at a time, and of a part far away only the first few need to be looked at.
+#define LAMPS 900                                           // sent to the hardware for one picture, about; half of them are in it
+// The country around the camera, wrapped round.  A lamp is x, height / 2 m and z from the middle of its part, as the hardware wants them; how
+// bright it is, 0..7, fits into bits 31, 30 and 19, which are free.
+static u32 lampAt[64 * 64 * 2 + 16 * 64];
+static u16 lampOwn[3][64];                                  // which part each of them holds
+static u32 lampOn[3][64];                                   // and how finely the ground was drawn when they were put on it
+static u8 lampNum[3][64], lampLit[3][64];                   // how many there are, and up to which any can be seen
+static u32 lampSeen[3][64];                                 // when that was worked out
+static int lampReach = 256;
+int statLamps;
+
+ONCE static int litQuarters(int i, int j)                   // of a square of 512 m: which of its 2 x 2 parts have houses
+{
+    if ((unsigned)i >= 320 || (unsigned)j >= 320) return 0;
+    int b = (j >> 2) * 80 + (i >> 2), k = (j & 3) * 4 + (i & 3), m = litBlock[b];
+    if (!(m >> k & 1)) return 0;
+    int n = litBlock[6400 + (b >> 3)] + __builtin_popcount(m & ((1 << k) - 1));
+    for (int c = b & ~7; c < b; c++) n += __builtin_popcount(litBlock[c]);
+    return ((const u8 *)(litBlock + 7200))[n >> 1] >> (n & 1) * 4 & 15;
+}
+
+static void lampStand(int g, int slot, int cx, int cz)      // puts a part on the ground as it is drawn just now; its middle, m from the NW corner
+{
+    for (u32 *p = &lampAt[g * 4096 + slot * 64], *end = p + lampNum[g][slot]; p < end; p++) {
+        int px = cx + (((s32)(*p << 22) >> 22) << (g * 2 + 1)), pz = cz + (((s32)(*p << 2) >> 22) << (g * 2 + 1)), i = (px >> 9) - lmx, j = (pz >> 9) - lmz;
+        int y = groundOn(px, pz, (unsigned)i < LM && (unsigned)j < LM ? lmap[j][i] : 4);
+        *p = (*p & 0xFFF803FF) | CLAMP((y + 8) >> 1, 0, 511) << 10;
+    }
+}
+
+static u32 lampGround(int g, int bx, int bz)                // changes with the detail of the ground there (the two finer grids only)
+{
+    int n = 2 << g * 2, i = bx * n - lmx, j = bz * n - lmz;
+    if (i < 0 || j < 0 || i + n > LM || j + n > LM) return 0;
+    const u8 *p = &lmap[j][i];
+    if (!g) return 1 + (*(const u16 *)p | (u32)*(const u16 *)(p + LM) << 16);
+    u32 v = 1;
+    for (; n > 0; n--, p += LM) v = (v << 5 | v >> 27) ^ ((const u32 *)p)[0] ^ ((const u32 *)p)[1] << 3;
+    return v;
+}
+
+ONCE static int lampFill(int g, int bx, int bz, u32 *to)
+{
+    int sh = 7 + g * 2, half = 512 << g * 2, n = 0;
+    float d;
+    const Airfield *a = nearestAirfield((bx * 2 + 1) * half - WORLD_HALF, (bz * 2 + 1) * half - WORLD_HALF, &d);
+    if (d > half * 1.5f + 1500) a = NULL;
+    for (int j = bz * 8; j < bz * 8 + 8; j++) for (int i = bx * 8; i < bx * 8 + 8; i++) {
+        u32 h = (u32)i * 0x9E3779B1u ^ (u32)(j + g * 1000) * 0x85EBCA77u;
+        h = (h ^ h >> 15) * 0x2C1B3C6Du;
+        h ^= h >> 13;
+        int sub = h >> 18 & 15;                             // which sixteenth of the square
+        if (g == 0) { if (!(litQuarters(i >> 2, j >> 2) >> ((j & 2) | (i >> 1 & 1)) & 1)) continue; }
+        else if (g == 1) {
+            int q = litQuarters(i, j), t = (sub >> 2 & 2) | (sub >> 1 & 1);
+            if (!q) continue;
+            while (!(q >> t & 1)) t = (t + 1) & 3;
+            sub = (sub & 5) | (t & 2) << 2 | (t & 1) << 1;
+        } else {                                            // only towns are seen from so far
+            int m = (unsigned)i < 80 && (unsigned)j < 80 ? litBlock[j * 80 + i] : 0;
+            if (__builtin_popcount(m) < 3 + (int)(h >> 28 & 7)) continue;
+            while (!(m >> sub & 1)) sub = (sub + 1) & 15;
+        }
+        u32 x = (i & 7) * 64 + (sub & 3) * 16 + (h & 15), z = (j & 7) * 64 + (sub >> 2) * 16 + (h >> 4 & 15);
+        if (a && runwayAt(a, (int)(bx * 2 * half + (x << (sh - 6))) - WORLD_HALF, (int)(bz * 2 * half + (z << (sh - 6))) - WORLD_HALF, 90) >= 0) continue;     // no street lamps on a runway
+        int k = (h >> 22) % (n + 1);                        // in any order
+        to[n++] = to[k];
+        to[k] = ((z - 256) & 1023) << 20 | ((x - 256) & 1023);
+    }
+    return n;
+}
+
+#define LAMP_ARM __attribute__((target("arm"), noinline))
+LAMP_ARM static void lampGlow(int g, int slot, int ox, int oz, int far)      // how bright each is from here; its middle, m from the camera
+{
+    const int up = g * 2 + 1, step = far * 11 >> 10;        // the first is seen from `far`, the last from a third of that
+    int reach = far, last = 0, i = 0;
+    for (u32 *p = &lampAt[g * 4096 + slot * 64], *end = p + lampNum[g][slot]; p < end; p++, reach -= step) {
+        u32 e = *p & 0x3FF7FFFF;
+        int dx = abs(ox + ((s32)(e << 22) >> 22 << up)), dz = abs(oz + ((s32)(e << 2) >> 22 << up)), d = dx > dz ? dx + (dz * 3 >> 3) : dz + (dx * 3 >> 3);
+        i++;
+        if (d < reach) {
+            u32 glow = ((reach - d) >> (up + 5)) + 1, haze = 7 - (d >> 13);
+            if (glow > haze) glow = haze;
+            e |= glow >> 1 << 30 | (glow & 1) << 19;
+            last = i;
+        }
+        *p = e;
+    }
+    lampLit[g][slot] = last;
+}
+
+LAMP_ARM static int lampSend(const u32 *p, const u32 *end, u32 dash, const u16 *shade)
+{
+    const u32 low = dash & 0x1FF7FDFF, high = dash & 0x20080200;
+    int n = 0;
+    GFX_BEGIN = GL_TRIANGLES;
+    for (; p < end; p++) {
+        u32 e = *p, glow = e >> 30 << 1 | (e >> 19 & 1);
+        if (!glow) continue;
+        GFX_COLOR = shade[(e & 1) << 4 | (e >> 17 & 8) | glow];
+        e &= 0x3FF7FFFF;
+        GFX_VERTEX10 = e; GFX_VERTEX10 = e;                 // one pixel, at any distance; or two
+        GFX_VERTEX10 = ((e & 0x1FF7FDFF) + low) ^ (e & 0x20000200) ^ high;       // (three sums in one)
+        n++;
+    }
+    return n;
+}
+
+void nightLights(void)
+{
+    static const u16 lampTint[4] = {RGB15(31, 22, 9), RGB15(31, 27, 17), RGB15(31, 20, 7), RGB15(30, 30, 26)};
+    static u16 lampCol[32];
+    static int lampCloud = -9;
+    static bool lampsDone;                                  // everything in view is there: time to see to the rest
+    static struct { s16 x, y, z; u16 col, d; } lampNear[56];
+    statLamps = 0;
+    if (sky->night != 2) { lampCloud = -9; return; }
+    if (lampCloud != cloudIn) {
+        lampCloud = cloudIn;
+        for (int i = 0; i < 32; i++) lampCol[i] = inCloud(mixCol(sky->fog, lampTint[i >> 3], (i & 7) * 2 + 2));
+    }
+    const int mx = cam.mx + WORLD_HALF, mz = cam.mz + WORLD_HALF, ground = (int)groundHeight(cam.mx, cam.mz, NULL), high = cam.my - ground;
+    const int zoom = 4096 * 4096 / cam.fovScale, tx = 2867 * zoom >> 12, row = 183 * (high < 30 ? 30 : high);
+    int n = 0, nc = 0, fills = 2, k = 0;
+    bool missing = false;
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(5) | BIT(13) | lampFog);
+    GFX_TEX_FORMAT = 0;
+    for (int g = 0; g < 3; g++) {
+        const int nb = g < 2 ? 8 : 4, S = 1024 << g * 2, up = g * 2 + 1, bx0 = ((mx + S / 2) >> (10 + g * 2)) - nb / 2, bz0 = ((mz + S / 2) >> (10 + g * 2)) - nb / 2;
+        const int far = g == 2 ? 22000 : (3500 << g * 2) * lampReach >> 8;
+        for (int bz = bz0; bz < bz0 + nb; bz++) for (int bx = bx0; bx < bx0 + nb; bx++) {
+            const int slot = (bz & (nb - 1)) * nb + (bx & (nb - 1)), own = (bz + 20) * 256 + bx + 20;
+            const bool here = lampOwn[g][slot] == own;
+            if (here && !lampNum[g][slot]) continue;
+            const int cx = bx * S + S / 2, cz = bz * S + S / 2, ox = cx - mx, oz = cz - mz;
+            const int away = (abs(ox) > abs(oz) ? abs(ox) : abs(oz)) - S / 2, least = away < 0 ? 0 : away;
+            const bool seen = least < far && visible(cx - WORLD_HALF, ground, cz - WORLD_HALF, (S * 181 >> 8) + 200);
+            u32 *part = &lampAt[g * 4096 + slot * 64];
+            if (!here) {
+                missing |= seen;
+                if (!fills || !(seen || lampsDone)) continue;
+                fills--;
+                lampNum[g][slot] = lampFill(g, bx, bz, part);
+                lampOwn[g][slot] = own;
+                if (g < 2) lampOn[g][slot] = 0;
+                lampSeen[g][slot] = g_frame - 99;
+            }
+            if (!seen) continue;
+            if (g_frame - lampSeen[g][slot] >= 8 + (slot & 1)) {    // the camera has moved on a little, and the ground may have changed its shape
+                u32 on = g < 2 ? lampGround(g, bx, bz) : g_frame >> 6;
+                if (!on || on != lampOn[g][slot]) lampOn[g][slot] = on, lampStand(g, slot, cx, cz);
+                lampGlow(g, slot, ox, oz, far);
+                lampSeen[g][slot] = g_frame;
+            }
+            if (!lampLit[g][slot]) continue;
+            // The corners of the ground are drawn on whole pixels, and so are these: they count as a row nearer than they are, or they
+            // would come and go.
+            const int mid = least + S / 4;
+            int kn = div32(64 * row, row + mid * 5 / 4);
+            kn = kn < 52 ? 52 : kn & ~3;
+            if (kn != k) projection(k = kn);
+            MATRIX_PUSH = 0;
+            MATRIX_TRANSLATE = (cx - WORLD_HALF) * 256 - (cam.pos.x >> 4); MATRIX_TRANSLATE = -(cam.pos.y >> 4);
+            MATRIX_TRANSLATE = (cz - WORLD_HALF) * 256 - (cam.pos.z >> 4);
+            MATRIX_SCALE = inttof32(8 << g * 2); MATRIX_SCALE = inttof32(8); MATRIX_SCALE = inttof32(8 << g * 2);
+            // far away each stands for many, and is two pixels wide
+            const int w = g ? (mid * 45 >> 13) * zoom >> 12 : 0;
+            const u32 dash = ((cam.r[0] * w >> (12 + up)) & 1023) | ((cam.r[1] * w >> 13) & 1023) << 10 | ((cam.r[2] * w >> (12 + up)) & 1023) << 20;
+            const u32 *p = part, *end = part + lampLit[g][slot];
+            if (g || least >= 900 || high >= 900) n += lampSend(p, end, dash, lampCol);
+            else for (; p < end; p++) {                     // some of these are close enough to have a size
+                int x = ox + ((s32)(*p << 22) >> 22 << up), y = (int)(*p >> 10 & 511) * 2 - cam.my, z = oz + ((s32)(*p << 2) >> 22 << up);
+                int deep = -(x * cam.b[0] + y * cam.b[1] + z * cam.b[2]) >> 12, glow = *p >> 30 << 1 | (*p >> 19 & 1);
+                if (deep < 1 || !glow || abs(x * cam.r[0] + y * cam.r[1] + z * cam.r[2]) >> 12 > (deep * tx >> 12) + 4) continue;
+                if (deep >= 900 || nc == 56) { n += lampSend(p, p + 1, dash, lampCol); continue; }
+                lampNear[nc].x = x * 16; lampNear[nc].y = (y + cam.my) * 16 - (cam.pos.y >> 8); lampNear[nc].z = z * 16;
+                lampNear[nc].d = deep; lampNear[nc++].col = lampCol[(*p & 1) << 4 | (*p >> 17 & 8) | glow];
+            }
+            MATRIX_POP = 1;
+        }
+    }
+    lampsDone = !missing;
+    if (nc) {
+        projection(60);
+        MATRIX_PUSH = 0;
+        MATRIX_SCALE = inttof32(16); MATRIX_SCALE = inttof32(16); MATRIX_SCALE = inttof32(16);
+        GFX_BEGIN = GL_QUADS;
+        for (int i = 0; i < nc; i++) {
+            int s = 1 + ((6 + (lampNear[i].d * 45 >> 10)) * zoom >> 12), x = lampNear[i].x, y = lampNear[i].y, z = lampNear[i].z;
+            int ax = (cam.r[0] + cam.u[0]) * s >> 12, ay = (cam.r[1] + cam.u[1]) * s >> 12, az = (cam.r[2] + cam.u[2]) * s >> 12;
+            int bx = (cam.r[0] - cam.u[0]) * s >> 12, by = (cam.r[1] - cam.u[1]) * s >> 12, bz = (cam.r[2] - cam.u[2]) * s >> 12;
+            GFX_COLOR = lampNear[i].col;
+            v3(x + ax, y + ay, z + az); v3(x + bx, y + by, z + bz); v3(x - ax, y - ay, z - az); v3(x - bx, y - by, z - bz);
+        }
+        MATRIX_POP = 1;
+    }
+    projection(64);
+    n += nc;
+    polyCount += n >> 1;
+    statLamps = n;
+    lampReach = CLAMP(lampReach + (n > LAMPS + 20 ? -2 : n < LAMPS - 20), 128, 256);     // over a city they start a little nearer
 }
 
 // The surface is one layer of tiles - tarmac, lines, keys and numerals side by side.  Paint laid over tarmac as a second
@@ -1182,15 +1351,15 @@ static void drawStructures(const Airfield *a, float camDist)
         if (depth > 500 && big < depth) continue;           // drop small things at a distance
         int y = (ip1 * s->x + ip2 * s->z) >> 16;
         int cs = cosLerp(s->ang), sn = sinLerp(s->ang);
-        u16 wc = mulColour(s->wall, objTint), rc = mulColour(s->roof, objTint);
+        u16 wc = mulColour(s->wall, objTint), rc = mulColour(season == WINTER && s->kind < 3 ? SNOW : s->roof, objTint);
         switch (s->kind) {
         case 0: drawBuilding(s->x, y, s->z, cs, sn, s->hl, s->hw, s->h, s->rise, TEX_NONE, TEX_NONE, TEX_NONE, wc, rc); break;
         case 1:
             if (s->var) {                                   // Shobdon's: ribbed walls, but not too far off, and plain roofs (their ribs would shimmer)
                 const u16 mean = RGB15(24, 25, 25);
                 int wall = depth > 130 ? TEX_NONE : TEX_SHED;
-                drawBuilding(s->x, y, s->z, cs, sn, s->hl, s->hw, s->h, s->rise, wall, wall, TEX_NONE, wall == TEX_NONE ? mulColour(wc, mean) : wc, mulColour(rc, mean));
-            } else drawBuilding(s->x, y, s->z, cs, sn, s->hl, s->hw, s->h, s->rise, TEX_HANGAR_WALL, TEX_HANGAR_DOOR, TEX_BARN, mulColour(objTint, RGB15(31, 31, 31)), rc);
+                drawBuilding(s->x, y, s->z, cs, sn, s->hl, s->hw, s->h, s->rise, wall, wall, TEX_NONE, wall == TEX_NONE ? mulColour(wc, mean) : wc, season == WINTER ? rc : mulColour(rc, mean));
+            } else drawBuilding(s->x, y, s->z, cs, sn, s->hl, s->hw, s->h, s->rise, TEX_HANGAR_WALL, TEX_HANGAR_DOOR, season == WINTER ? TEX_NONE : TEX_BARN, mulColour(objTint, RGB15(31, 31, 31)), rc);
             break;
         case 2:                                             // tower: narrow dark base, glazed cab leaning out over it
             if (s->var) { tower(s, y, cs, sn, depth, wc, rc); break; }
