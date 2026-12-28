@@ -10,6 +10,8 @@ All notable changes to Shobdon Airfield DS are listed here. The format is based 
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-28
+
 ### Added
 
 - Saving: the flight plan, options, photographs and best score are still there after you switch the console off. They are kept in
@@ -77,5 +79,6 @@ The first release.
 - Working instruments and a moving map on the touch screen
 - Three levels of help with handling: Easy, Some help and Realistic
 
-[Unreleased]: https://github.com/jonbp/shobdon-airfield-ds/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/jonbp/shobdon-airfield-ds/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/jonbp/shobdon-airfield-ds/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/jonbp/shobdon-airfield-ds/releases/tag/v1.0.0
