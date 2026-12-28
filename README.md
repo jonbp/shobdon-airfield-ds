@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/gfx/logo_small.png" width="360" alt="Shobdon Airfield DS logo">
+</p>
+
 # Shobdon Airfield DS
 
 A flight simulator for the Nintendo DS, based at Shobdon Airfield (EGBS) in Herefordshire. The scenery is real: 164 x 164 km of
@@ -13,6 +17,31 @@ the Welsh Marches, from the Cardigan Bay coast to Birmingham, streamed from the 
 - Other aircraft in the circuit, radio calls, a moving map and working instruments on the touch screen
 
 The ROM is about 430 MB. Play it in [melonDS](https://melonds.kuribo64.net) or from the SD card of a DSi that runs homebrew.
+
+## Screenshots
+
+**Top screen**
+
+<p align="center">
+  <img src="docs/screenshots/shobdon.png" width="32%" alt="A Cessna 152 arriving at Shobdon, with the runway on its right">
+  <img src="docs/screenshots/birmingham.png" width="32%" alt="A Boeing 747 turning over the streets of Birmingham">
+  <img src="docs/screenshots/kings-cup.png" width="32%" alt="A Pitts biplane heading for a hoop above Pembridge">
+  <img src="docs/screenshots/typhoon.png" width="32%" alt="The view from the cockpit of a Typhoon at dusk">
+  <img src="docs/screenshots/airship.png" width="32%" alt="A Pitts biplane attacking a burning airship">
+  <img src="docs/screenshots/above-the-clouds.png" width="32%" alt="A Pitts biplane above a layer of cloud at dusk">
+</p>
+
+Arriving at Shobdon, a Boeing 747 over Birmingham and the King's Cup; a Typhoon at dusk, the airship on fire and above the clouds.
+
+**Touch screen**
+
+<p align="center">
+  <img src="docs/screenshots/instruments.png" width="32%" alt="Eight instruments, with keys and a power lever below them">
+  <img src="docs/screenshots/map.png" width="32%" alt="The moving map, near Mortimer's Cross">
+  <img src="docs/screenshots/hangar.png" width="32%" alt="The hangar page, with all 15 aircraft">
+</p>
+
+The instruments, the moving map and the hangar.
 
 ## Flying
 

@@ -1,4 +1,4 @@
-"""logo.png: the full-size emblem and wordmark (RGBA, 1600 px wide)."""
+"""logo.png: the full-size emblem and wordmark (RGBA, 1600 px wide).  logo_small.png: the wordmark alone, for the README."""
 import numpy as np
 from PIL import Image, ImageDraw
 
@@ -67,6 +67,16 @@ def build():
     wordmark(big, 12, 120, 294, k, outline=2.2, drop=3.4, ds_gap=5, solid=True)
     im = big.resize((W * OUTK, H * OUTK), Image.BOX)
     im.save(path("logo.png"))
+    small()
+
+
+def small():
+    """The name as the title scenes show it (see logo() in make_title.py), but sharp."""
+    k = 16
+    im = Image.new("RGBA", (136 * k, 48 * k), (0, 0, 0, 0))
+    wordmark(im, 4, 4, 128, k, outline=1.1, drop=1.6, ds_gap=2.5, solid=True)
+    im = im.crop(im.getbbox())
+    im.resize((im.width // 2, im.height // 2), Image.BOX).save(path("logo_small.png"), optimize=True)
 
 
 if __name__ == "__main__":
